@@ -13,3 +13,8 @@ export function principalUserId(principal: RequestPrincipal | null): string | nu
 export function principalEditor(principal: RequestPrincipal): string {
   return principal.kind === 'user' ? principal.user.signatureName : principal.tokenName
 }
+
+/** 1人ごとの上限で数えるときの、要求した人の名前。ログインした人と、トークンのService Account。 */
+export function principalOwnerKey(principal: RequestPrincipal): string {
+  return principal.kind === 'user' ? `user:${principal.user.id}` : `service_account:${principal.serviceAccountId}`
+}

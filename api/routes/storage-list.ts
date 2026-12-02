@@ -10,6 +10,8 @@ import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import type { ConnectionConfig } from '../storage.js'
 import { cacheKey, LIST_CACHE_TTL_MS, type CacheScope, type ResponseCache } from '../lib/storage-cache.js'
 import { SharedRequests } from '../lib/shared-requests.js'
+import { getRequestPrincipal } from '../lib/rbac.js'
+import { principalOwnerKey } from '../lib/principal-actor.js'
 import { apiError } from '../lib/api-error.js'
 import { decodePageCursor, encodePageCursor } from '../lib/page-cursor.js'
 
@@ -160,8 +162,12 @@ export function mountStorageListRoutes(app: Hono, deps: StorageListDeps): void {
       kind: 'list', connectionId, bucket, prefix, recursive, continuation, startAfter,
     }
     const refresh = c.req.query('refresh') === '1'
+    const principal = getRequestPrincipal(c)
     const body = await lists.run({
-      key: JSON.stringify([cacheKey(scope), refresh]), signal: c.req.raw.signal,
+      key: JSON.stringify([cacheKey(scope), refresh]),
+      // 1人が別々の一覧で待ちの枠を埋めて、ほかの人の一覧を503にさせない。
+      owner: principal ? principalOwnerKey(principal) : undefined,
+      signal: c.req.raw.signal,
       load: async signal => {
         if (!refresh) {
           const hit = await deps.cache.get(scope)
