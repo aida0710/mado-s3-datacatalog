@@ -21,10 +21,17 @@ export interface StorageReadmeDeps {
   cache: ResponseCache
 }
 
+// 画面から保存できる README の長さ (JavaScript の文字列の長さ = UTF-16 の単位の数)。
+const README_BODY_MAX_LENGTH = 1_000_000
+// 読み出す README の上限。UTF-16 の 1 単位は UTF-8 で 3 バイトまで (4 バイトの文字は 2 単位) なので、
+// 画面から保存した README は必ずこれに収まる。S3 に直接置かれたそれより大きい README を丸ごと
+// メモリに読むと、API のメモリを使い果たせるので読まない。
+export const README_MAX_BYTES = README_BODY_MAX_LENGTH * 3
+
 export const ReadmePutBody = z.object({
   bucket: z.string().min(1),
   prefix: z.string(),       // '' (ルート) または '/' で終わる
-  body: z.string().max(1_000_000),
+  body: z.string().max(README_BODY_MAX_LENGTH),
 }).strict()
 
 const readmeWriteTails = new Map<string, Promise<void>>()
@@ -44,10 +51,26 @@ async function withReadmeWriteLock<T>(key: string, operation: () => Promise<T>):
   }
 }
 
-async function streamToString(stream: NodeJS.ReadableStream): Promise<string> {
+type ReadmeObject = { Body?: unknown; ContentLength?: number }
+
+/**
+ * README の本文を README_MAX_BYTES まで読む。超えるなら null。S3 が大きさを返すときは読む前に断り、
+ * 返さない・違う大きさを返す置き場でも、読んだ量が上限を超えた所でやめる (ループを抜けると
+ * ストリームは破棄され、残りを取りに行かない)。
+ */
+async function readReadmeBody(object: ReadmeObject): Promise<string | null> {
+  const stream = object.Body as NodeJS.ReadableStream & { destroy?: () => void }
+  if (object.ContentLength != null && object.ContentLength > README_MAX_BYTES) {
+    stream.destroy?.()
+    return null
+  }
   const chunks: Buffer[] = []
+  let total = 0
   for await (const chunk of stream) {
-    chunks.push(chunk as Buffer)
+    const buffer = chunk as Buffer
+    total += buffer.byteLength
+    if (total > README_MAX_BYTES) return null
+    chunks.push(buffer)
   }
   return Buffer.concat(chunks).toString('utf-8')
 }
@@ -77,14 +100,17 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     )
     const s3Promise = storage
       .send(new GetObjectCommand({ Bucket: bucket, Key }))
-      .then(out => streamToString(out.Body as unknown as NodeJS.ReadableStream))
-      .then(body => ({ kind: 'ok' as const, body }))
+      .then(out => readReadmeBody(out))
+      .then(body => body === null ? { kind: 'too_large' as const } : { kind: 'ok' as const, body })
       .catch((e: unknown) => {
         if (e instanceof NoSuchKey) return { kind: 'absent' as const }
         throw e
       })
     const [s3Result, metaResult] = await Promise.all([s3Promise, metaQuery])
     if (s3Result.kind === 'absent') return c.json({ exists: false })
+    if (s3Result.kind === 'too_large') {
+      return c.json(apiError('readme_too_large', `README.md is larger than ${README_MAX_BYTES} bytes, so it is not shown`), 413)
+    }
     const body = s3Result.body
     const m = metaResult.rows[0]
     return c.json({
@@ -119,7 +145,8 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
         let currentBody: string | null = null
         try {
           const current = await storage.send(new GetObjectCommand({ Bucket: bucket, Key }))
-          currentBody = await streamToString(current.Body as unknown as NodeJS.ReadableStream)
+          // 上限を超える今の README は、保存する本文 (上限以内) と同じではありえないので比べずに上書きする。
+          currentBody = await readReadmeBody(current)
         } catch (e) {
           if (!(e instanceof NoSuchKey)) throw e
         }

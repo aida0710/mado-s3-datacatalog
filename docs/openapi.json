@@ -4988,6 +4988,19 @@
               }
             }
           },
+          "413": {
+            "description": "大きすぎる",
+            "x-mado-error-codes": [
+              "readme_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
@@ -11048,6 +11061,7 @@
               "archive_preview_failed",
               "entry_not_file",
               "preview_limit_exceeded",
+              "readme_too_large",
               "media_worker_unavailable",
               "analysis_failed",
               "metrics_unavailable",
