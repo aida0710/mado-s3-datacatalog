@@ -6,6 +6,7 @@ import type { Hono } from 'hono'
 import {
   detectArchive,
   listTarEntries,
+  tarScanByteLimit,
 } from '../lib/tar-stream.js'
 import { TarIndexCache } from '../lib/tar-index-cache.js'
 import { TarScanPendingError } from '../lib/tar-scan-budget.js'
@@ -30,10 +31,6 @@ export interface StoragePreviewDeps {
   getStorage: GetStorage
   env: PreviewEnv
 }
-
-// tar / tar.gz の一覧で読み進める上限。xz は解凍が重いので env で別に絞る。
-// 1 GiB あれば典型的な WebDataset shard の header 走査は終わる。
-const TAR_LIST_BYTE_LIMIT = 1024 * 1024 * 1024
 
 async function readN(
   stream: NodeJS.ReadableStream,
@@ -140,9 +137,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
       ? Math.floor(rawOffset)
       : 0
 
-    const byteLimit = kind === 'xz'
-      ? deps.env.MDC_PREVIEW_TARXZ_BYTE_LIMIT
-      : TAR_LIST_BYTE_LIMIT
+    const byteLimit = tarScanByteLimit(kind, deps.env.MDC_PREVIEW_TARXZ_BYTE_LIMIT)
 
     // NDJSON をストリーミングする。各行は以下のいずれか:
     //   {"mode":"range"|"stream"}              — 最初の行、戦略を示す
@@ -291,5 +286,10 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
     })
   })
 
-  mountStorageTarEntryRoute(app, { getStorage: deps.getStorage, maxBytes: deps.env.MDC_PREVIEW_TAR_ENTRY_MAX_BYTES, tarIndexes })
+  mountStorageTarEntryRoute(app, {
+    getStorage: deps.getStorage,
+    maxBytes: deps.env.MDC_PREVIEW_TAR_ENTRY_MAX_BYTES,
+    xzScanByteLimit: deps.env.MDC_PREVIEW_TARXZ_BYTE_LIMIT,
+    tarIndexes,
+  })
 }

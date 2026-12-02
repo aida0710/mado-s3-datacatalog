@@ -137,6 +137,8 @@ const workerSchema = baseSchema.pick({
   MDC_ENV: true, MDC_DATABASE_URL_RW: true, MDC_DATABASE_URL_RO: true, MDC_STORAGE_SECRET_KEY: true,
   MDC_MEDIA_CONCURRENCY: true, MDC_MEDIA_ANALYZE_TIMEOUT_SEC: true, MDC_MEDIA_CACHE_MAX_AGE_DAYS: true,
   MDC_MEDIA_SPECTROGRAM_MAX_WIDTH: true, MDC_MEDIA_WORKER_PORT: true,
+  // tar.xz の中の音声を取り出すときも、一覧と同じ解凍の上限を使う。
+  MDC_PREVIEW_TARXZ_BYTE_LIMIT: true,
 })
 export type WorkerEnv = z.infer<typeof workerSchema>
 

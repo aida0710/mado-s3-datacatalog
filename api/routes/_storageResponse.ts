@@ -5,10 +5,14 @@ import type { ObjectRequest } from './_storageRequest.js'
 import { TarScanPendingError } from '../lib/tar-scan-budget.js'
 import { RequestQueueFullError } from '../lib/shared-requests.js'
 import { TarIndexLimitError } from '../lib/tar-index-store.js'
+import { TarScanLimitError } from '../lib/tar-stream.js'
 import { apiError } from '../lib/api-error.js'
 
 export function storageError(c: Context, error: unknown): Response {
   if (error instanceof TarIndexLimitError) return c.json(apiError('archive_index_too_large', error.message), 413)
+  if (error instanceof TarScanLimitError) {
+    return c.json({ ...apiError('preview_limit_exceeded', error.message), limitBytes: error.limitBytes }, 413)
+  }
   if (error instanceof TarScanPendingError) {
     return c.json(apiError('archive_index_pending', error.message), 202, { 'Retry-After': '1', 'X-Tar-Index-Pending': '1', 'Cache-Control': 'private, no-store' })
   }

@@ -1,6 +1,6 @@
 import { GetObjectCommand, type S3Client } from '@aws-sdk/client-s3'
 import { Readable } from 'node:stream'
-import { detectArchive, extractTarEntry } from './tar-stream.js'
+import { TarScanLimitError, detectArchive, extractTarEntry, tarScanByteLimit } from './tar-stream.js'
 import type { MediaRef } from './media-cache.js'
 import type { TarIndexCache } from './tar-index-cache.js'
 import { TarScanPendingError } from './tar-scan-budget.js'
@@ -9,8 +9,10 @@ import { MediaAnalyzeError } from './media-analyze.js'
 // tarの音声解析は一度の処理量を絞る。動画の再生本文には適用しない。
 const MAX_AUDIO_ENTRY_BYTES = 100 * 1024 * 1024
 
-export async function openMediaSource({ storage, ref, tarIndexes, signal }: {
+export async function openMediaSource({ storage, ref, tarIndexes, signal, xzScanByteLimit }: {
   storage: S3Client; ref: MediaRef; tarIndexes: TarIndexCache; signal: AbortSignal
+  /** tar.xz で、エントリに着くまでに解凍する上限 (MDC_PREVIEW_TARXZ_BYTE_LIMIT)。 */
+  xzScanByteLimit: number
 }): Promise<Readable> {
   const request = { Bucket: ref.bucket, Key: ref.key, IfMatch: `"${ref.etag}"` }
   if (!ref.entryPath) {
@@ -49,7 +51,14 @@ export async function openMediaSource({ storage, ref, tarIndexes, signal }: {
   const abort = (): void => { body.destroy(new Error('aborted')) }
   signal.addEventListener('abort', abort, { once: true })
   try {
-    const extracted = await extractTarEntry({ source: body, kind, entryName: ref.entryPath, byteLimit: MAX_AUDIO_ENTRY_BYTES })
+    const extracted = await extractTarEntry({
+      source: body, kind, entryName: ref.entryPath, byteLimit: MAX_AUDIO_ENTRY_BYTES,
+      scanByteLimit: tarScanByteLimit(kind, xzScanByteLimit),
+    }).catch((error: unknown) => {
+      // 解析できない入力として、ほかの「見つからない・大きすぎる」と同じく 422 で返す。
+      if (error instanceof TarScanLimitError) throw new MediaAnalyzeError(error.message, '')
+      throw error
+    })
     if (!extracted || extracted.truncated) throw new MediaAnalyzeError('entry not found or too large', '')
     return Readable.from(extracted.buffer)
   } finally { signal.removeEventListener('abort', abort); body.destroy() }

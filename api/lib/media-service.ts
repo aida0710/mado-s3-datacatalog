@@ -17,7 +17,7 @@ export interface MediaServiceDeps {
   pools: Pools
   getStorage: GetStorage
   getConnectionConfig: (connectionId: string) => Promise<ConnectionConfig>
-  env: Pick<Env, 'MDC_MEDIA_CONCURRENCY' | 'MDC_MEDIA_ANALYZE_TIMEOUT_SEC' | 'MDC_MEDIA_CACHE_MAX_AGE_DAYS' | 'MDC_MEDIA_SPECTROGRAM_MAX_WIDTH'>
+  env: Pick<Env, 'MDC_MEDIA_CONCURRENCY' | 'MDC_MEDIA_ANALYZE_TIMEOUT_SEC' | 'MDC_MEDIA_CACHE_MAX_AGE_DAYS' | 'MDC_MEDIA_SPECTROGRAM_MAX_WIDTH' | 'MDC_PREVIEW_TARXZ_BYTE_LIMIT'>
 }
 
 export interface MediaService {
@@ -40,7 +40,9 @@ export function createMediaService(deps: MediaServiceDeps): MediaService {
     try {
       const storage = await deps.getStorage(ref.connectionId)
       const input = await spoolMediaInput({
-        source: await openMediaSource({ storage, ref, tarIndexes, signal }), signal,
+        source: await openMediaSource({
+          storage, ref, tarIndexes, signal, xzScanByteLimit: deps.env.MDC_PREVIEW_TARXZ_BYTE_LIMIT,
+        }), signal,
       })
       try {
         const analyzed = await analyzeAudio({
