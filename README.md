@@ -260,7 +260,7 @@ dev の DB パスワードは未設定なら開発用の既定値で動きます
 | `MDC_OIDC_POST_LOGOUT_REDIRECT_URI` | no | Authentik logout後の戻り先。未指定時はcallbackと同じoriginの`/`。IdPがend_session_endpointを出さない場合は使わない |
 | `MDC_PREVIEW_TEXT_LIMIT` | no | テキストプレビュー最大バイト (default 65536) |
 | `MDC_PREVIEW_TAR_ENTRY_LIMIT` | no | tar 内 1 ページのエントリ最大数 (default 200) |
-| `MDC_PREVIEW_TARXZ_BYTE_LIMIT` | no | tar.xz の解凍バイト上限 (default 256MiB) |
+| `MDC_PREVIEW_TARXZ_BYTE_LIMIT` | no | tar.xz の一覧・エントリの取り出し・音声の解析で解凍するバイトの上限 (default 256MiB。tar.gz は 1GiB で固定) |
 | `MDC_PREVIEW_TAR_ENTRY_MAX_BYTES` | no | 圧縮tarの本文取得とテキストの先頭取得の上限 (default 100MiB)。非圧縮tarの本文配信には適用しない |
 | `MDC_MEDIA_CONCURRENCY` | no | media-worker が同時実行する ffmpeg 解析数の上限 (default 3) |
 | `MDC_MEDIA_ANALYZE_TIMEOUT_SEC` | no | 音声 1 ファイルあたりの解析タイムアウト秒 (default 300) |

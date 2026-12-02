@@ -4,7 +4,8 @@ import { Readable } from 'node:stream'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pack as tarPack } from 'tar-stream'
-import { extractTarEntry, isMacOsMetadata, listTarEntries } from './tar-stream.js'
+import { TarScanLimitError, extractTarEntry, isMacOsMetadata, listTarEntries } from './tar-stream.js'
+import { packTarEntries } from './test-fixtures/pack-tar.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fix = (name: string) => resolve(here, 'test-fixtures', name)
@@ -231,18 +232,8 @@ describe('extractTarEntry', () => {
   // ── byteLimit の境界と早期打ち切り ─────────────────────────────
 
   // 名前とサイズを指定して 1 エントリの tar を丸ごと組み立てる。
-  async function packTar(name: string, bodySize: number): Promise<Buffer> {
-    const p = tarPack()
-    const chunks: Buffer[] = []
-    const done = new Promise<void>((res, rej) => {
-      p.on('data', (c: Buffer) => chunks.push(c))
-      p.on('end', res)
-      p.on('error', rej)
-    })
-    p.entry({ name, size: bodySize }, Buffer.alloc(bodySize, 7))
-    p.finalize()
-    await done
-    return Buffer.concat(chunks)
+  function packTar(name: string, bodySize: number): Promise<Buffer> {
+    return packTarEntries([{ name, size: bodySize, fill: 7 }])
   }
 
   // source から実際に読み出されたバイト数を数える Readable。
@@ -283,6 +274,30 @@ describe('extractTarEntry', () => {
     expect(r?.truncated).toBe(true)
     expect(r?.buffer.byteLength).toBe(1024)
     expect(r?.buffer.every(b => b === 7)).toBe(true)
+  })
+
+  it('探すエントリより前を scanByteLimit を超えて解凍したら、読むのをやめて断る', async () => {
+    // 1MB の前置きのあとにある小さなエントリを、64KB までの解凍で探させる。
+    const tar = await packTarEntries([
+      { name: 'filler.bin', size: 1024 * 1024, fill: 0 },
+      { name: 'after.txt', size: 10, fill: 7 },
+    ])
+    const { stream, state } = countingStream(tar, 64 * 1024)
+    await expect(extractTarEntry({
+      source: stream, kind: 'tar', entryName: 'after.txt', byteLimit: 1024, scanByteLimit: 64 * 1024,
+    })).rejects.toBeInstanceOf(TarScanLimitError)
+    expect(state.bytesRead).toBeLessThan(tar.length / 2)
+  })
+
+  it('scanByteLimit の内にあるエントリはそのまま取り出せる', async () => {
+    const tar = await packTarEntries([
+      { name: 'filler.bin', size: 4096, fill: 0 },
+      { name: 'after.txt', size: 10, fill: 7 },
+    ])
+    const r = await extractTarEntry({
+      source: Readable.from(tar), kind: 'tar', entryName: 'after.txt', byteLimit: 1024, scanByteLimit: 64 * 1024,
+    })
+    expect(r?.buffer.byteLength).toBe(10)
   })
 
   it('byteLimit に達したらその場でストリームを畳む (末尾までドレインしない)', async () => {

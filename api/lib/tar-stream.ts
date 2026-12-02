@@ -81,6 +81,23 @@ export function createDecompressor(kind: ArchiveKind): NodeJS.ReadWriteStream {
     : makeXzDecompressor()
 }
 
+// tar / tar.gz の一覧や取り出しで、解凍して読み進める上限。1 GiB あれば典型的な WebDataset shard の
+// header 走査は終わる。xz は解凍が重いので env (MDC_PREVIEW_TARXZ_BYTE_LIMIT) で別に絞る。
+const TAR_SCAN_BYTE_LIMIT = 1024 * 1024 * 1024
+
+/** アーカイブの種類ごとに、一覧と取り出しで解凍して読み進める上限。 */
+export function tarScanByteLimit(kind: ArchiveKind, xzScanByteLimit: number): number {
+  return kind === 'xz' ? xzScanByteLimit : TAR_SCAN_BYTE_LIMIT
+}
+
+/** 探すエントリに着く前に、解凍して読み進める上限を超えた。 */
+export class TarScanLimitError extends Error {
+  constructor(readonly limitBytes: number) {
+    super(`entry is beyond the part of the archive that preview reads (${limitBytes} bytes)`)
+    this.name = 'TarScanLimitError'
+  }
+}
+
 export interface TarEntryBody {
   buffer: Buffer
   /** エントリ本体が byteLimit より大きく、途中で打ち切った場合 true。 */
@@ -97,11 +114,16 @@ export interface TarEntryBody {
 // 先頭 64KB しか要らない場面でも 100MB のエントリを丸ごと解凍することになる。
 // 本体がちょうど byteLimit のときは truncated=false を保つ必要があるので、
 // 「上限を超えるデータが実際に来た」ことを確認してから畳む。
-export function extractTarEntry({ source, kind, entryName, byteLimit }: {
+//
+// 探すエントリの前にあるエントリも、tar.gz・tar.xz では解凍して読み飛ばすしかない。小さな圧縮の
+// 置き物でも解凍後は何 GB にもなりうるので、エントリに着くまでに解凍する量を `scanByteLimit` で
+// 絞り、超えたら TarScanLimitError で断る (一覧の listTarEntries と同じ上限を渡す)。
+export function extractTarEntry({ source, kind, entryName, byteLimit, scanByteLimit }: {
   source: NodeJS.ReadableStream
   kind: ArchiveKind
   entryName: string
   byteLimit: number
+  scanByteLimit: number
 }): Promise<TarEntryBody | null> {
   return new Promise((resolveP, rejectP) => {
     const ext = tarExtract()
@@ -164,7 +186,20 @@ export function extractTarEntry({ source, kind, entryName, byteLimit }: {
       stream.resume()
     })
 
-    pipeline(source, createDecompressor(kind), ext, err => {
+    // エントリに着いたあとは byteLimit が本体の量を絞るので、着くまでの量だけを数える。
+    let scanned = 0
+    const counter = new Transform({
+      transform(chunk, _enc, cb) {
+        if (!found && scanned >= scanByteLimit) {
+          cb(new TarScanLimitError(scanByteLimit))
+          return
+        }
+        scanned += (chunk as Buffer).byteLength
+        cb(null, chunk)
+      },
+    })
+
+    pipeline(source, createDecompressor(kind), counter, ext, err => {
       if (found) return // 本体を取得して既に解決済み
       if (err) rejectP(err)
       else resolveP(null) // エントリを見つけずに自然な EOF に達した

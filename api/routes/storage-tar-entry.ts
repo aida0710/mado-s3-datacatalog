@@ -1,5 +1,5 @@
 import type { Context, Hono } from 'hono'
-import { detectArchive, extractTarEntry } from '../lib/tar-stream.js'
+import { detectArchive, extractTarEntry, tarScanByteLimit } from '../lib/tar-stream.js'
 import type { TarIndexCache } from '../lib/tar-index-cache.js'
 import { parseByteRange } from '../lib/byte-range.js'
 import { entryContentType } from '../lib/preview-mime.js'
@@ -10,6 +10,8 @@ import { apiError } from '../lib/api-error.js'
 interface TarEntryRouteDeps {
   getStorage: GetStorage
   maxBytes: number
+  /** tar.xz で、エントリに着くまでに解凍する上限 (MDC_PREVIEW_TARXZ_BYTE_LIMIT)。 */
+  xzScanByteLimit: number
   tarIndexes: TarIndexCache
 }
 
@@ -82,7 +84,10 @@ export function mountStorageTarEntryRoute(app: Hono, deps: TarEntryRouteDeps): v
 
       const opened = await openObject(c, object)
       if (opened instanceof Response) return opened
-      const extracted = await extractTarEntry({ source: opened.body, kind, entryName, byteLimit: headBytes ?? deps.maxBytes })
+      const extracted = await extractTarEntry({
+        source: opened.body, kind, entryName, byteLimit: headBytes ?? deps.maxBytes,
+        scanByteLimit: tarScanByteLimit(kind, deps.xzScanByteLimit),
+      })
       if (!extracted) return c.json({ ...apiError('not_found', `entry not found: ${entryName}`), entry: entryName }, 404)
       if (extracted.truncated && headBytes == null) {
         return c.json({

@@ -7,8 +7,14 @@ import { createReadStream, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { pack as tarPack } from 'tar-stream'
+import { createRequire } from 'node:module'
 import { mountStoragePreviewRoutes } from './storage-preview.js'
+import { packTarEntries } from '../lib/test-fixtures/pack-tar.js'
+
+const require = createRequire(import.meta.url)
+const lzma = require('lzma-native') as { compress: (input: Buffer, preset: number) => Promise<Buffer> }
+// 圧縮の速さを優先する (中身はほとんど 0 なので、強く圧縮しなくても小さい)。
+const xzCompress = (input: Buffer): Promise<Buffer> => lzma.compress(input, 1)
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixture = (name: string) =>
@@ -481,18 +487,8 @@ describe('GET /storage/:connectionId/preview/tar', () => {
 // head モード (?maxBytes=N) を含む。テスト用の app は
 // MDC_PREVIEW_TAR_ENTRY_MAX_BYTES を小さくして 413 を到達可能にする。
 
-async function packOneEntryTar(name: string, bodySize: number): Promise<Buffer> {
-  const p = tarPack()
-  const chunks: Buffer[] = []
-  const done = new Promise<void>((res, rej) => {
-    p.on('data', (c: Buffer) => chunks.push(c))
-    p.on('end', res)
-    p.on('error', rej)
-  })
-  p.entry({ name, size: bodySize }, Buffer.alloc(bodySize, 0x41)) // 'A'
-  p.finalize()
-  await done
-  return Buffer.concat(chunks)
+function packOneEntryTar(name: string, bodySize: number): Promise<Buffer> {
+  return packTarEntries([{ name, size: bodySize, fill: 0x41 }]) // 'A'
 }
 
 let fixtureVersion = 0
@@ -563,6 +559,18 @@ describe('GET /storage/:connectionId/preview/tar-entry', () => {
     const res = await entryApp.request(entryUrl('huge.bin').replace('key=a.tar', 'key=a.tar.gz'))
     expect(res.status).toBe(413)
     expect(await res.json()).toMatchObject({ code: 'preview_limit_exceeded', limitBytes: expect.any(Number) })
+  })
+
+  it('圧縮tarで、探すエントリより前を一覧と同じ上限を超えて解凍したら413', async () => {
+    // テストの app の MDC_PREVIEW_TARXZ_BYTE_LIMIT (1,000,000) を超える前置きのあとにエントリを置く。
+    const tar = await packTarEntries([
+      { name: 'filler.bin', size: 2_000_000, fill: 0 },
+      { name: 'after.txt', size: 10, fill: 0x41 },
+    ])
+    serveTar(await xzCompress(tar))
+    const res = await entryApp.request(entryUrl('after.txt').replace('key=a.tar', 'key=a.tar.xz'))
+    expect(res.status).toBe(413)
+    expect(await res.json()).toMatchObject({ code: 'preview_limit_exceeded', limitBytes: 1_000_000 })
   })
 
   it('maxBytes を付けると先頭だけを 200 で返し、切り詰めをヘッダで知らせる', async () => {
