@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { RequestQueueFullError, SharedRequests } from './shared-requests.js'
+import { MAX_PENDING_REQUESTS_PER_OWNER, RequestQueueFullError, SharedRequests } from './shared-requests.js'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -57,5 +57,20 @@ describe('SharedRequests', () => {
     requests.push(shared.run({ key: '0', load: async () => 2 }))
     upstream.resolve(1)
     expect((await Promise.all(requests)).every(value => value === 1)).toBe(true)
+  })
+
+  it('1人が始められる異なる取得は全体の一部までで、ほかの人の取得と、既にある取得への相乗りは断らない', async () => {
+    const shared = new SharedRequests<number>()
+    const upstream = deferred<number>()
+    const load = () => upstream.promise
+    const requests = Array.from({ length: MAX_PENDING_REQUESTS_PER_OWNER }, (_, i) =>
+      shared.run({ key: `alice-${i}`, owner: 'alice', load }))
+    expect(() => shared.run({ key: 'alice-overflow', owner: 'alice', load })).toThrow(RequestQueueFullError)
+    requests.push(shared.run({ key: 'bob-0', owner: 'bob', load }))
+    requests.push(shared.run({ key: 'alice-0', owner: 'bob', load }))
+    upstream.resolve(1)
+    expect((await Promise.all(requests)).every(value => value === 1)).toBe(true)
+    // 終わった取得は数えないので、また始められる。
+    expect(await shared.run({ key: 'alice-next', owner: 'alice', load: async () => 2 })).toBe(2)
   })
 })
