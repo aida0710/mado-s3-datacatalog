@@ -10,7 +10,7 @@ import { Readable } from 'node:stream'
 import { Hono } from 'hono'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createPools, closePools, type Pools } from '../db.js'
-import { mountStorageReadmeRoutes } from './storage-readme.js'
+import { README_MAX_BYTES, mountStorageReadmeRoutes } from './storage-readme.js'
 import type { ResponseCache } from '../lib/storage-cache.js'
 
 const RW = process.env.MDC_TEST_DATABASE_URL
@@ -122,7 +122,41 @@ describe('GET /storage/:connectionId/readme', () => {
     const res = await app.request(`/storage/${TEST_CONN_ID}/readme`)
     expect(res.status).toBe(400)
   })
+
+  it('画面から保存できる大きさを超える README は読まずに 413 を返す', async () => {
+    const reads = countingBody(README_MAX_BYTES + 1)
+    storageMock.on(GetObjectCommand, { Bucket: 'b', Key: 'big/README.md' })
+      .resolves({ Body: reads.body as never, ContentLength: README_MAX_BYTES + 1 })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/readme?bucket=b&prefix=big/`)
+    expect(res.status).toBe(413)
+    expect(await res.json()).toMatchObject({ code: 'readme_too_large' })
+    expect(reads.bytesRead()).toBe(0)
+  })
+
+  it('大きさを返さない置き場でも、上限を超えたところで読むのをやめる', async () => {
+    const reads = countingBody(README_MAX_BYTES * 4)
+    storageMock.on(GetObjectCommand, { Bucket: 'b', Key: 'big/README.md' })
+      .resolves({ Body: reads.body as never })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/readme?bucket=b&prefix=big/`)
+    expect(res.status).toBe(413)
+    expect(reads.bytesRead()).toBeLessThan(README_MAX_BYTES * 2)
+  })
 })
+
+// size バイトの本文を 64 KiB ずつ流し、読み手が実際に引き出した量を数える。
+function countingBody(size: number): { body: Readable; bytesRead: () => number } {
+  const chunkSize = 64 * 1024
+  let sent = 0
+  const body = new Readable({
+    read() {
+      if (sent >= size) { this.push(null); return }
+      const length = Math.min(chunkSize, size - sent)
+      sent += length
+      this.push(Buffer.alloc(length, 0x61))
+    },
+  })
+  return { body, bytesRead: () => sent }
+}
 
 describe('PUT /storage/:connectionId/readme', () => {
   it('本文を書き込み、meta を upsert する', async () => {

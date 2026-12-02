@@ -68,6 +68,7 @@ export const API_ERROR_CODES = [
   'archive_preview_failed',
   'entry_not_file',
   'preview_limit_exceeded',
+  'readme_too_large',
   // 音声の解析
   'media_worker_unavailable',
   'analysis_failed',

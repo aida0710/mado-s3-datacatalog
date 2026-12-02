@@ -264,7 +264,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ── readme ──
   {
     method: 'get', path: '/api/internal/storage/:connectionId/readme', tag: 'readme', summary: 'ディレクトリの README.md',
-    access: { kind: 'internal' }, query: DirectoryQuery, responses: { 200: Readme }, errors: STORAGE_READ_ERRORS,
+    access: { kind: 'internal' }, query: DirectoryQuery, responses: { 200: Readme },
+    errors: [...STORAGE_READ_ERRORS, ...routeError(413, 'readme_too_large')],
   },
   {
     method: 'put', path: '/api/internal/storage/:connectionId/readme', tag: 'readme', summary: 'ディレクトリの README.md を保存する (編集者はログイン中の人かトークン)',
