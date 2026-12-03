@@ -18,9 +18,11 @@ const measuredPrefix: LatestPrefixCapacity = {
 }
 const tracked: ConnectionCapacityTracking = {
   connectionId: 'connection-a', connectionName: 'onprem s3', trackingEnabled: true, intervalSeconds: 21600,
+  consecutiveFailures: 4,
 }
 const neverConfigured: ConnectionCapacityTracking = {
   connectionId: 'connection-b', connectionName: 'aws', trackingEnabled: false, intervalSeconds: null,
+  consecutiveFailures: null,
 }
 
 function family(families: MetricFamily[], name: string): MetricFamily {
@@ -73,6 +75,12 @@ describe('capacityMetricFamilies', () => {
     ])
     expect(family(families, 'mado_storage_capacity_tracking_interval_seconds').samples).toEqual([
       { labels: { connection_id: 'connection-a' }, value: 21600 },
+    ])
+  })
+
+  it('bucketの一覧が取れない失敗はconnectionごとに数え、未設定のconnectionには出さない', () => {
+    expect(family(families, 'mado_storage_capacity_connection_failures').samples).toEqual([
+      { labels: { connection_id: 'connection-a' }, value: 4 },
     ])
   })
 
