@@ -3,8 +3,9 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SignatureSettings } from '../components/SignatureSettings'
-import NoteEditPage from '../pages/NoteEditPage'
+import ReadmeEditPage from '../pages/ReadmeEditPage'
 import { api } from './api/client'
+import { clearAllCaches } from './api/cache'
 import { AuthGate } from './auth'
 import type { AuthUser } from './auth-context'
 
@@ -26,8 +27,10 @@ const otherUser: AuthUser = {
 
 const LOCAL_LOGIN_CONFIG = { localEnabled: true, oidc: { enabled: false } }
 const SSO_ONLY_CONFIG = { localEnabled: false, oidc: { enabled: true, id: 'authentik', label: 'Authentik' } }
-const HOME_NOTE = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z' }
-const NOTE_BODY_LABEL = 'ノート本文 (Markdown)'
+const SAVED_README = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 21 }
+const README_PATH = '/api/internal/storage/c/readme'
+const README_EDITOR_URL = '/storage/c/edit-readme/b/docs/'
+const README_BODY_LABEL = 'README 本文 (Markdown)'
 const DRAFT = '書きかけの下書き'
 const CACHED_LIST_KEY = 'mado.cache.list.v2:list|c|b|p/||'
 
@@ -63,23 +66,26 @@ function renderGate() {
   )
 }
 
-// Team note の編集画面を AuthGate の中に描く。EditorShell の useBlocker が data router を
-// 要るので、main.tsx と同じく router の中に AuthGate を置く。
-function renderNoteEditorInGate() {
+// README の編集画面を AuthGate の中に描く。EditorShell の useBlocker が data router を
+// 要るので、main.tsx と同じく router の中に AuthGate を置く。保存後は元のフォルダの画面へ移る。
+function renderReadmeEditorInGate() {
   const router = createMemoryRouter(
-    [{ path: '*', element: <AuthGate><NoteEditPage /></AuthGate> }],
-    { initialEntries: ['/edit-note'] },
+    [
+      { path: '/storage/c/edit-readme/:bucket/*', element: <AuthGate><ReadmeEditPage connectionId="c" /></AuthGate> },
+      { path: '*', element: <AuthGate><p>保存後の画面</p></AuthGate> },
+    ],
+    { initialEntries: [README_EDITOR_URL] },
   )
   return render(<RouterProvider router={router} />)
 }
 
-// Team note の API。保存（PUT）は session があるときだけ受け付け、受け取った本文を savedBodies に残す。
-function noteRoute(hasSession: () => boolean, savedBodies: string[] = []): Route {
+// README の API。保存（PUT）は session があるときだけ受け付け、受け取った本文を savedBodies に残す。
+function readmeRoute(hasSession: () => boolean, savedBodies: string[] = []): Route {
   return init => {
-    if (init?.method !== 'PUT') return json(200, HOME_NOTE)
+    if (init?.method !== 'PUT') return json(200, SAVED_README)
     if (!hasSession()) return json(401, { error: 'unauthorized', code: 'authentication_required' })
     savedBodies.push((JSON.parse(String(init.body)) as { body: string }).body)
-    return json(200, { ok: true })
+    return json(200, { ok: true, size_bytes: 0 })
   }
 }
 
@@ -107,7 +113,7 @@ function waitUntilInDocument(find: () => HTMLElement | null, description: string
 
 // 編集画面で本文を書き換え、session が切れた状態で保存を押す。ログイン画面が重なった直後に戻る。
 async function saveDraftAfterSessionExpired(user: UserEvent, expireSession: () => void) {
-  const editor = await screen.findByLabelText(NOTE_BODY_LABEL)
+  const editor = await screen.findByLabelText(README_BODY_LABEL)
   await user.clear(editor)
   await user.type(editor, DRAFT)
   expireSession()
@@ -123,6 +129,7 @@ async function logInLocally(user: UserEvent) {
 
 beforeEach(() => {
   localStorage.clear()
+  clearAllCaches()
   localStorage.setItem(CACHED_LIST_KEY, JSON.stringify({ value: { directories: ['secret/'] }, expiresAt: Date.now() + 60_000 }))
 })
 
@@ -136,13 +143,13 @@ describe('AuthGate — API の 401', () => {
     stubServer({
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
-      '/api/internal/notes/home': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/internal/settings': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
     })
     renderGate()
     await screen.findByText('ログイン後の画面')
 
     sessionAlive = false
-    await act(async () => { await api.note('home').catch(() => {}) })
+    await act(async () => { await api.settings().catch(() => {}) })
 
     expect(await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
     expect(screen.getByText('セッションが切れました。もう一度ログインしてください。')).toBeInTheDocument()
@@ -154,13 +161,13 @@ describe('AuthGate — API の 401', () => {
     stubServer({
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
-      '/api/internal/notes/home': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/internal/settings': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
     })
     renderGate()
     await waitUntilInDocument(() => screen.queryByText('ログイン後の画面'), 'ログイン後の画面')
 
     sessionAlive = false
-    await act(async () => { await api.note('home').catch(() => {}) })
+    await act(async () => { await api.settings().catch(() => {}) })
 
     expect(await screen.findByRole('dialog', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
   })
@@ -170,14 +177,14 @@ describe('AuthGate — API の 401', () => {
     stubServer({
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
-      '/api/internal/notes/home': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/internal/settings': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
     })
     renderGate()
     await screen.findByText('ログイン後の画面')
     expect(localStorage.getItem(CACHED_LIST_KEY)).not.toBeNull()
 
     sessionAlive = false
-    await act(async () => { await api.note('home').catch(() => {}) })
+    await act(async () => { await api.settings().catch(() => {}) })
 
     await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })
     expect(localStorage.getItem(CACHED_LIST_KEY)).toBeNull()
@@ -187,12 +194,12 @@ describe('AuthGate — API の 401', () => {
     const server = stubServer({
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => json(200, { user: signedInUser }),
-      '/api/internal/notes/home': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/internal/settings': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
     })
     renderGate()
     await screen.findByText('ログイン後の画面')
 
-    await act(async () => { await api.note('home').catch(() => {}) })
+    await act(async () => { await api.settings().catch(() => {}) })
 
     await waitFor(() => expect(server.callsTo('/api/auth/me')).toBe(2))
     expect(screen.getByText('ログイン後の画面')).toBeInTheDocument()
@@ -204,14 +211,14 @@ describe('AuthGate — API の 401', () => {
     const server = stubServer({
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
-      '/api/internal/notes/home': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/internal/settings': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
     })
     renderGate()
     await screen.findByText('ログイン後の画面')
 
     sessionAlive = false
     await act(async () => {
-      await Promise.all([1, 2, 3].map(() => api.note('home').catch(() => {})))
+      await Promise.all([1, 2, 3].map(() => api.settings().catch(() => {})))
     })
 
     await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })
@@ -250,7 +257,7 @@ describe('AuthGate — API の 401', () => {
 describe('AuthGate — 編集中に session が切れたとき', () => {
   // 本番では router が window.location を動かす。テストの memory router は動かさないので、
   // ログイン画面が見る URL を編集画面にそろえる。
-  beforeEach(() => { window.history.replaceState(null, '', '/edit-note') })
+  beforeEach(() => { window.history.replaceState(null, '', README_EDITOR_URL) })
   afterEach(() => { window.history.replaceState(null, '', '/') })
 
   it('保存が 401 で session も切れていたら、本文を残したままログイン画面を重ね、同じ User で入り直すと続きから保存できる', async () => {
@@ -260,20 +267,20 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
       '/api/auth/local/login': () => { sessionAlive = true; return json(200, { user: signedInUser }) },
-      '/api/internal/notes/home': noteRoute(() => sessionAlive, savedBodies),
+      [README_PATH]: readmeRoute(() => sessionAlive, savedBodies),
     })
     const user = userEvent.setup()
-    renderNoteEditorInGate()
+    renderReadmeEditorInGate()
 
     await saveDraftAfterSessionExpired(user, () => { sessionAlive = false })
 
     expect(screen.getByText('セッションが切れました。もう一度ログインしてください。')).toBeInTheDocument()
-    expect(screen.getByLabelText(NOTE_BODY_LABEL)).toHaveValue(DRAFT)
+    expect(screen.getByLabelText(README_BODY_LABEL)).toHaveValue(DRAFT)
 
     await logInLocally(user)
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByLabelText(NOTE_BODY_LABEL)).toHaveValue(DRAFT)
+    expect(screen.getByLabelText(README_BODY_LABEL)).toHaveValue(DRAFT)
     await user.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(savedBodies).toEqual([DRAFT]))
   })
@@ -283,14 +290,14 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
     stubServer({
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
-      '/api/internal/notes/home': noteRoute(() => sessionAlive),
+      [README_PATH]: readmeRoute(() => sessionAlive),
     })
     const user = userEvent.setup()
-    renderNoteEditorInGate()
+    renderReadmeEditorInGate()
 
     const dialog = await saveDraftAfterSessionExpired(user, () => { sessionAlive = false })
 
-    expect(screen.getByLabelText(NOTE_BODY_LABEL).closest('[inert]')).not.toBeNull()
+    expect(screen.getByLabelText(README_BODY_LABEL).closest('[inert]')).not.toBeNull()
     expect(dialog.closest('[inert]')).toBeNull()
     expect(dialog).toHaveFocus()
     // 背後の画面には window で Escape を受けて閉じるモーダルなどがある。
@@ -307,16 +314,16 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
       '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
       '/api/auth/me': () => currentUser ? json(200, { user: currentUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
       '/api/auth/local/login': () => { currentUser = otherUser; return json(200, { user: otherUser }) },
-      '/api/internal/notes/home': noteRoute(() => currentUser !== null),
+      [README_PATH]: readmeRoute(() => currentUser !== null),
     })
     const user = userEvent.setup()
-    renderNoteEditorInGate()
+    renderReadmeEditorInGate()
 
     await saveDraftAfterSessionExpired(user, () => { currentUser = null })
     await logInLocally(user)
 
     await waitFor(
-      () => expect(screen.getByLabelText(NOTE_BODY_LABEL)).toHaveValue(HOME_NOTE.body),
+      () => expect(screen.getByLabelText(README_BODY_LABEL)).toHaveValue(SAVED_README.body),
       { timeout: SESSION_CHECK_TIMEOUT_MS },
     )
     expect(screen.queryByDisplayValue(DRAFT)).not.toBeInTheDocument()
@@ -328,10 +335,10 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
     stubServer({
       '/api/auth/config': () => json(200, SSO_ONLY_CONFIG),
       '/api/auth/me': () => sessionAlive ? json(200, { user: signedInUser }) : json(401, { error: 'unauthorized', code: 'authentication_required' }),
-      '/api/internal/notes/home': noteRoute(() => sessionAlive),
+      [README_PATH]: readmeRoute(() => sessionAlive),
     })
     const user = userEvent.setup()
-    renderNoteEditorInGate()
+    renderReadmeEditorInGate()
 
     await saveDraftAfterSessionExpired(user, () => { sessionAlive = false })
     const ssoLink = screen.getByRole('link', { name: 'Authentikで続行' })
@@ -343,7 +350,7 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
     fireEvent.focus(window)
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByLabelText(NOTE_BODY_LABEL)).toHaveValue(DRAFT)
+    expect(screen.getByLabelText(README_BODY_LABEL)).toHaveValue(DRAFT)
   })
 
   it('起動時にまだログインしていなければ、重ねずにログイン画面だけを出す', async () => {

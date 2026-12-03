@@ -4,7 +4,6 @@ import type { InternalApiPermission } from '../shared/access-token-permissions.j
 const USER_PERMISSION_ALIASES: Partial<Record<InternalApiPermission, string>> = {
   'connections:read': 'storage:read', 'connections:delete': 'connections:manage',
   'readmes:read': 'storage:read', 'readmes:write': 'content:write',
-  'notes:read': 'storage:read', 'notes:write': 'content:write',
   'tags:read': 'storage:read', 'tags:write': 'content:write', 'tags:delete': 'content:write',
   'favorites:read': 'storage:read', 'favorites:write': 'content:write', 'favorites:delete': 'content:write',
   'jobs:read': 'storage:read', 'capacity:read': 'storage:read', 'capacity:operate': 'connections:manage',

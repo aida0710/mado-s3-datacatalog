@@ -14,7 +14,6 @@ import { mountStorageEstimateRoutes } from './routes/storage-estimate.js'
 import { mountPricingRoutes } from './routes/pricing.js'
 import { mountStorageFavoritesRoutes } from './routes/storage-favorites.js'
 import { mountSettingsRoutes } from './routes/settings.js'
-import { mountNotesRoutes } from './routes/notes.js'
 import { mountStorageTagsRoutes } from './routes/storage-tags.js'
 import { mountAdminUsersRoutes } from './routes/admin-users.js'
 import { mountAccessTokenRoutes } from './routes/access-tokens.js'
@@ -26,7 +25,7 @@ const INTERNAL_ROUTE_MOUNTS = {
   mountConnectionsRoutes, mountStorageListRoutes, mountStorageReadmeRoutes, mountStoragePreviewRoutes,
   mountStorageMediaRoutes, mountJobRoutes, mountStorageScanRoutes, mountStorageCapacityRoutes,
   mountStorageEstimateRoutes, mountPricingRoutes, mountStorageFavoritesRoutes, mountSettingsRoutes,
-  mountNotesRoutes, mountStorageTagsRoutes,
+  mountStorageTagsRoutes,
   mountAdminUsersRoutes, mountAccessTokenRoutes, mountAuditRoutes,
 } as const
 

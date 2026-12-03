@@ -2,7 +2,7 @@
 
 The dashboard uses Postgres with three application roles:
 
-- `dashboard_rw` — owns and writes to the schema. Used by `/api/internal/*` write paths (connections, notes, readme, favorites).
+- `dashboard_rw` — owns and writes to the schema. Used by `/api/internal/*` write paths (connections, readme, favorites).
 - `dashboard_ro` — read-only. Used by `/api/internal/*` read paths so a buggy front-end can never DROP TABLE.
 - `mado_worker` — reads storage connection settings and `schema_migrations`, and writes media, job, pricing, and capacity tables. It cannot read or write browser sessions, credentials, roles, or access tokens.
 

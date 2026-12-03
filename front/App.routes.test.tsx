@@ -3,7 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 
-vi.mock('./pages/HomePage', () => ({ default: () => <p>Home content</p> }))
+vi.mock('./pages/StorageLanding', () => ({ default: () => <p>Storage content</p> }))
 vi.mock('./pages/SettingsPage', () => ({ default: () => <p>Settings content</p> }))
 vi.mock('./components/shell/TopBar', () => ({ TopBar: () => null }))
 vi.mock('./components/shell/NavigationSidebar', () => ({ NavigationSidebar: () => null }))
@@ -19,6 +19,17 @@ describe('画面URL', () => {
     expect(screen.getByText('見つかりません')).toBeInTheDocument()
     expect(screen.getByLabelText('location')).toHaveTextContent(path)
     expect(screen.queryByText('Settings content')).not.toBeInTheDocument()
+  })
+
+  it('/を開くとStorageへ転送する', () => {
+    render(<MemoryRouter initialEntries={['/']}><App /><CurrentLocation /></MemoryRouter>)
+    expect(screen.getByText('Storage content')).toBeInTheDocument()
+    expect(screen.getByLabelText('location')).toHaveTextContent('/storage')
+  })
+
+  it('メモの編集画面だった/edit-noteは見つからない旨を表示する', () => {
+    render(<MemoryRouter initialEntries={['/edit-note']}><App /></MemoryRouter>)
+    expect(screen.getByText('見つかりません')).toBeInTheDocument()
   })
 
   it('現行のAccess URLを開くとSettingsを表示する', () => {

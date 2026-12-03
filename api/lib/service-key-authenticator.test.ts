@@ -26,7 +26,7 @@ async function issue(grants: Partial<AccessTokenInput> = {}) {
 describe('アクセストークンの認証', () => {
   it.each([
     [['capacity:read'], ['metrics:read']],
-    [['notes:read'], []],
+    [['tags:read'], []],
   ] as const)('%sの値を一度だけ返し、権限から決まるscopeで認証し、削除後は拒否する', async (permissions, scopes) => {
     const issued = await issue({ permissions: [...permissions] })
     expect(issued.token).toMatch(/^mado_dc_[^.]+\.[A-Za-z0-9_-]+$/)

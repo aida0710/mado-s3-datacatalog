@@ -19,7 +19,7 @@ interface Props extends HistorySource {
 }
 
 /** 編集履歴のダイアログ。左に版の一覧、右に選んだ版の Markdown を表示する。
- *  README と Team note で取得元だけが違うので、それは HistorySource で受け取る。 */
+ *  取得元は HistorySource で受け取る。 */
 export function HistoryModal({
   subtitle, title, currentBody, onClose, loadVersions, loadVersion,
 }: Props) {

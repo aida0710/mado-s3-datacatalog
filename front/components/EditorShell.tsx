@@ -1,8 +1,7 @@
-// 編集ページ (NoteEditPage / ReadmeEditPage) の共通レイアウト + 動作。
+// README の編集ページ (ReadmeEditPage) のレイアウト + 動作。
 //
 // - 上部: ページの見出し (h1) と、何を編集しているかの補足
-// - 中央: 枠の中に「左サイドバー (optional) + Monaco エディタ」 — leftPane が undefined のときは
-//   1-pane (エディタのみ全幅)、指定されたときは 2-pane。900px 未満は縦に積み、
+// - 中央: 枠の中に「左サイドバー (leftPane) + Monaco エディタ」。900px 未満は縦に積み、
 //   サイドバーは開閉ボタンで出す
 // - 下部: エラー表示 + アカウント署名 (read-only) + キャンセル/保存
 //
@@ -11,7 +10,7 @@
 //     beforeunload 警告を出す
 //   - 同サイト内のクライアントナビゲーション (Link 押下、戻る/進む) も React Router の
 //     useBlocker で confirm ダイアログを挟む
-//   - 保存成功直後は justSavedRef で 1 度だけ素通しさせる (保存→ホーム遷移を阻害しない)
+//   - 保存成功直後は justSavedRef で 1 度だけ素通しさせる (保存後の遷移を阻害しない)
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp, Folder } from 'lucide-react'
@@ -29,7 +28,7 @@ interface Props {
   onSave: (body: string) => Promise<void>
   onSaved: () => void
   onCancel: () => void
-  leftPane?: ReactNode
+  leftPane: ReactNode
   /** 子要素: body の state を受け取って Monaco を描画する render-prop 形式。 */
   children: (api: { body: string; setBody: (v: string) => void }) => ReactNode
 }
@@ -59,8 +58,7 @@ export function EditorShell({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // モバイル時の sidebar (= ファイル参照ペイン) の開閉。デスクトップでは CSS により
-  // この state は無視され、常時表示になる。leftPane が無い (note 編集) ページでは
-  // そもそも toggle ボタンが出ない。
+  // この state は無視され、常時表示になる。
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // 「保存直後の onSaved → navigate」 を useBlocker で阻害しないためのフラグ。
   // useState だと state 更新が次レンダーまで反映されず blocker 関数のクロージャに
@@ -116,34 +114,30 @@ export function EditorShell({
   }
 
   return (
-    <section className={leftPane ? 'editpage editpage--two-pane' : 'editpage'}>
+    <section className="editpage">
       <EditorPageHeader title={title} description={description} />
 
       <div className="editpage__frame">
-        {/* サイドバーの開閉は 900px 未満でだけ見える (CSS)。leftPane が無いノート編集では出さない。 */}
-        {leftPane && (
-          <button
-            type="button"
-            className="editpage__sidebar-toggle"
-            onClick={() => setSidebarOpen(o => !o)}
-            aria-expanded={sidebarOpen}
-            aria-controls="editpage-sidebar"
-          >
-            <Folder size={14} aria-hidden="true" />
-            {sidebarOpen ? translate('common.close') : translate('editorShell.browseFiles')}
-            {sidebarOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-          </button>
-        )}
+        {/* サイドバーの開閉は 900px 未満でだけ見える (CSS)。 */}
+        <button
+          type="button"
+          className="editpage__sidebar-toggle"
+          onClick={() => setSidebarOpen(o => !o)}
+          aria-expanded={sidebarOpen}
+          aria-controls="editpage-sidebar"
+        >
+          <Folder size={14} aria-hidden="true" />
+          {sidebarOpen ? translate('common.close') : translate('editorShell.browseFiles')}
+          {sidebarOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+        </button>
         <div className="editpage__body">
-          {leftPane && (
-            <aside
-              id="editpage-sidebar"
-              className="editpage__sidebar"
-              data-mobile-open={sidebarOpen}
-            >
-              {leftPane}
-            </aside>
-          )}
+          <aside
+            id="editpage-sidebar"
+            className="editpage__sidebar"
+            data-mobile-open={sidebarOpen}
+          >
+            {leftPane}
+          </aside>
           <div className="editpage__editor-area">
             {children({ body, setBody })}
           </div>

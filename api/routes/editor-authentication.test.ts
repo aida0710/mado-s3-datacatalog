@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Pools } from '../db.js'
 import type { RequestPrincipal } from '../lib/auth-types.js'
 import { createTestAppWithPrincipal, testPrincipal } from '../lib/test-fixtures/request-principal.js'
-import { mountNotesRoutes } from './notes.js'
 import { mountStorageReadmeRoutes } from './storage-readme.js'
 
 const storageMock = mockClient(S3Client)
@@ -15,7 +14,6 @@ function createEditorTestApp(principal: RequestPrincipal | null) {
   const connect = vi.fn().mockResolvedValue({ query, release: vi.fn() })
   const pools = { rw: { connect, query }, ro: { query } } as unknown as Pools
   const app = createTestAppWithPrincipal(principal)
-  mountNotesRoutes(app, { pools })
   mountStorageReadmeRoutes(app, {
     pools, getStorage: async () => new S3Client({}),
     cache: { get: vi.fn(), set: vi.fn(), invalidateScope: vi.fn(), invalidateConnection: vi.fn() },
@@ -23,12 +21,10 @@ function createEditorTestApp(principal: RequestPrincipal | null) {
   return { app, query, connect }
 }
 
-const edits = [
-  { path: '/notes/home', body: { body: 'new' }, history: 'notes_history' },
-  { path: '/storage/connection/readme', body: { bucket: 'bucket', prefix: '', body: 'new' }, history: 'storage_readme_history' },
-]
+const path = '/storage/connection/readme'
+const body = { bucket: 'bucket', prefix: '', body: 'new' }
 
-describe.each(edits)('$pathの編集者', ({ path, body, history }) => {
+describe('READMEの編集者', () => {
   it.each(['Pretend user', '', null])('editor=%sを送ると書き込まず検証エラーになる', async editor => {
     const { app, connect } = createEditorTestApp(testPrincipal())
     const response = await app.request(path, { method: 'PUT', body: JSON.stringify({ ...body, editor }) })
@@ -53,7 +49,7 @@ describe.each(edits)('$pathの編集者', ({ path, body, history }) => {
     storageMock.on(GetObjectCommand).rejects(new NoSuchKey({ message: 'missing', $metadata: {} }))
     const { app, query } = createEditorTestApp(principal)
     expect((await app.request(path, { method: 'PUT', body: JSON.stringify(body) })).status).toBe(200)
-    const historyWrite = query.mock.calls.find(([sql]) => sql.includes(`INSERT INTO ${history}`))
+    const historyWrite = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO storage_readme_history'))
     expect(historyWrite?.[1].slice(-2)).toEqual(principal.kind === 'user'
       ? ['田中', 'user'] : ['Automation', null])
   })

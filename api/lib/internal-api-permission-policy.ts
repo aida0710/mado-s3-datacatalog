@@ -23,8 +23,6 @@ const permissionRoutes: readonly PermissionRoute[] = [
   { methods: ['GET'], path: /^\/storage\/[^/]+\/(?:buckets|list|preview\/[^/]+|media\/[^/]+)$/, permission: 'storage:read' },
   { methods: ['GET'], path: /^\/storage\/[^/]+\/(?:readme(?:\/history(?:\/[^/]+)?)?|readmes\/search)$/, permission: 'readmes:read' },
   { methods: ['PUT'], path: /^\/storage\/[^/]+\/readme$/, permission: 'readmes:write' },
-  { methods: ['GET'], path: /^\/notes\/[^/]+(?:\/history(?:\/[^/]+)?)?$/, permission: 'notes:read' },
-  { methods: ['PUT'], path: /^\/notes\/[^/]+$/, permission: 'notes:write' },
   { methods: ['GET'], path: /^\/(?:tags|storage\/[^/]+\/tags(?:\/search)?)$/, permission: 'tags:read' },
   // タグの定義は全接続で共有する。
   { methods: ['POST'], path: /^\/tags$/, permission: 'tags:write', requiresAllConnections: true },

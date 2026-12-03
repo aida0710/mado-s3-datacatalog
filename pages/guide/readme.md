@@ -1,10 +1,10 @@
 ---
-description: ディレクトリのREADMEと、チーム全体で共有するTeam noteを書く。Markdown編集と履歴。
+description: ディレクトリのREADMEを書く。Markdown編集と履歴。
 ---
 
-# データのそばにREADMEとノートを残す
+# データのそばにREADMEを残す
 
-ディレクトリの説明は **S3 README**、チーム全体の連絡や置き場所の案内は **Team note** に書きます。どちらもMarkdownに対応し、編集履歴を確認できます。
+ディレクトリの説明は **S3 README** に書きます。Markdownに対応し、編集履歴を確認できます。
 
 ## ディレクトリのREADMEを書く
 
@@ -15,12 +15,6 @@ Storageで対象のディレクトリを開き、READMEの見出しの右にあ�
 <Screenshot src="/screenshots/readme-edit.png" alt="ファイル一覧とMarkdownエディタを並べたREADME編集画面" caption="左側のファイルを本文へ挿入しながら、Markdownを編集できます。" />
 
 READMEの本文はS3に書き戻します。そのため、書き込み可能な接続と、**README の編集** が許可された設定が必要です。
-
-## HomeでTeam noteを書く
-
-Homeにはmado全体でひとつのTeam noteがあります。ストレージの用途、作業手順、チーム内の連絡など、ディレクトリに属さない内容を置けます。
-
-<Screenshot src="/screenshots/home.png" alt="接続の用途と確認手順を書いたTeam note" caption="Team noteはチーム全体で共有するメモ。本文はmadoのDBに保存します。" />
 
 ## 履歴から変更を確認する
 

@@ -1,7 +1,6 @@
-import { lazy, Suspense, type CSSProperties, type ReactNode } from 'react'
-import { Route, Routes, useParams } from 'react-router-dom'
+import { Suspense, type CSSProperties, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { NavigationSidebar, useNavigationLayout } from '@mado/design-system/react'
-import HomePage from './pages/HomePage'
 import StoragePage from './pages/StoragePage'
 import StorageLanding from './pages/StorageLanding'
 import SettingsPage from './pages/SettingsPage'
@@ -14,10 +13,6 @@ import { TopBar } from './components/shell/TopBar'
 import './App.css'
 import { useLocale } from './i18n/useLocale'
 import { translate } from './i18n/translate'
-
-// NoteEditPage は Monaco エディタを抱える重量級ページ (~1MB)。
-// ホーム閲覧だけのユーザに Monaco をロードさせないよう、別チャンクに切り出す。
-const NoteEditPage = lazy(() => import('./pages/NoteEditPage'))
 
 // connectionId が変わったときに StoragePage を再マウントしてインメモリ状態をすべてリセットする。
 function StoragePageWithKey() {
@@ -74,8 +69,7 @@ export default function App() {
               <MainContent>
                 <Suspense fallback={<p className="state-message">{translate('common.loading')}</p>}>
                   <Routes>
-                    <Route path="/"                  element={<HomePage />} />
-                    <Route path="/edit-note"         element={<NoteEditPage />} />
+                    <Route path="/"                  element={<Navigate to="/storage" replace />} />
                     <Route path="/settings/*"        element={<SettingsPage />} />
                     <Route path="/storage"           element={<StorageLanding />} />
                     <Route path="/storage/:connectionId/*" element={<StoragePageWithKey />} />

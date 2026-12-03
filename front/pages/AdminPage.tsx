@@ -48,6 +48,7 @@ const ACTION_LABELS: Record<string, string> = {
   get 'connection.update'() { return translate('adminPage.updateConnection') },
   get 'connection.delete'() { return translate('common.deleteConnection') },
   get 'connection.default.set'() { return translate('adminPage.changeDefaultConnection') },
+  // Team note をやめる前の記録。過去の行を読めるよう、名前を残す。
   get 'note.update'() { return translate('adminPage.saveSharedNote') },
   get 'note.read'() { return translate('adminPage.viewSharedNote') },
   get 'storage.readme.update'() { return translate('adminPage.saveReadme') },
@@ -90,7 +91,7 @@ const OUTCOME_LABELS: Record<AuditEventRow['outcome'], string> = {
 
 const ROLE_OPTIONS = [
   { id: 'viewer', get label() { return translate('adminPage.viewerReadOnly') }, get help() { return translate('adminPage.canBrowseStorage') } },
-  { id: 'curator', get label() { return translate('adminPage.curatorEditContent') }, get help() { return translate('adminPage.canBrowseAndEditReadmesNotesAndTags') } },
+  { id: 'curator', get label() { return translate('adminPage.curatorEditContent') }, get help() { return translate('adminPage.canBrowseAndEditReadmesAndTags') } },
   { id: 'operator', get label() { return translate('adminPage.operatorRunJobs') }, get help() { return translate('adminPage.canBrowseRunScansUpdatePricingAndAbort') } },
   { id: 'admin', get label() { return translate('adminPage.adminFullAdministration') }, get help() { return translate('adminPage.canManageEverythingIncludingConnectionsSettingsUsersApi') } },
 ] as const

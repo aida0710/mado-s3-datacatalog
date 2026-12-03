@@ -19,7 +19,7 @@ function listenUnauthorized() {
   return listener
 }
 
-const Note = z.object({ exists: z.boolean() })
+const ExistsBody = z.object({ exists: z.boolean() })
 
 afterEach(() => {
   for (const unsubscribe of unsubscribers.splice(0)) unsubscribe()
@@ -33,7 +33,7 @@ describe('API の 401 の通知', () => {
     respondWith(401)
     const listener = listenUnauthorized()
 
-    await expect(requestApi('/api/internal/notes/home', Note)).rejects.toMatchObject({ status: 401 })
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toMatchObject({ status: 401 })
 
     expect(listener).toHaveBeenCalledOnce()
   })
@@ -42,9 +42,9 @@ describe('API の 401 の通知', () => {
     const listener = listenUnauthorized()
 
     respondWith(403, { error: 'forbidden', code: 'forbidden', permission: 'storage:read' })
-    await expect(requestApi('/api/internal/notes/home', Note)).rejects.toThrow('forbidden')
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toThrow('forbidden')
     respondWith(500, { error: 'boom', code: 'internal_error' })
-    await expect(requestApi('/api/internal/notes/home', Note)).rejects.toThrow('boom')
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toThrow('boom')
 
     expect(listener).not.toHaveBeenCalled()
   })
@@ -55,7 +55,7 @@ describe('API の 401 の通知', () => {
     const unsubscribe = subscribeUnauthorized(listener)
     unsubscribe()
 
-    await expect(requestApi('/api/internal/notes/home', Note)).rejects.toThrow()
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toThrow()
 
     expect(listener).not.toHaveBeenCalled()
   })
@@ -83,7 +83,7 @@ describe('API の 401 の通知', () => {
     respondWith(401, { error: 'invalid identifier or password', code: 'invalid_credentials' })
     const listener = listenUnauthorized()
 
-    await expect(requestAuthApi('/api/auth/local/login', Note)).rejects.toThrow('invalid identifier or password')
+    await expect(requestAuthApi('/api/auth/local/login', ExistsBody)).rejects.toThrow('invalid identifier or password')
 
     expect(listener).not.toHaveBeenCalled()
   })
@@ -94,7 +94,7 @@ describe('エラーの文', () => {
     for (const locale of ['ja', 'en'] as const) {
       setLocale(locale)
       respondWith(409, { error: 'this directory has not been scanned yet', code: 'directory_not_scanned' })
-      await expect(requestApi('/api/internal/notes/home', Note)).rejects.toThrow('this directory has not been scanned yet')
+      await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toThrow('this directory has not been scanned yet')
     }
   })
 
@@ -108,9 +108,9 @@ describe('エラーの文', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
 
     setLocale('ja')
-    await expect(requestApi('/api/internal/notes/home', Note)).rejects.toThrow('サーバーに接続できませんでした。')
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toThrow('サーバーに接続できませんでした。')
     setLocale('en')
-    await expect(requestApi('/api/internal/notes/home', Note)).rejects.toThrow('Could not reach the server.')
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody)).rejects.toThrow('Could not reach the server.')
   })
 
   it('本文を自分で読む取得（tar・Blob・HEAD）の通信の失敗も、画面の言語の文にする', async () => {
@@ -132,8 +132,8 @@ describe('エラーの文', () => {
     respondWith(200, { exists: 'yes' })
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    await expect(requestApi('/api/internal/notes/home', Note))
-      .rejects.toThrow('サーバーの応答の形が想定と違います（/api/internal/notes/home）。')
+    await expect(requestApi('/api/internal/storage/c/readme', ExistsBody))
+      .rejects.toThrow('サーバーの応答の形が想定と違います（/api/internal/storage/c/readme）。')
 
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('exists'))
   })

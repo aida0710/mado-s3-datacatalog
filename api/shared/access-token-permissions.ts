@@ -7,7 +7,6 @@ export const INTERNAL_API_PERMISSION_GROUPS = {
   storage: ['storage:read'],
   connections: ['connections:read', 'connections:manage', 'connections:delete'],
   readmes: ['readmes:read', 'readmes:write'],
-  notes: ['notes:read', 'notes:write'],
   tags: ['tags:read', 'tags:write', 'tags:delete'],
   favorites: ['favorites:read', 'favorites:write', 'favorites:delete'],
   jobs: ['jobs:read', 'jobs:operate'],

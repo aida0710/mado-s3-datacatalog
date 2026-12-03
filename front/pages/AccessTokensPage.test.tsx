@@ -25,29 +25,29 @@ function mockTokenRequests(handler: typeof globalThis.fetch) {
 }
 
 describe('Access Tokens', () => {
-  it('新規作成は全権限が未選択で、機能の検索と編集・読み取りを別々に保存する', async () => {
+  it('新規作成は全権限が未選択で、機能の検索と管理・読み取りを別々に保存する', async () => {
     const user = userEvent.setup()
     const fetch = mockTokenRequests(async (_url, init) => init?.method === 'POST'
-      ? response({ accessToken: { ...token, scopes: [], permissions: ['notes:write'], connections: [] }, token: 'fixture-internal-value' }, 201)
+      ? response({ accessToken: { ...token, scopes: [], permissions: ['settings:manage'], connections: [] }, token: 'fixture-internal-value' }, 201)
       : response({ tokens: [] }))
     render(<AccessTokensPage />)
     await user.click(screen.getByRole('button', { name: 'アクセストークンを作成' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getAllByRole('checkbox').every(checkbox => !(checkbox as HTMLInputElement).checked)).toBe(true)
-    await user.type(within(dialog).getByRole('textbox', { name: '名前' }), 'Notes automation')
+    await user.type(within(dialog).getByRole('textbox', { name: '名前' }), 'Settings automation')
     await user.click(within(dialog).getByRole('button', { name: '発行する' }))
     expect(within(dialog).getByRole('alert')).toHaveTextContent('許可する操作を一つ以上選択してください')
-    await user.type(within(dialog).getByRole('searchbox', { name: '機能を検索' }), 'notes')
-    const notes = within(dialog).getByRole('group', { name: 'Notes' })
+    await user.type(within(dialog).getByRole('searchbox', { name: '機能を検索' }), 'settings')
+    const settings = within(dialog).getByRole('group', { name: 'Settings' })
     expect(within(dialog).queryByRole('group', { name: 'Storage' })).not.toBeInTheDocument()
-    await user.click(within(notes).getByRole('checkbox', { name: '編集' }))
-    expect(within(notes).getByRole('checkbox', { name: '読み取り' })).not.toBeChecked()
+    await user.click(within(settings).getByRole('checkbox', { name: '管理' }))
+    expect(within(settings).getByRole('checkbox', { name: '読み取り' })).not.toBeChecked()
     act(() => setLocale('en'))
-    expect(within(notes).getByRole('checkbox', { name: 'Edit' })).toBeChecked()
+    expect(within(settings).getByRole('checkbox', { name: 'Manage' })).toBeChecked()
     await user.click(within(dialog).getByRole('button', { name: 'Issue token' }))
     await screen.findByText('fixture-internal-value')
     const saved = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === 'POST')![1]!.body))
-    expect(saved).toMatchObject({ permissions: ['notes:write'], connections: [] })
+    expect(saved).toMatchObject({ permissions: ['settings:manage'], connections: [] })
   })
 
   it('全接続の容量トークンは、名前だけ編集しても保存済みの権限と全接続をそのまま送る', async () => {

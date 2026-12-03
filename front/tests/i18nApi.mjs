@@ -37,7 +37,6 @@ export function createI18nApi() {
     if (path === '/api/internal/connections') return reply([connection])
     if (path === '/api/internal/connections/default') return reply(connection)
     if (path === '/api/internal/settings') return reply({ tags_enabled: 'false' })
-    if (path === '/api/internal/notes/home') return reply({ exists: false })
     if (path.endsWith('/buckets')) return reply({ buckets: [{ name: 'training-data', creationDate: now }], cache })
     if (path.endsWith('/favorites')) return reply([])
     if (path.endsWith('/list')) return reply({ directories: ['datasets/', 'models/'], files: [

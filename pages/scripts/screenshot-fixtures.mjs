@@ -42,7 +42,7 @@ const user = {
   permissions, mustChangePassword: false, authMethods: ['local'],
 }
 
-// README・Team note・タグ・データセットの名前など、利用者が書く見本の文。撮る画面の言語に合わせて選ぶ。
+// README・タグ・データセットの名前など、利用者が書く見本の文。撮る画面の言語に合わせて選ぶ。
 const SAMPLE_TEXT = {
   ja: {
     readmeBody: `# 音声データのサンプル
@@ -56,27 +56,6 @@ const SAMPLE_TEXT = {
 | metadata.json | サンプルの情報と処理条件 |
 
 音声は同期プレイヤーに追加して、同じ位置から聴き比べてください。`,
-    noteBody: `# データの置き場所
-
-このノートに、共有ストレージの使い方と作業のメモを残しています。
-
-## ストレージ
-
-| 接続 | 用途 |
-| --- | --- |
-| Research storage | 作業中のデータと音声サンプル |
-| Archive storage | 処理が終わったデータの保管 |
-| AWS S3 | 外部サービスとやり取りするデータ |
-
-## 音声を確認する
-
-1. **Storage** から **audio-datasets / samples/** を開きます。
-2. 元の音声と処理後の音声を、同期プレイヤーに追加します。
-3. 同じ位置から再生して、波形と音を確認します。
-
-## データを追加したら
-
-ディレクトリのREADMEに、内容・形式・処理条件を記録してください。`,
     tagNames: { audio: '音声', ready: '確認済み', working: '処理中' },
     accessTokenDescription: 'Prometheusから容量を取得',
     missingResponse: 'この画面用のサンプル応答はありません',
@@ -93,27 +72,6 @@ Samples for comparing the original audio with the processed audio.
 | metadata.json | Sample information and processing settings |
 
 Add the audio to the synchronized player and compare them from the same position.`,
-    noteBody: `# Where the data lives
-
-This note keeps how we use the shared storage and our working notes.
-
-## Storage
-
-| Connection | Purpose |
-| --- | --- |
-| Research storage | Data in progress and audio samples |
-| Archive storage | Data that has finished processing |
-| AWS S3 | Data exchanged with external services |
-
-## Checking audio
-
-1. Open **audio-datasets / samples/** from **Storage**.
-2. Add the original and processed audio to the synchronized player.
-3. Play them from the same position and check the waveforms and sound.
-
-## After adding data
-
-Record the contents, format, and processing settings in the directory README.`,
     tagNames: { audio: 'Audio', ready: 'Checked', working: 'In progress' },
     accessTokenDescription: 'Reads capacity from Prometheus',
     missingResponse: 'There is no sample response for this screen',
@@ -186,9 +144,6 @@ export async function fulfillSampleApi({ route, media, login = false, unhandled,
   if (path === '/api/internal/connections/access-users') return sendJson({ users: [] })
   if (path === '/api/internal/settings') return sendJson({ feature_tags: 'true' })
   if (path === '/api/internal/tags') return sendJson(sampleTags(text))
-  if (path === '/api/internal/notes/home') return sendJson({ exists: true, body: text.noteBody, last_editor: 'Sample team', last_edited_at: capturedAt })
-  if (path.endsWith('/notes/home/history')) return sendJson({ versions: [{ id: 3, editor: 'Sample team', edited_at: capturedAt, size_bytes: 620 }] })
-  if (path.endsWith('/notes/home/history/3')) return sendJson({ id: 3, slug: 'home', body: text.noteBody, editor: 'Sample team', edited_at: capturedAt, size_bytes: 620 })
   if (path === '/api/internal/users') return sendJson({ users: [user, { ...user, id: '6b2e3d4c-5f6a-4b7c-9d8e-0f1a2b3c4d5e', username: 'demo-viewer', displayName: 'Sample viewer', email: 'viewer@example.com', roles: ['viewer'], status: 'active' }].map(item => ({ ...item, status: 'active' })), ssoRoleMapping: {} })
   if (path === '/api/internal/access-tokens') return sendJson({ tokens: [{
     id: '23bf5583-e8e3-4c74-8e92-bf21282f0c80', name: 'capacity-monitor',

@@ -2,7 +2,7 @@ import type { InternalApiPermissionGroup, InternalApiPermission } from '../../ap
 
 export const internalPermissionGroupLabels = {
   storage: 'tokenPermissions.group.storage', connections: 'tokenPermissions.group.connections',
-  readmes: 'tokenPermissions.group.readmes', notes: 'tokenPermissions.group.notes',
+  readmes: 'tokenPermissions.group.readmes',
   tags: 'tokenPermissions.group.tags', favorites: 'tokenPermissions.group.favorites',
   jobs: 'tokenPermissions.group.jobs',
   capacity: 'tokenPermissions.group.capacity', pricing: 'tokenPermissions.group.pricing',

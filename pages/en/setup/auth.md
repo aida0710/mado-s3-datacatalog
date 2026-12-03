@@ -33,7 +33,7 @@ Manage users in **Settings → Access → Users**.
 | Role | Main permissions |
 | --- | --- |
 | Viewer | Viewing Storage |
-| Curator | Viewing, and editing READMEs and notes |
+| Curator | Viewing, and editing READMEs and tags |
 | Operator | Viewing and operating jobs |
 | Admin | All permissions, including managing connections, settings, users, and access tokens, and viewing the audit log |
 
