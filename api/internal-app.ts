@@ -21,7 +21,6 @@ import { mountStoragePreviewRoutes } from './routes/storage-preview.js'
 import { mountStorageMediaRoutes } from './routes/storage-media.js'
 import { mountStorageFavoritesRoutes } from './routes/storage-favorites.js'
 import { mountConnectionsRoutes } from './routes/connections.js'
-import { mountNotesRoutes } from './routes/notes.js'
 import { mountStorageTagsRoutes } from './routes/storage-tags.js'
 import { mountSettingsRoutes } from './routes/settings.js'
 import { createUserStore } from './lib/auth-user-store.js'
@@ -225,7 +224,6 @@ export function createInternalApplication(env: Env) {
   mountPricingRoutes(api, { pools, store: jobStore, pricing: pricingStore })
   mountStorageFavoritesRoutes(api, { pools })
   mountSettingsRoutes(api, { pools })
-  mountNotesRoutes(api, { pools })
   mountStorageTagsRoutes(api, { pools })
 
   mountAdminUsersRoutes(api, {

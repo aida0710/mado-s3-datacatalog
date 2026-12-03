@@ -27,14 +27,14 @@ export const ROUTINE_AUDIT_ACTIONS = [
   'auth.logout',
   'auth.session.denied',
   'audit.read',
-  'note.read',
   'storage.readme.read',
   'storage.download.raw',
   'storage.download.tar',
   'storage.download.tar-entry',
   'storage.preview.text',
   'storage.preview.image',
-  // DataLineage をやめる前の記録。過去の行が既定の表示に出てこないよう、日常の操作として扱い続ける。
+  // DataLineage と Team note をやめる前の記録。過去の行が既定の表示に出てこないよう、日常の操作として扱い続ける。
+  'note.read',
   'lineage.read',
   'lineage.authenticate',
 ] as const

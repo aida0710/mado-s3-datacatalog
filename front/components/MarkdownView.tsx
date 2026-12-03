@@ -10,7 +10,7 @@ const REMARK_PLUGINS = [remarkGfm]
 const REHYPE_PLUGINS = [rehypeSanitize]
 
 /**
- * Team note・README・編集履歴の Markdown。文字組みは notes.css の .markdown-body。
+ * README・編集履歴の Markdown。文字組みは markdown-documents.css の .markdown-body。
  * className は置き場所ごとの指定 (README の折りたたみなど)、ref は高さを測る呼び出し側のため。
  */
 export function MarkdownView({ source, className, ref }: {

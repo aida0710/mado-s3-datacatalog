@@ -1,9 +1,9 @@
-/* Team note・README・編集画面・編集履歴。
+/* README・編集画面・編集履歴。
    見出し・ボタン・ダイアログ・表・入力欄は共通の部品 (@mado/design-system) に任せ、ここには
    この領域に固有の指定だけを書く。 */
 
 /* ── Markdown の本文 (.markdown-body) ───────────────────────────────
-   MarkdownView の出力を包む。Team note・README・編集履歴で同じ文字組みにする (本文 13px、行間 1.7)。
+   MarkdownView の出力を包む。README と編集履歴で同じ文字組みにする (本文 13px、行間 1.7)。
    見出しの大きさ・余白・リストの印はブラウザの既定に任せず、ここで決める。 */
 .markdown-body {
   min-width: 0;
@@ -143,12 +143,6 @@
   pointer-events: none;
 }
 
-/* ── ホームの Team note ─────────────────────────────────────────────── */
-/* 一行が長くなりすぎないよう、本文は読みやすい幅で止める。 */
-.home-note {
-  max-width: 80ch;
-}
-
 /* ── フォルダの README (ReadmeView) ─────────────────────────────────
    枠の上端に見出しと操作 (編集・履歴・再読み込みと取得時刻)、その下に本文。
    前後の間隔は置く側 (フォルダの画面の縦の並び) が決める。 */
@@ -232,7 +226,7 @@
 }
 
 /* ── 編集画面 (EditorShell) ──────────────────────────────────────────
-   上に見出し、中の枠に挿入用のファイル一覧 (README のときだけ) と Monaco、下に編集者名と
+   上に見出し、中の枠に挿入用のファイル一覧と Monaco、下に編集者名と
    保存の操作。枠の中だけがスクロールするよう、全体の高さを画面に合わせて止める。 */
 .editpage {
   display: flex;
@@ -503,7 +497,7 @@
   .editpage__sidebar-toggle > svg:last-child {
     margin-left: auto;
   }
-  .editpage--two-pane .editpage__body {
+  .editpage__body {
     flex-direction: column;
   }
   .editpage__sidebar {

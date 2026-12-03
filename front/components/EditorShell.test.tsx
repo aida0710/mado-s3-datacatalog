@@ -24,7 +24,7 @@ function shellWith(props: {
     onSave = async () => {},
     onSaved = () => {},
     onCancel = () => {},
-    leftPane,
+    leftPane = <div data-testid="left-pane">sidebar</div>,
   } = props
 
   const router = createMemoryRouter([
@@ -165,38 +165,14 @@ describe('EditorShell — 離脱の警告', () => {
 })
 
 describe('EditorShell — layout', () => {
-  it('leftPane が無ければ 1 ペインで描く', () => {
+  it('左のサイドバーに leftPane を描く', () => {
     const { container } = render(shellWith({ initialBody: '' }))
-    const section = container.querySelector('.editpage')!
-    expect(section.classList.contains('editpage--two-pane')).toBe(false)
-    expect(container.querySelector('.editpage__sidebar')).toBeNull()
-  })
-
-  it('leftPane があれば 2 ペインで描く', () => {
-    const { container } = render(
-      shellWith({
-        initialBody: '',
-        leftPane: <div data-testid="left-pane">sidebar</div>,
-      }),
-    )
-    const section = container.querySelector('.editpage')!
-    expect(section.classList.contains('editpage--two-pane')).toBe(true)
-    expect(screen.getByTestId('left-pane')).toBeInTheDocument()
-  })
-
-  it('leftPane が無ければサイドバーの開閉ボタンを出さない', () => {
-    render(shellWith({ initialBody: '' }))
-    expect(screen.queryByRole('button', { name: /ファイル参照/ })).toBeNull()
+    expect(container.querySelector('.editpage__sidebar')).toContainElement(screen.getByTestId('left-pane'))
   })
 
   it('開閉ボタンを押すとサイドバーの mobile-open 属性が切り替わる', async () => {
     const user = userEvent.setup()
-    const { container } = render(
-      shellWith({
-        initialBody: '',
-        leftPane: <div data-testid="left-pane">sidebar</div>,
-      }),
-    )
+    const { container } = render(shellWith({ initialBody: '' }))
 
     const sidebar = container.querySelector('.editpage__sidebar')!
     // 初期: 閉じている (= data-mobile-open="false")。デスクトップでは CSS により

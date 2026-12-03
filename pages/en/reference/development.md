@@ -13,7 +13,7 @@ mado consists of a React web UI, a Hono API, a media worker that uses ffmpeg, an
 | front / nginx | Vite during development, or serving and proxying the web UI in production |
 | api-internal | Browser authentication, Storage, settings, and read APIs |
 | media-worker | Analyzing audio info, waveforms, and spectrograms |
-| postgres | Connection settings, authentication, notes, jobs, and cache |
+| postgres | Connection settings, authentication, jobs, and cache |
 
 In production, nginx listens on 8080 and exposes it only on the host's loopback interface. Give users the URL served through the TLS proxy.
 

@@ -60,7 +60,7 @@ export function TopBar({ navigation }: { navigation: NavigationLayout }) {
             <NavigationLinkList />
           </NavigationDrawer>
         )}
-        <Link to="/" className="brand" aria-label={translate('topBar.goToHome', { value0: PRODUCT_FULL_NAME })}><ProductLogo compact={compact} /></Link>
+        <Link to="/" className="brand" aria-label={translate('topBar.goToTop', { value0: PRODUCT_FULL_NAME })}><ProductLogo compact={compact} /></Link>
         <div className="topbar-actions">
           <LanguagePicker />
           <button

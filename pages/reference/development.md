@@ -13,7 +13,7 @@ madoはReactのWeb UI、HonoのAPI、ffmpegを使うmedia worker、PostgreSQLで
 | front / nginx | 開発時のVite、または本番のWeb UI配信とproxy |
 | api-internal | ブラウザの認証、Storage、設定、読み取りAPI |
 | media-worker | 音声情報、波形、スペクトログラムの解析 |
-| postgres | 接続設定、認証、ノート、ジョブ、キャッシュ |
+| postgres | 接続設定、認証、ジョブ、キャッシュ |
 
 本番のnginxは8080で待ち受け、hostのloopbackにだけ公開します。利用者にはTLS proxyを通したURLを案内します。
 

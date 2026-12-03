@@ -65,9 +65,6 @@ export function classifyActivity(method: string, pathname: string): Activity | n
     if (verb === 'PUT' && p.length === 2) return { action: 'connection.update', resourceType: 'connection', resourceId: decoded(p[1]) }
     if (verb === 'DELETE' && p.length === 2) return { action: 'connection.delete', resourceType: 'connection', resourceId: decoded(p[1]) }
   }
-  if (verb === 'PUT' && p[0] === 'notes' && p[1]) {
-    return { action: 'note.update', resourceType: 'note', resourceId: decoded(p[1]) }
-  }
   if (p[0] === 'tags') {
     if (verb === 'POST' && p.length === 1) return { action: 'tag.create', resourceType: 'tag', resourceId: null }
     if (verb === 'PUT' && p[1]) return { action: 'tag.update', resourceType: 'tag', resourceId: decoded(p[1]) }

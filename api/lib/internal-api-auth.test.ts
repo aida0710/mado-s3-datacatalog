@@ -10,7 +10,7 @@ import type { Pool } from 'pg'
 
 const tokenPrincipal: AccessTokenPrincipal = {
   kind: 'service_account', serviceAccountId: 'owner', serviceAccountName: 'Integration', keyId: 'key', keyName: 'Reader',
-  tokenName: 'Reader', expiresAt: null, scopes: [], connections: ['selected'], permissions: ['notes:read'],
+  tokenName: 'Reader', expiresAt: null, scopes: [], connections: ['selected'], permissions: ['readmes:read'],
 }
 const session: SessionPrincipal = { kind: 'user', sessionId: 'session', user: {
   id: 'user', username: null, email: null, displayName: 'User', signatureName: 'User', status: 'active',
@@ -26,8 +26,8 @@ function application(principal = tokenPrincipal) {
   app.use('*', (c, next) => c.req.header('Authorization') !== undefined ? next() : safeOrigin(c, next))
   app.use('*', requireInternalApiAuthentication({ sessions, authenticateToken, cookieName: 'session', idleSeconds: 300 }))
   app.use('*', requireInternalApiPermission())
-  app.get('/api/internal/notes/home', c => c.json({ kind: getRequestPrincipal(c)?.kind }))
-  app.put('/api/internal/notes/home', c => c.text('saved'))
+  app.get('/api/internal/storage/selected/readme', c => c.json({ kind: getRequestPrincipal(c)?.kind }))
+  app.put('/api/internal/storage/selected/readme', c => c.text('saved'))
   app.post('/api/internal/future-feature', c => c.text('new endpoint'))
   app.post('/api/internal/tags', c => c.text('tag created'))
   app.put('/api/internal/storage/selected/tags', c => c.text('tagged'))
@@ -38,30 +38,30 @@ describe('内部APIの認証と権限', () => {
   it('Bearerで読み取り、許可していない書き込みは拒否する', async () => {
     const { app, sessions } = application()
     const headers = { Authorization: 'Bearer valid-token' }
-    expect(await (await app.request('/api/internal/notes/home', { headers })).json()).toEqual({ kind: 'service_account' })
-    expect((await app.request('/api/internal/notes/home', { method: 'PUT', headers })).status).toBe(403)
+    expect(await (await app.request('/api/internal/storage/selected/readme', { headers })).json()).toEqual({ kind: 'service_account' })
+    expect((await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers })).status).toBe(403)
     expect(sessions.authenticateSession).not.toHaveBeenCalled()
   })
   it.each(['Basic user', 'Bearer', ''])('Authorizationが不正ならCookieにフォールバックしない: %s', async authorization => {
     const { app, sessions } = application()
-    expect((await app.request('/api/internal/notes/home', { headers: { Authorization: authorization, Cookie: 'session=valid' } })).status).toBe(401)
+    expect((await app.request('/api/internal/storage/selected/readme', { headers: { Authorization: authorization, Cookie: 'session=valid' } })).status).toBe(401)
     expect(sessions.authenticateSession).not.toHaveBeenCalled()
   })
   it('無効なBearerと有効なCookieを同時に送っても拒否する', async () => {
     const { app, authenticateToken, sessions } = application()
     authenticateToken.mockResolvedValue(null)
-    expect((await app.request('/api/internal/notes/home', { headers: { Authorization: 'Bearer revoked', Cookie: 'session=valid' } })).status).toBe(401)
+    expect((await app.request('/api/internal/storage/selected/readme', { headers: { Authorization: 'Bearer revoked', Cookie: 'session=valid' } })).status).toBe(401)
     expect(sessions.authenticateSession).not.toHaveBeenCalled()
   })
   it('Bearerの書き込みはOrigin不要、Cookieの書き込みは同一Originを要求する', async () => {
-    const { app } = application({ ...tokenPrincipal, permissions: ['notes:write'] })
-    expect((await app.request('/api/internal/notes/home', { method: 'PUT', headers: { Authorization: 'Bearer valid' } })).status).toBe(200)
-    expect((await app.request('/api/internal/notes/home', { method: 'PUT', headers: { Cookie: 'session=valid', Origin: 'https://other.test' } })).status).toBe(403)
-    expect((await app.request('/api/internal/notes/home', { method: 'PUT', headers: { Cookie: 'session=valid', Origin: 'https://mado.example.test' } })).status).toBe(200)
+    const { app } = application({ ...tokenPrincipal, permissions: ['readmes:write'] })
+    expect((await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers: { Authorization: 'Bearer valid' } })).status).toBe(200)
+    expect((await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers: { Cookie: 'session=valid', Origin: 'https://other.test' } })).status).toBe(403)
+    expect((await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers: { Cookie: 'session=valid', Origin: 'https://mado.example.test' } })).status).toBe(200)
   })
   it('別Originからの書き込みは、セッションを確かめる(延長する)前に拒否する', async () => {
     const { app, sessions } = application()
-    expect((await app.request('/api/internal/notes/home', { method: 'PUT', headers: { Cookie: 'session=valid', Origin: 'https://other.test' } })).status).toBe(403)
+    expect((await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers: { Cookie: 'session=valid', Origin: 'https://other.test' } })).status).toBe(403)
     expect(sessions.authenticateSession).not.toHaveBeenCalled()
   })
   it('全接続に効くタグ定義の変更は全接続のトークンだけに許し、接続ごとのタグ付けは限定トークンにも許す', async () => {
@@ -77,7 +77,7 @@ describe('内部APIの認証と権限', () => {
     const headers = { Authorization: 'Bearer valid' }
     expect((await app.request('/api/internal/future-feature', { method: 'POST', headers })).status).toBe(403)
     authenticateToken.mockRejectedValue(new Error('unavailable'))
-    expect((await app.request('/api/internal/notes/home', { headers })).status).toBe(503)
+    expect((await app.request('/api/internal/storage/selected/readme', { headers })).status).toBe(503)
   })
 })
 

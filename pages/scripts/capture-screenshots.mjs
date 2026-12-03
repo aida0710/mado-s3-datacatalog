@@ -132,7 +132,6 @@ async function captureAudioDeck() {
 
 try {
   await capturePage({ name: 'login', path: '/', login: true })
-  await capturePage({ name: 'home', path: '/' })
   await capturePage({ name: 'connections', path: '/settings/connections' })
   await capturePage({ name: 'connection-edit', path: '/settings/connections/demo' })
   await capturePage({ name: 'connection-capabilities', path: '/settings/connections/demo', prepare: async page => {
@@ -173,9 +172,9 @@ try {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('textbox', { name: LABELS.tokenName, exact: true }).fill('Storage automation')
     await dialog.getByRole('group', { name: 'Storage', exact: true }).getByRole('checkbox', { name: LABELS.permissionRead, exact: true }).check()
-    const notes = dialog.getByRole('group', { name: 'Notes', exact: true })
-    await notes.getByRole('checkbox', { name: LABELS.permissionRead, exact: true }).check()
-    await notes.getByRole('checkbox', { name: LABELS.permissionEdit, exact: true }).check()
+    const tags = dialog.getByRole('group', { name: 'Tags', exact: true })
+    await tags.getByRole('checkbox', { name: LABELS.permissionRead, exact: true }).check()
+    await tags.getByRole('checkbox', { name: LABELS.permissionEdit, exact: true }).check()
     await dialog.locator('.internal-permissions').scrollIntoViewIfNeeded()
   } })
   await capturePage({ name: 'readme-edit', path: `/storage/demo/edit-readme/${SAMPLE_BUCKET}/${SAMPLE_PREFIX}`, prepare: async page => {

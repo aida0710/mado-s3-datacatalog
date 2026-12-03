@@ -3,7 +3,6 @@ import { connectionsClient } from './connections-client'
 import { favoritesClient } from './favorites-client'
 import { jobsClient } from './jobs-client'
 import { mediaClient } from './media-client'
-import { notesClient } from './notes-client'
 import { previewClient } from './preview-client'
 import { pricingClient } from './pricing-client'
 import { readmeClient } from './readme-client'
@@ -21,7 +20,6 @@ export type { TagAssignmentTarget } from './tags-client'
 // `api` に束ねるだけ。画面側は領域を意識せず api.xxx で呼ぶ。
 // キャッシュの方針は cache.ts、HTTP の共通処理は http.ts。
 export const api = {
-  ...notesClient,
   ...connectionsClient,
   ...storageListClient,
   ...readmeClient,

@@ -33,7 +33,7 @@ SSOでは`MDC_OIDC_SCOPES=openid email profile offline_access`にします。Aut
 | ロール | 主な権限 |
 | --- | --- |
 | Viewer | Storageの閲覧 |
-| Curator | 閲覧、README・ノートの編集 |
+| Curator | 閲覧、README・タグの編集 |
 | Operator | 閲覧、ジョブの操作 |
 | Admin | 接続・設定・ユーザー・アクセストークンの管理、監査ログの閲覧を含む全権限 |
 

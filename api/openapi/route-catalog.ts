@@ -5,7 +5,6 @@ import { PasswordResetBody, UserCreateBody, UserPatchBody, UserRolesBody } from 
 import { AuditEventQuery } from '../routes/audit.js'
 import { ChangePasswordBody, LocalLoginBody, ProfileBody } from '../routes/auth.js'
 import { ConnectionCreateBody, ConnectionUpdateBody } from '../routes/connections.js'
-import { NotePutBody } from '../routes/notes.js'
 import { CapacityPrefixHistoryQuery } from '../routes/storage-capacity.js'
 import { ReadmePutBody } from '../routes/storage-readme.js'
 import { TagAssignmentBody, TagCreateBody, TagUpdateBody } from '../routes/storage-tags.js'
@@ -18,8 +17,7 @@ import { PricingStatus, TransferEstimate } from '../shared/schemas/estimate.js'
 import { IntegrationAccessToken, IntegrationConnections } from '../shared/schemas/integration.js'
 import { Job, StartJobOk } from '../shared/schemas/jobs.js'
 import {
-  Note, NoteHistoryList, NoteHistoryVersion, PutNoteOk, PutReadmeOk, Readme, ReadmeHistoryList, ReadmeHistoryVersion,
-  ReadmeSearchResult,
+  PutReadmeOk, Readme, ReadmeHistoryList, ReadmeHistoryVersion, ReadmeSearchResult,
 } from '../shared/schemas/markdown-documents.js'
 import { AppSettings } from '../shared/schemas/settings.js'
 import { FavoriteBuckets, ListBuckets, MediaAnalyze, StorageList } from '../shared/schemas/storage.js'
@@ -283,24 +281,6 @@ export const API_ROUTES: readonly ApiRoute[] = [
     method: 'get', path: '/api/internal/storage/:connectionId/readmes/search', tag: 'readme', summary: '接続の中の README を全文で探す',
     access: { kind: 'internal' },
     query: z.object({ q: z.string().describe('探す語'), limit: HistoryLimit }), responses: { 200: ReadmeSearchResult },
-  },
-
-  // ── notes ──
-  {
-    method: 'get', path: '/api/internal/notes/:slug', tag: 'notes', summary: 'Team note',
-    access: { kind: 'internal' }, responses: { 200: Note },
-  },
-  {
-    method: 'put', path: '/api/internal/notes/:slug', tag: 'notes', summary: 'Team note を保存する (編集者はログイン中の人かトークン)',
-    access: { kind: 'internal' }, body: NotePutBody, responses: { 200: PutNoteOk },
-  },
-  {
-    method: 'get', path: '/api/internal/notes/:slug/history', tag: 'notes', summary: 'Team note の編集履歴 (本文は含めない)',
-    access: { kind: 'internal' }, query: z.object({ limit: HistoryLimit }), responses: { 200: NoteHistoryList },
-  },
-  {
-    method: 'get', path: '/api/internal/notes/:slug/history/:id', tag: 'notes', summary: 'Team note の編集履歴の 1 件 (本文つき)',
-    access: { kind: 'internal' }, responses: { 200: NoteHistoryVersion }, errors: routeError(404, 'not_found'),
   },
 
   // ── tags ──

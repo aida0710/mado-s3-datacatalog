@@ -32,7 +32,7 @@ Data lineage (datasets and the processing between them) is handled by mado ML Tr
 
 ## Use internal APIs
 
-Tokens can use the same internal APIs as the UI for Storage, READMEs, Notes, jobs, connections and settings. New tokens start with no permissions. Select read, edit, delete, run or manage actions for each feature, optionally using a preset, then search and check the allowed connections.
+Tokens can use the same internal APIs as the UI for Storage, READMEs, tags, jobs, connections and settings. New tokens start with no permissions. Select read, edit, delete, run or manage actions for each feature, optionally using a preset, then search and check the allowed connections.
 
 <Screenshot src="/screenshots/en/token-permissions.png" alt="Choosing actions for each feature" caption="Choose each allowed action and select the connections the token may use." />
 
@@ -83,4 +83,4 @@ Open the **…** menu beside a token.
 
 Values issued up to v0.4.0 start with `mado_lin_` and stop working when you update to v0.5.0. The name, permissions, and expiration date remain, so **regenerate** each token and distribute the new value to its integration.
 
-Internal APIs require a browser session or an access token. Notes and README edits use the account signature or token name as the editor. An `editor` field in the PUT body produces a 400 validation error.
+Internal APIs require a browser session or an access token. README edits use the account signature or token name as the editor. An `editor` field in the PUT body produces a 400 validation error.

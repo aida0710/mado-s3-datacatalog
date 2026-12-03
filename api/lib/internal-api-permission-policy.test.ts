@@ -10,8 +10,7 @@ describe('内部APIの操作ごとの権限', () => {
       .map(path => ['GET', `/storage/id/${path}`, 'storage:read']),
     ...['readme', 'readme/history', 'readme/history/42', 'readmes/search'].map(path => ['GET', `/storage/id/${path}`, 'readmes:read']),
     ['PUT', '/storage/id/readme', 'readmes:write'],
-    ...['home', 'home/history', 'home/history/42'].map(path => ['GET', `/notes/${path}`, 'notes:read']),
-    ['PUT', '/notes/home', 'notes:write'], ['GET', '/tags', 'tags:read'], ['POST', '/tags', 'tags:write'],
+    ['GET', '/tags', 'tags:read'], ['POST', '/tags', 'tags:write'],
     ['PUT', '/tags/42', 'tags:write'], ['DELETE', '/tags/42', 'tags:delete'],
     ['GET', '/storage/id/tags', 'tags:read'], ['GET', '/storage/id/tags/search', 'tags:read'],
     ['PUT', '/storage/id/tags', 'tags:write'], ['DELETE', '/storage/id/tags', 'tags:delete'],
@@ -32,7 +31,7 @@ describe('内部APIの操作ごとの権限', () => {
     expect(internalApiPermission(method, `/api/internal${path}`)).toBe(permission)
   })
   it('HEADにも読み取り権限を要求し、未登録のAPIには権限を推測しない', () => {
-    expect(internalApiPermission('HEAD', '/api/internal/notes/home')).toBe('notes:read')
+    expect(internalApiPermission('HEAD', '/api/internal/settings')).toBe('settings:read')
     expect(internalApiPermission('GET', '/api/internal/future-feature')).toBeNull()
   })
   it('実在しない操作や旧二階層APIには権限を割り当てない', () => {

@@ -23,7 +23,6 @@ const TAGS: { name: string; description: string }[] = [
   { name: 'preview', description: 'ファイルとアーカイブの中身の表示・ダウンロード' },
   { name: 'media', description: '音声の解析 (波形・スペクトログラム)' },
   { name: 'readme', description: 'ディレクトリごとの README' },
-  { name: 'notes', description: 'Team note' },
   { name: 'tags', description: 'タグの定義と割り当て' },
   { name: 'jobs', description: 'ジョブ (走査) の投入と進み具合' },
   { name: 'capacity', description: '容量メトリクス' },
@@ -55,7 +54,6 @@ const PATH_PARAMETERS: Record<string, { description: string; schema: JsonSchema 
   id: { description: '対象の ID', schema: { type: 'string' } },
   bucket: { description: 'バケット', schema: { type: 'string' } },
   key: { description: '設定の名前', schema: { type: 'string' } },
-  slug: { description: 'Team note の名前', schema: { type: 'string' } },
   datasetId: { description: 'データセットの ID', schema: { type: 'string', format: 'uuid' } },
 }
 

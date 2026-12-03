@@ -4,7 +4,7 @@
 // 強制利用する (loader.config({ monaco })) 。Vite の ?worker import で editor.worker
 // も自動的に同梱される (markdown は専用 language worker を持たない)。
 //
-// 親 (ReadmeEditPage / NoteEditPage) は ref から insertAtCursor を呼んでファイル名や
+// 親 (ReadmeEditPage) は ref から insertAtCursor を呼んでファイル名や
 // パスを Monaco の現在カーソル位置へ挿入する。
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react'

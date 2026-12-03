@@ -66,9 +66,9 @@ try {
   assert.equal(await internal.locator('input[type="checkbox"]:checked').count(), 0)
   await internal.getByRole('textbox', { name: '名前', exact: true }).fill('内部APIの自動処理')
   await internal.getByRole('group', { name: 'Storage', exact: true }).getByRole('checkbox', { name: '読み取り', exact: true }).check()
-  const notes = internal.getByRole('group', { name: 'Notes', exact: true })
-  await notes.getByRole('checkbox', { name: '読み取り', exact: true }).check()
-  await notes.getByRole('checkbox', { name: '編集', exact: true }).check()
+  const favorites = internal.getByRole('group', { name: 'Favorites', exact: true })
+  await favorites.getByRole('checkbox', { name: '読み取り', exact: true }).check()
+  await favorites.getByRole('checkbox', { name: '編集', exact: true }).check()
   await internal.getByRole('searchbox', { name: '接続を検索', exact: true }).fill('Speech')
   await internal.getByRole('checkbox', { name: 'Speech Storage speech0001', exact: true }).check()
   await internal.getByRole('searchbox', { name: '接続を検索', exact: true }).fill('Backup')
@@ -84,12 +84,11 @@ try {
   const internalValue = await readOneTimeValue()
   const internalHeaders = { Authorization: `Bearer ${internalValue}`, 'Content-Type': 'application/json' }
   for (const [path, method, status] of [
-    ['/notes/home', 'GET', 200], ['/notes/home', 'PUT', 200],
+    ['/storage/speech0001/favorites', 'GET', 200], ['/storage/speech0001/favorites/fixture-dataset', 'PUT', 200],
     ['/storage/speech0001/buckets', 'GET', 200], ['/storage/backup0001/buckets', 'GET', 404],
     ['/connections', 'POST', 403], ['/users', 'GET', 403],
   ]) {
-    const response = await fetch(`${api}/api/internal${path}`, { method, headers: internalHeaders,
-      ...(method === 'PUT' ? { body: JSON.stringify({ body: 'Browser verification' }) } : {}) })
+    const response = await fetch(`${api}/api/internal${path}`, { method, headers: internalHeaders })
     assert.equal(response.status, status, `${method} ${path}`)
   }
   const internalRow = page.getByRole('article', { name: '内部APIの自動処理', exact: true })
@@ -97,7 +96,7 @@ try {
   await internalRow.getByRole('button', { name: '削除', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: '削除', exact: true }).click()
   await internalRow.waitFor({ state: 'detached' })
-  assert.equal((await fetch(`${api}/api/internal/notes/home`, { headers: internalHeaders })).status, 401)
+  assert.equal((await fetch(`${api}/api/internal/storage/speech0001/favorites`, { headers: internalHeaders })).status, 401)
   await page.setViewportSize({ width: 1440, height: 1000 })
 
   console.log('Access tokens: a preset issues one credential for capacity metrics')

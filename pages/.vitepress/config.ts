@@ -22,7 +22,7 @@ const sidebarSections: Array<{ text: Record<Language, string>; items: Array<{ te
     { text: { ja: '音声と同期プレイヤー', en: 'Audio and the synchronized player' }, link: '/guide/audio' },
   ] },
   { text: { ja: 'データを整理する', en: 'Organize data' }, items: [
-    { text: { ja: 'READMEとTeam note', en: 'README and Team note' }, link: '/guide/notes' },
+    { text: { ja: 'README', en: 'README' }, link: '/guide/readme' },
     { text: { ja: '容量と移送の見積もり', en: 'Capacity and transfer estimates' }, link: '/guide/capacity' },
   ] },
   { text: { ja: '管理者向け', en: 'For administrators' }, items: [

@@ -9,7 +9,6 @@
 | Storage | `storage:read` | バケット・一覧・プレビュー・メディア |
 | Connections | `connections:read`, `connections:manage`, `connections:delete` | 接続一覧・作成/変更・削除 |
 | README | `readmes:read`, `readmes:write` | 本文・履歴・検索・編集 |
-| Notes | `notes:read`, `notes:write` | ノート・履歴・編集 |
 | Tags | `tags:read`, `tags:write`, `tags:delete` | タグ定義・割り当て・検索 |
 | Favorites | `favorites:read`, `favorites:write`, `favorites:delete` | 接続内のお気に入り |
 | Jobs | `jobs:read`, `jobs:operate` | 実行状態・走査開始・キャンセル |
@@ -22,7 +21,7 @@
 
 読み取り・編集・削除は独立している。編集を選んでも読み取りは自動で付かない。ジョブの投入応答で得たIDを取得するには`jobs:read`も必要。権限カタログは`api/shared/access-token-permissions.ts`、ルート対応は`api/lib/internal-api-permission-policy.ts`。新しいルートは明示的な対応を追加するまでトークンに開放しない。
 
-ブラウザの組み込みロールは従来の権限を維持する。例えば`content:write`はREADME・Notes・Tags・Favoritesの編集/削除、`connections:manage`は接続削除と容量計測を含む。トークンにこの互換展開は適用しない。
+ブラウザの組み込みロールは従来の権限を維持する。例えば`content:write`はREADME・Tags・Favoritesの編集/削除、`connections:manage`は接続削除と容量計測を含む。トークンにこの互換展開は適用しない。
 
 ## 対象を選ぶ
 
@@ -50,13 +49,13 @@ Storage・Connections・README・Tags・Favorites・Jobs・Capacity・Pricingの
 
 Authorizationヘッダーがある場合はBearer認証だけを使い、失敗時にCookieへ切り替えない。Cookieによる書き込みはOriginを検証し、セッションを確かめる(有効期限を延ばす)前に検証する。Authorizationヘッダーのある要求はブラウザOriginを要求しない。
 
-トークンによる変更の操作履歴は`actor_type: service_account`と持ち主IDを記録し、`details.keyId`で個々のトークンを識別する。README・Notesの編集者はトークン名、ユーザーIDはnull。発行者のユーザーになりすますことはない。
+トークンによる変更の操作履歴は`actor_type: service_account`と持ち主IDを記録し、`details.keyId`で個々のトークンを識別する。READMEの編集者はトークン名、ユーザーIDはnull。発行者のユーザーになりすますことはない。
 
 `039_internal_api_tokens.sql`は内部権限と接続のテーブルを追加し、`040_explicit_token_grants.sql`は既存トークンを機能別の権限と明示した接続へ変換する（[アクセストークン](access-tokens.md)の「既存環境への適用」）。新しいAPIはこの形だけを読む。移行は`api-internal`が起動時に番号順に当てる。040は持ち主アカウントの状態の列と、接続の指定の有無の列を削除するため、旧版へは戻せない。接続の指定は容量メトリクスの接続名・バケット・prefix・計測設定のすべてに適用する。
 
 Capacityの読み取りは、Prometheusのメトリクスも同じ選択で許可する。発行・変更では`capacity:read`→`metrics:read`のscopeをサーバーで保存する。画面に別の連携API権限欄は設けない。
 
-内部APIは全環境で認証主体を必須にします。README・NotesのPUT本文は `editor` を受け付けず、含まれていれば400を返します。編集者名はユーザーの `signatureName` またはトークン名から決めます。
+内部APIは全環境で認証主体を必須にします。READMEのPUT本文は `editor` を受け付けず、含まれていれば400を返します。編集者名はユーザーの `signatureName` またはトークン名から決めます。
 
 ## エラー応答
 

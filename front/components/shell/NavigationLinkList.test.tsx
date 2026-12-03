@@ -16,20 +16,17 @@ describe('NavigationLinkList', () => {
   it('今の画面のリンクに印を付ける', () => {
     renderLinks({ path: '/storage/demo/bucket/' })
     expect(screen.getByRole('link', { name: 'Storage' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current')
   })
 
   it('アイコンだけの列では名前をツールチップにする', () => {
-    renderLinks({ path: '/', showsTitles: true })
+    renderLinks({ path: '/storage', showsTitles: true })
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('title', 'Settings')
   })
 })
 
 describe('isCurrentLink', () => {
-  it('Home はホームとノートの編集のときだけ、ほかは配下の画面でも選択中にする', () => {
-    expect(isCurrentLink('/', '/')).toBe(true)
-    expect(isCurrentLink('/', '/edit-note')).toBe(true)
-    expect(isCurrentLink('/', '/storage')).toBe(false)
+  it('配下の画面でも選択中にし、名前が前方一致するだけの画面は選択中にしない', () => {
     expect(isCurrentLink('/storage', '/storage/demo/bucket/')).toBe(true)
     expect(isCurrentLink('/settings', '/settings-old')).toBe(false)
   })

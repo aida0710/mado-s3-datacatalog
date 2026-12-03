@@ -54,7 +54,7 @@ async function issue(overrides: Record<string, unknown> = {}) {
 
 describe('一階層のアクセストークン管理', () => {
   it('発行した値は権限から決まるscopeで連携APIに通り、一覧と監査には秘密を含めない', async () => {
-    const issued = await issue({ permissions: ['capacity:read', 'notes:read'] })
+    const issued = await issue({ permissions: ['capacity:read', 'tags:read'] })
     expect(issued.accessToken.scopes).toEqual(['metrics:read'])
     expect((await application.request('/probe/metrics:read', { headers: { authorization: `Bearer ${issued.token}` } })).status).toBe(200)
     const list = await request({})
@@ -116,7 +116,7 @@ describe('一階層のアクセストークン管理', () => {
   it('権限を更新すると既存の値のまま許可とscopeが変わり、説明の省略では消えない', async () => {
     const issued = await issue()
     const response = await request({ path: `/${issued.accessToken.id}`, method: 'PATCH', body: {
-      permissions: ['notes:read'], connections: [], expectedRevision: 1,
+      permissions: ['settings:read'], connections: [], expectedRevision: 1,
     } })
     expect(response.status).toBe(200)
     expect(await authenticate(issued.token)).toMatchObject({ scopes: [] })

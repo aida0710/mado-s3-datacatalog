@@ -8,7 +8,7 @@ export function errorReason(error: unknown): string {
 
 /**
  * 読み込めなかったことを、理由を添えた今の言語の一文にする (デザインシステムの ErrorNotice に渡す)。
- * 取得の失敗を「まだ無い」と分けて知らせる。README や Team note の失敗を「未作成」と見せると、
+ * 取得の失敗を「まだ無い」と分けて知らせる。README の失敗を「未作成」と見せると、
  * 利用者が空のエディタから書き始めて既存の本文を上書きしてしまうため。
  */
 export function loadFailedMessage({ subject, error }: { subject: string; error: unknown }): string {

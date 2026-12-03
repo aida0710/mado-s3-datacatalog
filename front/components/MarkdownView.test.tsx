@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { MarkdownView } from './MarkdownView'
 
-// Team note・README・編集履歴が使う MarkdownView で、危険な HTML 要素 (XSS 経路) が
+// README・編集履歴が使う MarkdownView で、危険な HTML 要素 (XSS 経路) が
 // 描画 DOM に残らないことを確認する。
 
 describe('MarkdownView はストアド XSS 要素を剥がす', () => {

@@ -1,10 +1,10 @@
 ---
-description: Write directory READMEs and the Team note shared across the team. Markdown editing and history.
+description: Write directory READMEs. Markdown editing and history.
 ---
 
-# Keep READMEs and notes next to your data
+# Keep READMEs next to your data
 
-Write descriptions of a directory in its **S3 README**, and team-wide announcements and guides to where things are stored in the **Team note**. Both support Markdown, and you can check their edit history.
+Write descriptions of a directory in its **S3 README**. It supports Markdown, and you can check its edit history.
 
 ## Write a directory README
 
@@ -15,12 +15,6 @@ Open the directory in Storage and click **Edit**, the pencil button to the right
 <Screenshot src="/screenshots/en/readme-edit.png" alt="README editing screen with the file list and the Markdown editor side by side" caption="You can edit Markdown while inserting files from the list on the left into the body." />
 
 The README body is written back to S3. This requires a writable connection and a setting that allows **Edit READMEs**.
-
-## Write the Team note on Home
-
-Home has one Team note shared across all of mado. You can put content there that does not belong to a directory, such as what each storage is used for, work procedures, and team announcements.
-
-<Screenshot src="/screenshots/en/home.png" alt="Team note describing what each connection is for and how to check it" caption="The Team note is a memo shared across the team. Its body is stored in mado's database." />
 
 ## Check changes in the history
 

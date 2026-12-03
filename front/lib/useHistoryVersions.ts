@@ -6,7 +6,7 @@ export interface HistoryVersionBody {
   body: string
 }
 
-/** 履歴の取得元。README と Team note で API が違うので、呼び出し側が関数で渡す。
+/** 履歴の取得元。呼び出し側が関数で渡す。
  *  どちらも useCallback で安定させること。変わると一覧を読み直す。 */
 export interface HistorySource {
   loadVersions: () => Promise<HistoryListItem[]>
