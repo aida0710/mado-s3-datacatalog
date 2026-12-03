@@ -66,9 +66,12 @@ export function createScanHandler(deps: ScanHandlerDeps): JobHandler {
         } catch (e) {
           // ここまでの集計は返す。数十万キー数えた後に 1 ページの失敗で
           // 全部捨てるのは損なので。
+          // ストレージの前段がXMLでないエラーページを返すと、messageは解釈の失敗だけになる。
+          // 何が返ったかを後から追えるよう、応答の状態コードも残す。
           console.error(JSON.stringify({
             ev: 'storage.scan.page_failed', connectionId, bucket, prefix,
             scanned: acc.count(), error: (e as Error).message,
+            httpStatusCode: (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode ?? null,
           }))
           partial = true
           break

@@ -57,6 +57,13 @@ export function capacityMetricFamilies({ buckets, prefixes, connections, now }: 
         labels: { connection_id: connection.connectionId },
         value: connection.intervalSeconds,
       }])),
+    // bucketの一覧が取れない間はbucketごとの走査が始まらず、bucketの失敗回数は0のまま増えない。
+    gauge('mado_storage_capacity_connection_failures',
+      'Consecutive failed scheduled tracking runs of the connection (listing buckets or queueing scans).',
+      connections.flatMap(connection => connection.consecutiveFailures === null ? [] : [{
+        labels: { connection_id: connection.connectionId },
+        value: connection.consecutiveFailures,
+      }])),
     gauge('mado_storage_bucket_bytes', 'Latest measured bucket size in bytes.',
       measured.map(bucket => ({ labels: bucketLabels(bucket), value: bucket.totalBytes }))),
     gauge('mado_storage_bucket_objects', 'Latest measured bucket object count.',

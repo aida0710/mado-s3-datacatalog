@@ -80,6 +80,12 @@ export interface ConnectionCapacityTracking {
   trackingEnabled: boolean
   /** 定期計測を一度も設定していないconnectionはnull。 */
   intervalSeconds: number | null
+  /**
+   * 定期計測でbucketの一覧の取得や走査の投入に続けて失敗した回数。成功すると0に戻る。
+   * 一覧が取れないとbucketごとの走査が始まらず、bucketごとの失敗回数は増えないので、こちらで数える。
+   * 定期計測を一度も設定していないconnectionはnull。
+   */
+  consecutiveFailures: number | null
 }
 
 interface SettingsRow {
@@ -163,6 +169,11 @@ export interface CapacityStore {
   listLatestPrefixCapacity(): Promise<LatestPrefixCapacity[]>
   listConnectionTracking(): Promise<ConnectionCapacityTracking[]>
   reserveDueConnections(limit: number): Promise<string[]>
+  /**
+   * 計測の対象を、ストレージから取ったbucketの一覧に合わせる。一覧に無いbucketは対象から外し、
+   * metricsにも出さない。外したbucketの計測の履歴 (snapshot) は消さない。
+   * 一覧は途中までのものを渡さない。渡したものに無いbucketはすべて外れる。
+   */
   syncBuckets(connectionId: string, buckets: string[]): Promise<void>
   attachJob(connectionId: string, bucket: string, jobId: number): Promise<void>
   markConnectionScheduled(connectionId: string): Promise<void>
@@ -382,9 +393,11 @@ export function createCapacityStore(pools: Pools): CapacityStore {
         connection_name: string
         tracking_enabled: boolean
         interval_seconds: number | null
+        consecutive_failures: number | null
       }>(
         `SELECT connection.id AS connection_id, connection.name AS connection_name,
-                COALESCE(settings.enabled, false) AS tracking_enabled, settings.interval_seconds
+                COALESCE(settings.enabled, false) AS tracking_enabled, settings.interval_seconds,
+                settings.consecutive_failures
            FROM storage_connections connection
            LEFT JOIN storage_capacity_settings settings ON settings.connection_id = connection.id
           ORDER BY connection.id`,
@@ -394,6 +407,7 @@ export function createCapacityStore(pools: Pools): CapacityStore {
         connectionName: row.connection_name,
         trackingEnabled: row.tracking_enabled,
         intervalSeconds: row.interval_seconds,
+        consecutiveFailures: row.consecutive_failures,
       }))
     },
 
@@ -412,7 +426,12 @@ export function createCapacityStore(pools: Pools): CapacityStore {
       return result.rows.map(row => row.connection_id)
     },
 
-    async syncBuckets(connectionId, buckets) {
+    async syncBuckets(connectionId, bucketNames) {
+      const buckets = [...new Set(bucketNames)]
+      // 消したbucketの最後の値を、今ある容量として出し続けないため。
+      await pools.rw.query(
+        `DELETE FROM storage_capacity_targets
+          WHERE connection_id = $1 AND NOT (bucket = ANY($2::text[]))`, [connectionId, buckets])
       if (buckets.length === 0) return
       await pools.rw.query(
         `INSERT INTO storage_capacity_targets
@@ -429,7 +448,7 @@ export function createCapacityStore(pools: Pools): CapacityStore {
              WHEN NOT EXCLUDED.enabled THEN 'paused'
              WHEN NOT storage_capacity_targets.enabled THEN 'waiting'
              ELSE storage_capacity_targets.last_status END,
-           updated_at = now()`, [connectionId, [...new Set(buckets)]])
+           updated_at = now()`, [connectionId, buckets])
     },
 
     async attachJob(connectionId, bucket, jobId) {

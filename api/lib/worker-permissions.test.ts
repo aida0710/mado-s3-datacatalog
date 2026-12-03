@@ -18,6 +18,14 @@ describe('workerのDB権限', () => {
     }
   })
 
+  it('bucketの一覧に無くなったbucketを、容量計測の対象から外せる', async () => {
+    // has_table_privilegeは並べた権限のどれか1つで真になるので、削除だけを聞く。
+    const row = await pools.ro.query(
+      "SELECT has_table_privilege('mado_worker', 'storage_capacity_targets', 'DELETE') AS allowed",
+    )
+    expect(row.rows[0].allowed).toBe(true)
+  })
+
   it('起動時の確認のため、移行の記録を読めるが書けない', async () => {
     const row = await pools.ro.query(
       "SELECT has_table_privilege('mado_worker', 'schema_migrations', 'SELECT') AS readable, has_table_privilege('mado_worker', 'schema_migrations', 'INSERT,UPDATE,DELETE') AS writable",

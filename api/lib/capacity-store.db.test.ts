@@ -59,6 +59,37 @@ describe('createCapacityStore', () => {
     ])
   })
 
+  it('一覧に無くなったbucketを計測の対象とmetricsから外し、計測の履歴は残す', async () => {
+    const job = await pools.rw.query<{ id: number }>(
+      `INSERT INTO jobs (kind, dedup_key, payload, status)
+       VALUES ('capacity.test', 'removed', '{}', 'done') RETURNING id`,
+    )
+    await store.syncBuckets(CONNECTION_ID, ['data', 'archive'])
+    await store.recordSuccess({
+      jobId: job.rows[0].id, connectionId: CONNECTION_ID, bucket: 'archive',
+      result: { totalBytes: 10, objectCount: 1, children: [] },
+    })
+
+    await store.syncBuckets(CONNECTION_ID, ['data'])
+
+    const targets = await pools.ro.query<{ bucket: string }>(
+      'SELECT bucket FROM storage_capacity_targets WHERE connection_id = $1 ORDER BY bucket', [CONNECTION_ID])
+    expect(targets.rows).toEqual([{ bucket: 'data' }])
+    const latest = (await store.listLatestBucketCapacity()).filter(row => row.connectionId === CONNECTION_ID)
+    expect(latest.map(row => row.bucket)).toEqual(['data'])
+    const history = await pools.ro.query(
+      "SELECT 1 FROM storage_capacity_snapshots WHERE connection_id = $1 AND bucket = 'archive'", [CONNECTION_ID])
+    expect(history.rowCount).toBe(1)
+  })
+
+  it('bucketが1つも無い一覧では計測の対象をすべて外す', async () => {
+    await store.syncBuckets(CONNECTION_ID, ['data', 'archive'])
+    await store.syncBuckets(CONNECTION_ID, [])
+    const targets = await pools.ro.query(
+      'SELECT 1 FROM storage_capacity_targets WHERE connection_id = $1', [CONNECTION_ID])
+    expect(targets.rowCount).toBe(0)
+  })
+
   it('完全走査をjob単位で一度だけ保存する', async () => {
     const job = await pools.rw.query<{ id: number }>(
       `INSERT INTO jobs (kind, dedup_key, payload, status)
@@ -223,17 +254,20 @@ describe('createCapacityStore', () => {
     }])
   })
 
-  it('metrics用にconnection名と定期計測の設定を返し、未設定なら無効・周期なしにする', async () => {
+  it('metrics用にconnection名と定期計測の設定・続けて失敗した回数を返し、未設定なら無効・周期なしにする', async () => {
     const find = async () => (await store.listConnectionTracking())
       .find(row => row.connectionId === CONNECTION_ID)
     expect(await find()).toEqual({
       connectionId: CONNECTION_ID, connectionName: 'capacity-store-test',
-      trackingEnabled: false, intervalSeconds: null,
+      trackingEnabled: false, intervalSeconds: null, consecutiveFailures: null,
     })
     await pools.rw.query(
       `INSERT INTO storage_capacity_settings
          (connection_id, enabled, interval_seconds, next_run_at, last_status)
        VALUES ($1, true, 43200, now(), 'waiting')`, [CONNECTION_ID])
-    expect(await find()).toMatchObject({ trackingEnabled: true, intervalSeconds: 43200 })
+    expect(await find()).toMatchObject({ trackingEnabled: true, intervalSeconds: 43200, consecutiveFailures: 0 })
+    await store.recordConnectionError(CONNECTION_ID, new Error('Service Unavailable'))
+    await store.recordConnectionError(CONNECTION_ID, new Error('Service Unavailable'))
+    expect(await find()).toMatchObject({ consecutiveFailures: 2 })
   })
 })

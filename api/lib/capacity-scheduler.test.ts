@@ -32,6 +32,27 @@ describe('容量計測の scheduler', () => {
     expect(markConnectionScheduled).toHaveBeenCalledWith('c1')
   })
 
+  it('bucketの一覧が取れないときは計測の対象を変えず、connectionの失敗として記録する', async () => {
+    const syncBuckets = vi.fn()
+    const recordConnectionError = vi.fn()
+    const markConnectionScheduled = vi.fn()
+    const listError = new Error('Service Unavailable')
+    const scheduler = createCapacityScheduler({
+      capacity: {
+        reserveDueConnections: vi.fn().mockResolvedValue(['c1']),
+        syncBuckets, attachJob: vi.fn(), markConnectionScheduled,
+        markConnectionPaused: vi.fn(), recordConnectionError,
+      },
+      jobs: { enqueueWithResult: vi.fn() },
+      getConnectionConfig: vi.fn().mockResolvedValue({ scanEnabled: true, capacityMetricsEnabled: true }),
+      listBuckets: vi.fn().mockRejectedValue(listError),
+    })
+    await scheduler.runOnce()
+    expect(syncBuckets).not.toHaveBeenCalled()
+    expect(markConnectionScheduled).not.toHaveBeenCalled()
+    expect(recordConnectionError).toHaveBeenCalledWith('c1', listError)
+  })
+
   it('走査無効connectionはpausedにして投入しない', async () => {
     const markConnectionPaused = vi.fn()
     const enqueueWithResult = vi.fn()

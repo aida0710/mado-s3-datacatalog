@@ -74,6 +74,20 @@ describe('createScanHandler', () => {
     expect(r.partial).toBe(true)
   })
 
+  it('ページの失敗のログに、応答の状態コードを残す', async () => {
+    const htmlErrorPage = Object.assign(new Error('XML parse error'), { $metadata: { httpStatusCode: 502 } })
+    storageMock.on(ListObjectsV2Command).rejectsOnce(htmlErrorPage)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await createScanHandler(deps)(ctx({ connectionId: 'c1', bucket: 'b', prefix: '' }))
+      expect(JSON.parse(logged.mock.calls[0][0] as string)).toMatchObject({
+        ev: 'storage.scan.page_failed', bucket: 'b', httpStatusCode: 502,
+      })
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
   it('signal が abort されたらページングを止める', async () => {
     const ac = new AbortController()
     storageMock.on(ListObjectsV2Command).callsFake(() => {
