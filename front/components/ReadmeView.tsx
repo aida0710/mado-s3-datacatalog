@@ -51,7 +51,7 @@ export function ReadmeView({ connectionId, bucket, prefix }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false)
   const headingId = useId()
   // README は普段は 15 行で打ち切り。長い時だけ「すべて表示」が出る。
-  // 文字組みは HomePage と同じ `.markdown-body`。ここでは折りたたみだけを足す。
+  // 文字組みは編集履歴と同じ `.markdown-body`。ここでは折りたたみだけを足す。
   // 親が README の identity を key にしているため、別ディレクトリへ移れば
   // component ごと再生成され、展開状態も自然に初期値へ戻る。
   const [expanded, setExpanded] = useState(false)
