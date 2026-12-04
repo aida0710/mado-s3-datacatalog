@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
+import { UNDO_WINDOW_MS } from '../lib/useUndoableClear'
 import { PlayerDeck } from './PlayerDeck'
 import { itemAt } from '../tests/itemAt'
 
@@ -49,12 +50,15 @@ function TarLabelButton() {
   )
 }
 
+// トラックの名前の下に出す接続名。BottomDock が接続の一覧から作って渡す。
+const connectionNames: ReadonlyMap<string, string> = new Map([['c', 'Example storage']])
+
 function setup() {
   return render(
     <PlayerDeckProvider>
       <AddButton n={1} />
       <AddButton n={2} />
-      <PlayerDeck />
+      <PlayerDeck connectionNames={connectionNames} />
     </PlayerDeckProvider>,
   )
 }
@@ -98,6 +102,53 @@ describe('PlayerDeck', () => {
     expect(itemAt(screen.getAllByRole('button', { name: 'ソロ' }), 1)).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('ソロで鳴らないトラックは行を薄くし、ミュートを押していなくても「ミュート中」の表示にする', () => {
+    const { container } = setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.click(screen.getByText('add2'))
+    fireEvent.click(itemAt(screen.getAllByRole('button', { name: 'ソロ' }), 0))
+    const rows = [...container.querySelectorAll('.deck-track')]
+    expect(itemAt(rows, 0)).not.toHaveAttribute('data-silent')
+    expect(itemAt(rows, 1)).toHaveAttribute('data-silent', 'true')
+    const otherMute = itemAt(screen.getAllByRole('button', { name: 'ミュート' }), 1)
+    expect(otherMute).toHaveAttribute('data-silenced-by-solo', 'true')
+    expect(otherMute).toHaveAttribute('title', 'ソロ中のため鳴りません')
+    // 自分で押したミュートではないので、押した状態にはしない
+    expect(otherMute).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('畳んだ見出しにも再生・停止と時刻を残し、畳んだまま止められる', () => {
+    setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.click(screen.getByText(/同期プレイヤー/))
+    fireEvent.click(screen.getByRole('button', { name: '一括再生' }))
+    expect(screen.getByRole('button', { name: '一時停止' })).toBeInTheDocument()
+    expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '停止' }))
+    expect(screen.getByRole('button', { name: '一括再生' })).toBeInTheDocument()
+    // 位置のスライダーは広げたときだけ
+    expect(screen.queryByLabelText('マスターシーク')).not.toBeInTheDocument()
+  })
+
+  it('「クリア」のあとしばらくは「元に戻す」でトラックを戻せ、過ぎると消える', () => {
+    vi.useFakeTimers()
+    try {
+      setup()
+      fireEvent.click(screen.getByText('add1'))
+      fireEvent.click(screen.getByText('add2'))
+      fireEvent.click(screen.getByText('クリア'))
+      expect(screen.getByRole('status')).toHaveTextContent('同期プレイヤーをクリアしました（2件）')
+      fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+      expect(screen.getByText(/同期プレイヤー \(2\)/)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('クリア'))
+      act(() => { vi.advanceTimersByTime(UNDO_WINDOW_MS) })
+      expect(screen.queryByRole('button', { name: '元に戻す' })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('折りたたんでも <audio> はアンマウントされない (再生継続)', () => {
     const { container } = setup()
     fireEvent.click(screen.getByText('add1'))
@@ -130,7 +181,7 @@ describe('PlayerDeck', () => {
     const { container } = render(
       <PlayerDeckProvider>
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('addTar'))
@@ -150,7 +201,7 @@ describe('PlayerDeck', () => {
       <PlayerDeckProvider>
         <AddButton n={1} />
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('add1'))
@@ -187,7 +238,7 @@ describe('PlayerDeck', () => {
       <PlayerDeckProvider>
         <AddButton n={1} />
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     // tar (fetch pending) を先に追加 → tracks の先頭スロットが後着になる並び
@@ -225,7 +276,7 @@ describe('PlayerDeck', () => {
       <PlayerDeckProvider>
         <AddButton n={1} />
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('add1'))
@@ -308,7 +359,14 @@ describe('PlayerDeck', () => {
     expect(b.currentTime).toBe(2)
   })
 
-  it('トラック波形クリックで全トラックがその時刻へシークする', () => {
+  it('音声を読み込めなかったトラックには、鳴らない理由を出す (再読み込みで戻したファイルが消えていたときなど)', () => {
+    const { container } = setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.error(itemAt(container.querySelectorAll('audio'), 0))
+    expect(screen.getByText('読み込めませんでした')).toBeInTheDocument()
+  })
+
+  it('トラックの波形を押すと全トラックがその時刻へシークする', () => {
     const { container } = setup()
     fireEvent.click(screen.getByText('add1'))
     fireEvent.click(screen.getByText('add2'))
@@ -322,13 +380,13 @@ describe('PlayerDeck', () => {
     fireEvent.loadedMetadata(a)
     fireEvent.loadedMetadata(b)
 
-    // 1 本目のトラック波形 (canvas role="slider", aria-label で master seek の
-    // range と区別) を全幅 100px の中央 (clientX=50) でクリック → ratio=0.5。
+    // 1 本目のトラックの波形の面 (role="slider", aria-label で master seek の
+    // range と区別) を全幅 100px の中央 (clientX=50) で押す → ratio=0.5。
     const waveforms = screen.getAllByRole('slider', { name: '再生位置' })
     vi.spyOn(itemAt(waveforms, 0), 'getBoundingClientRect').mockReturnValue(
       { left: 0, width: 100, top: 0, height: 28, right: 100, bottom: 28, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
     )
-    fireEvent.click(itemAt(waveforms, 0), { clientX: 50 })
+    fireEvent.pointerDown(itemAt(waveforms, 0), { clientX: 50, button: 0, pointerId: 1 })
 
     // seekAll(0.5 * 3 = 1.5): a は自分の長さ (1) でクランプ、b は 1.5 秒へ。
     // どのトラックの波形をクリックしても全トラックが同じマスター時刻へ揃う。
@@ -337,7 +395,7 @@ describe('PlayerDeck', () => {
     expect(screen.getByText('0:01 / 0:03')).toBeInTheDocument()
   })
 
-  it('tar トラックのラベルは basename を出し、title / コピーはフルパス (アーカイブ › エントリ)', async () => {
+  it('tar トラックのラベルは basename を出し、その下に場所、title には接続名とフルパス (s3://バケット/アーカイブ › エントリ) を出す', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       blob: () => Promise.resolve(new Blob(['data'])),
@@ -348,14 +406,16 @@ describe('PlayerDeck', () => {
     render(
       <PlayerDeckProvider>
         <TarLabelButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('addDeepTar'))
     // label = 'audio/mic_01_far.wav' (エントリのフルパス) だが、w-56 の枠で切れて
     // 肝心のファイル名が読めなくなるので basename だけを出す。
     expect(await screen.findByText('mic_01_far.wav')).toBeInTheDocument()
-    expect(screen.getByTitle('rec/session.tar › audio/mic_01_far.wav')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'パスをコピー: s3://b/rec/session.tar › audio/mic_01_far.wav' }))
+      .toHaveAttribute('title', 'Example storage\ns3://b/rec/session.tar › audio/mic_01_far.wav')
+    expect(screen.getByText('Example storage / b / rec/session.tar › audio')).toBeInTheDocument()
   })
 
   it('全トラック終了後に ▶ を押すと頭出し (currentTime=0) してから再生し直す', () => {
@@ -583,7 +643,7 @@ describe('PlayerDeck - L/R チャンネル', () => {
     render(
       <PlayerDeckProvider>
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('addTar'))

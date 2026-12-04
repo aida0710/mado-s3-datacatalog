@@ -27,17 +27,17 @@ function setup(files: Array<{ key: string; size: number }>) {
 }
 
 describe('EntryTable デッキ追加', () => {
-  it('音声ファイルの ⋯ メニューに「デッキに追加」が出て、選ぶとデッキに積まれる', () => {
+  it('音声ファイルの ⋯ メニューに「同期プレイヤーに追加」が出て、選ぶとデッキに積まれる', () => {
     setup([{ key: 'ch1.wav', size: 10 }])
     // CopyMenu のトリガー。既定 aria-label は「アクション」(CopyMenu.test.tsx / StorageBrowser.test.tsx と同じセレクタ)。
     fireEvent.click(screen.getByRole('button', { name: 'アクション' }))
-    fireEvent.click(screen.getByText('デッキに追加'))
+    fireEvent.click(screen.getByText('同期プレイヤーに追加'))
     expect(screen.getByTestId('count').textContent).toBe('1')
   })
 
   it('非音声ファイルには出ない', () => {
     setup([{ key: 'a.txt', size: 10 }])
     fireEvent.click(screen.getByRole('button', { name: 'アクション' }))
-    expect(screen.queryByText('デッキに追加')).not.toBeInTheDocument()
+    expect(screen.queryByText('同期プレイヤーに追加')).not.toBeInTheDocument()
   })
 })

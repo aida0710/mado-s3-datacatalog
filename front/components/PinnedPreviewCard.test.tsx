@@ -4,6 +4,9 @@ import { PinnedPreviewCard } from './PinnedPreviewCard'
 import { PinnedPreviewsProvider, usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
 import { api } from '../lib/api/client'
 import { copyText } from '@mado/design-system/clipboard'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
+import type { Capabilities } from '../lib/api/types'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -56,7 +59,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
     render(<PinnedPreviewCard item={item({ key: 'notes/readme.txt' })} />)
     expect(await screen.findByText('hello text')).toBeInTheDocument()
     // ヘッダはパス末尾を表示し、フルパスは title に持つ
-    const title = screen.getByTitle('notes/readme.txt')
+    const title = screen.getByTitle('s3://b/notes/readme.txt')
     expect(title).toHaveTextContent('readme.txt')
   })
 
@@ -88,7 +91,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
       key: 'shard.tar', entryPath: 'meta.json', id: 'c|b|shard.tar|meta.json',
     })} />)
     expect(await screen.findByText('entry text body')).toBeInTheDocument()
-    const title = screen.getByTitle('shard.tar › meta.json')
+    const title = screen.getByTitle('s3://b/shard.tar › meta.json')
     expect(title).toHaveTextContent('meta.json')
   })
 
@@ -164,6 +167,33 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 })
 
+describe('PinnedPreviewCard - 接続の権限', () => {
+  function renderWithCapabilities(capabilities: Partial<Capabilities>, pinned: PinnedItem) {
+    const connection = connectionWithCapabilities('c', capabilities)
+    return render(
+      <ConnectionContext.Provider value={connection}>
+        <PinnedPreviewCard item={pinned} />
+      </ConnectionContext.Provider>,
+    )
+  }
+
+  it('プレビューが無効な接続のテキストは、取得せずにドロワーと同じ理由を出す', () => {
+    renderWithCapabilities({ preview: false }, item({ key: 'meta.json' }))
+    expect(screen.getByText(/この接続ではファイルのプレビューが無効です/)).toBeInTheDocument()
+    expect(api.readHead).not.toHaveBeenCalled()
+  })
+
+  it('プレビューが無効でも解析が許された音声は PreviewAudio で描く (再生の可否は PreviewAudio が出す)', () => {
+    renderWithCapabilities({ preview: false }, item({ key: 'ch1.wav' }))
+    expect(screen.getByTestId('preview-audio')).toHaveTextContent('audio:ch1.wav')
+  })
+
+  it('tar の中のエントリは archive の権限で出し分ける', () => {
+    renderWithCapabilities({ archive: false }, item({ key: 's.tar', entryPath: 'meta.json', id: 'c|b|s.tar|meta.json' }))
+    expect(screen.getByText(/圧縮ファイルを開く機能が無効です/)).toBeInTheDocument()
+  })
+})
+
 describe('PinnedPreviewCard - head モード', () => {
   it('tar エントリのテキスト取得は maxBytes 付き URL を使う (100MB を解凍させない)', async () => {
     vi.mocked(api.readHead).mockResolvedValue(new TextEncoder().encode('body'))
@@ -175,21 +205,38 @@ describe('PinnedPreviewCard - head モード', () => {
 })
 
 describe('PinnedPreviewCard - パスのコピー', () => {
-  it('ファイル名をクリックするとフルパスがコピーされる (画面は basename しか出せない)', async () => {
+  it('ファイル名をクリックするとバケットからのフルパスがコピーされる (画面は basename しか出せない)', async () => {
     render(<PinnedPreviewCard item={item({
       key: 'rec/shard.tar', entryPath: 'audio/u1.wav', id: 'c|b|rec/shard.tar|audio/u1.wav',
     })} />)
-    const label = screen.getByTitle('rec/shard.tar › audio/u1.wav')
+    const label = screen.getByTitle('s3://b/rec/shard.tar › audio/u1.wav')
     expect(label).toHaveTextContent('u1.wav')
     fireEvent.click(label)
-    expect(copyText).toHaveBeenCalledWith('rec/shard.tar › audio/u1.wav')
+    expect(copyText).toHaveBeenCalledWith('s3://b/rec/shard.tar › audio/u1.wav')
     await waitFor(() => expect(label).toHaveTextContent('コピーしました'))
   })
 
-  it('単体ファイルは key をそのままコピーする', () => {
+  it('単体ファイルは s3://バケット/キーをコピーする', () => {
     render(<PinnedPreviewCard item={item({ key: 'notes/readme.txt' })} />)
-    fireEvent.click(screen.getByTitle('notes/readme.txt'))
-    expect(copyText).toHaveBeenCalledWith('notes/readme.txt')
+    fireEvent.click(screen.getByTitle('s3://b/notes/readme.txt'))
+    expect(copyText).toHaveBeenCalledWith('s3://b/notes/readme.txt')
+  })
+
+  it('接続名はホバーの説明とファイル名の下の行に出し、コピーには混ぜない', () => {
+    const pinned = item({ key: 'notes/readme.txt' })
+    render(<PinnedPreviewCard
+      item={pinned}
+      context={{
+        connectionName: 'Example storage',
+        segments: [{ text: 'Example storage', differs: true }, { text: 'b', differs: false }, { text: 'notes', differs: false }],
+      }}
+    />)
+    const label = screen.getByRole('button', { name: 'パスをコピー: s3://b/notes/readme.txt' })
+    expect(label).toHaveAttribute('title', 'Example storage\ns3://b/notes/readme.txt')
+    fireEvent.click(label)
+    expect(copyText).toHaveBeenCalledWith('s3://b/notes/readme.txt')
+    expect(screen.getByText('Example storage', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText(/\/ b \/ notes/)).toBeInTheDocument()
   })
 })
 

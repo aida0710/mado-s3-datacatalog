@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useDocumentTheme } from '@mado/design-system/react'
-import { useLocale } from '../i18n/useLocale'
-import { translate } from '../i18n/translate'
 
 interface Props {
   peaks: Array<[number, number]>
-  // 0〜1 の再生位置。再生ヘッド線 + 再生済み領域の色分けに使う。
+  // 0〜1 の再生位置。再生済みの部分の色分けに使う。位置の線とシークは外側の SeekSurface が持つ。
   progress: number
-  onSeek?: (ratio: number) => void
   height?: number
   // ピーク描画幅の全幅に対する比 (0〜1、既定 1)。デッキで各トラックの長さ /
   // maxDuration を渡すと、短いトラックは左寄せ + 右側空白になり、全トラックの
@@ -23,12 +20,12 @@ function cssColor(el: HTMLElement, name: string): string {
 }
 
 /**
- * 音声の波形。再生済みは --accent、残りは --muted、中心線は --border、再生ヘッドは --error。
- * 中心線・波形・再生ヘッドの色は mado ML Tracking の音声プレビューと同じで、こちらは再生していない
- * 部分を --muted で描き分ける。テーマを切り替えたら描き直す。
+ * 音声の波形を描くだけの canvas。再生済みは --accent、残りは --muted、中心線は --border。
+ * 中心線・波形の色は mado ML Tracking の音声プレビューと同じで、こちらは再生していない
+ * 部分を --muted で描き分ける。テーマを切り替えたら描き直す。押してシークする操作と再生位置の線
+ * (--error) は、波形とスペクトログラムをまとめて扱えるよう SeekSurface が持つ。
  */
-export function Waveform({ peaks, progress, onSeek, height = 64, durationRatio = 1 }: Props) {
-  useLocale()
+export function Waveform({ peaks, progress, height = 64, durationRatio = 1 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const theme = useDocumentTheme()
 
@@ -66,11 +63,6 @@ export function Waveform({ peaks, progress, onSeek, height = 64, durationRatio =
       ctx.fillStyle = x < playedX ? played : rest
       ctx.fillRect(x, top, Math.max(1, barW - 0.5), bh)
     })
-    // 再生ヘッド線
-    if (progress > 0) {
-      ctx.fillStyle = cssColor(canvas, '--error')
-      ctx.fillRect(playedX - 0.5, 0, 1, h)
-    }
   }, [peaks, progress, height, durationRatio])
 
   // テーマが変わると CSS の変数の値が変わるので、theme も描き直すきっかけにする。
@@ -83,26 +75,5 @@ export function Waveform({ peaks, progress, onSeek, height = 64, durationRatio =
     return () => ro.disconnect()
   }, [draw, theme])
 
-  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!onSeek) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    if (rect.width === 0) return
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
-    onSeek(ratio)
-  }, [onSeek])
-
-  return (
-    <canvas
-      ref={canvasRef}
-      role="slider"
-      aria-label={translate('waveform.playbackPosition')}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(progress * 100)}
-      tabIndex={onSeek ? 0 : -1}
-      className="waveform"
-      style={{ height }}
-      onClick={handleClick}
-    />
-  )
+  return <canvas ref={canvasRef} className="waveform" style={{ height }} aria-hidden="true" />
 }

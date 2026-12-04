@@ -16,14 +16,14 @@ const LABELS = {
   ja: {
     createToken: 'アクセストークンを作成', tokenName: '名前', capacityPreset: '容量監視',
     permissionRead: '読み取り', permissionEdit: '編集',
-    browserLocale: 'ja-JP', actions: 'アクション', addToPlayer: 'デッキに追加', synchronizedPlayer: /同期プレイヤー \(2\)/,
+    browserLocale: 'ja-JP', actions: 'アクション', addToPlayer: '同期プレイヤーに追加', synchronizedPlayer: /同期プレイヤー \(2\)/,
     allowedOperations: 'この接続で許可する操作', pin: 'ピン留め', spectrogram: 'スペクトログラム', history: /履歴/,
     breakdown: '内訳', transferEstimate: '移送の見積もり',
   },
   en: {
     createToken: 'Create access token', tokenName: 'Name', capacityPreset: 'Capacity monitoring',
     permissionRead: 'Read', permissionEdit: 'Edit',
-    browserLocale: 'en-US', actions: 'Actions', addToPlayer: 'Add to player', synchronizedPlayer: /Synchronized player \(2\)/,
+    browserLocale: 'en-US', actions: 'Actions', addToPlayer: 'Add to synchronized player', synchronizedPlayer: /Synchronized player \(2\)/,
     allowedOperations: 'Allowed operations', pin: 'Pin', spectrogram: 'Spectrogram', history: /History/,
     breakdown: 'Breakdown', transferEstimate: 'Transfer estimate',
   },

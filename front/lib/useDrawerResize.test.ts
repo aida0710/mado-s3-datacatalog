@@ -26,6 +26,12 @@ describe('computeDrawerVars - 画面幅に応じた既定 (effW = null)', () => 
     expect(computeDrawerVars(800, null).width).toBe(DRAWER_MIN_W)
   })
 
+  it('1024px の画面でも、音声の再生の部品のシークバーが細くなりすぎない 360px を残す', () => {
+    // 1024px の画面からアイコンだけのサイドバーと余白を引くと、一覧とドロワーの幅はおよそ 920px。
+    // その 36% (331px) では再生の部品のシークバーが 65px ほどしか残らなかった。
+    expect(computeDrawerVars(920, null).width).toBe(360)
+  })
+
   it('既定幅では一覧に重ならない (marginLeft 0、track が幅と同じ)', () => {
     const v = computeDrawerVars(1600, null)
     expect(v.marginLeft).toBe(0)

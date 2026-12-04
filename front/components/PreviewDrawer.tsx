@@ -1,14 +1,19 @@
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { Download, Pin, RotateCcw, X } from 'lucide-react'
+import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { ArrowUp, Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
+import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
+import { previewItemId } from '../lib/previewItemId'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useStackedPreviewFocus } from '../lib/useStackedPreviewFocus'
 import { PreviewText } from './PreviewText'
 import { PreviewImage } from './PreviewImage'
 import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
+import { PreviewDisabledNotice } from './PreviewDisabledNotice'
+import { AddToPlayerButton } from './AddToPlayerButton'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -32,8 +37,8 @@ interface Props {
 }
 
 /**
- * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (幅を戻す・ピン留め・
- * ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。
+ * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (幅を戻す・同期プレイヤーに追加・
+ * ピン留め・ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。
  */
 export function PreviewDrawer({
   connectionId, bucket, k, onClose,
@@ -43,17 +48,30 @@ export function PreviewDrawer({
   useLocale()
   const { pins, addPin } = usePinnedPreviews()
   const caps = useCapabilities(connectionId)
+  // 中身のプレビューが「対象が無い」と知らせてきたファイル。ファイルを切り替えたら自然に外れるよう、
+  // 真偽ではなく対象を覚える。無いファイルにはピン留めもダウンロードも出さない。
+  const objectId = previewItemId({ connectionId, bucket, key: k ?? '' })
+  const [missingObjectId, setMissingObjectId] = useState<string | null>(null)
+  const reportMissing = useCallback(() => setMissingObjectId(objectId), [objectId])
+  const { stacked, drawerRef, headingRef, returnToList } = useStackedPreviewFocus(k)
   if (!k) return null
+  const missing = missingObjectId === objectId
   const kind = classify(k)
+  const access = previewAccess({ key: k }, caps)
+  const viewable = hasViewablePreview(access)
   const filename = k.split('/').pop() ?? 'file'
   // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内エントリは扱わない
-  // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしで比較する。
-  const alreadyPinned = pins.some(
-    p => p.connectionId === connectionId && p.bucket === bucket && p.key === k && p.entryPath === undefined,
-  )
+  // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしの ID で比較する。
+  const alreadyPinned = pins.some(p => p.id === objectId)
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
+  // 900px 未満では、閉じたら押した行へ戻す。開いたままだと同じ行をもう一度押しても開いている
+  // ファイルが変わらず、プレビューへ送られないので、「一覧へ戻る」も閉じて戻る。
+  const closeAndReturnToList = (): void => {
+    returnToList()
+    onClose()
+  }
   return (
-    <aside className="drawer">
+    <aside className="drawer" ref={drawerRef}>
       {onResizeStart && (
         <div
           className="drawer-resize-handle"
@@ -66,7 +84,14 @@ export function PreviewDrawer({
         />
       )}
       <header className="drawer-header">
-        <p className="drawer-path mono">{k}</p>
+        {/* 900px 未満は一覧の下に積まれ、一覧まで遠いので戻るボタンを置く。 */}
+        {stacked && (
+          <button type="button" className="button small drawer-back" onClick={closeAndReturnToList}>
+            <ArrowUp size={14} aria-hidden="true" />
+            {translate('previewDrawer.backToList')}
+          </button>
+        )}
+        <h2 className="drawer-path mono" ref={headingRef} tabIndex={-1}>{k}</h2>
         <div className="drawer-actions">
           {onResetWidth && widthCustomized && (
             <button
@@ -79,21 +104,26 @@ export function PreviewDrawer({
               <RotateCcw size={16} aria-hidden="true" />
             </button>
           )}
-          {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。 */}
-          {kind !== 'archive' && (
+          {/* 音声は聞いてすぐ比べに回せるよう、同期プレイヤーへ積むボタンを置く。 */}
+          {kind === 'audio' && access.content && !missing && (
+            <AddToPlayerButton target={{ connectionId, bucket, key: k }} />
+          )}
+          {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。
+              見せられるものが無い接続では、留めても理由しか出ないカードになるので出さない。 */}
+          {kind !== 'archive' && viewable && !missing && (
             <button
               type="button"
               className="icon-button"
               onClick={() => addPin({ connectionId, bucket, key: k })}
               disabled={alreadyPinned}
-              data-pinned={alreadyPinned ? 'true' : undefined}
+              data-added={alreadyPinned ? 'true' : undefined}
               aria-label={pinLabel}
               title={pinLabel}
             >
               <Pin size={16} fill={alreadyPinned ? 'currentColor' : 'none'} aria-hidden="true" />
             </button>
           )}
-          {caps.download && (
+          {caps.download && !missing && (
             <a
               className="icon-button"
               href={api.downloadUrl(connectionId, bucket, k)}
@@ -107,7 +137,7 @@ export function PreviewDrawer({
           <button
             type="button"
             className="icon-button"
-            onClick={onClose}
+            onClick={stacked ? closeAndReturnToList : onClose}
             aria-label={translate('previewDrawer.closePreview')}
             title={translate('common.close')}
           >
@@ -120,26 +150,26 @@ export function PreviewDrawer({
             本文の切り替えは useSniffedText が url をキーに持つので key に依存しない。 */}
         {/* 画像 / 音声 / アーカイブ以外はすべてテキストとして開こうとする。
             中身がバイナリなら PreviewText 側が「プレビュー非対応」を出す。 */}
-        {/* 権限で閉じられている種別は理由を出す。無言で空になると
-            「壊れている」と誤解されるため。 */}
-        {((kind === 'archive' && !caps.archive) || (kind !== 'archive' && !caps.preview)) && (
-          <p className="muted">
-            {translate('previewDrawer.operationDisabled', {
-              value0: kind === 'archive' ? translate('previewDrawer.openingArchives') : translate('previewDrawer.filePreviews'),
-            })}
-          </p>
-        )}
-        {kind === 'unknown' && caps.preview && (
+        {/* 権限で閉じられている種別は理由を出す。音声は再生できなくても解析が許されていれば
+            PreviewAudio が波形と情報を出し、再生の場所に理由を書く。 */}
+        {!viewable && <PreviewDisabledNotice capability={access.contentCapability} />}
+        {kind === 'unknown' && access.content && (
           <PreviewText key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
         )}
-        {kind === 'image' && caps.preview && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
-        {kind === 'audio' && caps.preview && (
-          <PreviewAudio key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
+        {kind === 'image' && access.content && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
+        {kind === 'audio' && viewable && (
+          <PreviewAudio
+            key={`${connectionId}|${bucket}|${k}`}
+            connectionId={connectionId}
+            bucket={bucket}
+            k={k}
+            onMissing={reportMissing}
+          />
         )}
-        {kind === 'video' && caps.preview && (
+        {kind === 'video' && access.content && (
           <PreviewVideo key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
         )}
-        {kind === 'archive' && caps.archive && (
+        {kind === 'archive' && access.content && (
           <PreviewArchive
             // ファイル切替時に内部 state (offset / pageSize) を一括リセットする。
             key={`${connectionId}|${bucket}|${k}`}

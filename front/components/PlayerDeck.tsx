@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Headphones, Pause, Play, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, Headphones, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
 import {
@@ -14,8 +14,14 @@ import {
 import { computeDriftAdjustments, masterTimeOf } from '../lib/driftSync'
 import { basename, fullEntryLabel } from '../lib/format'
 import { usePlayerDeck, type DeckTrack } from '../lib/playerDeck'
+import { previewItemContexts, previewItemTitle } from '../lib/previewItemContext'
 import { useAudioSrc } from '../lib/useAudioSrc'
+import { withoutTrackEntry, withoutTrackId } from '../lib/trackStateRemoval'
 import { CopyablePath } from './CopyablePath'
+import { DeckTransport } from './DeckTransport'
+import { UndoNotice } from './UndoNotice'
+import { PreviewItemContextLine } from './PreviewItemContextLine'
+import { SeekSurface } from './SeekSurface'
 import { Waveform } from './Waveform'
 import { api } from '../lib/api/client'
 import { useLocale } from '../i18n/useLocale'
@@ -30,14 +36,20 @@ function DeckAudio({
   register,
   onDuration,
   onArrive,
+  onLoadFailed,
 }: {
   track: DeckTrack
   register: (id: string, el: HTMLAudioElement | null) => void
   onDuration: (id: string, durationSec: number) => void
   onArrive: (id: string, el: HTMLAudioElement) => void
+  onLoadFailed: (id: string) => void
 }) {
   useLocale()
-  const { src } = useAudioSrc(track)
+  const { src, error } = useAudioSrc(track)
+  // tar の中のエントリを取り出せなかったとき。単体ファイルは <audio> の onError で拾う。
+  useEffect(() => {
+    if (error) onLoadFailed(track.id)
+  }, [error, onLoadFailed, track.id])
   const elRef = useRef<HTMLAudioElement | null>(null)
   // ref callback は識別子が安定していないと再レンダーのたびに detach(null) →
   // attach(el) され、その隙間で audioRefs から要素が消える。register を親が
@@ -73,22 +85,25 @@ function DeckAudio({
         const d = e.currentTarget.duration
         if (Number.isFinite(d)) onDuration(track.id, d)
       }}
+      onError={() => onLoadFailed(track.id)}
     />
   )
 }
 
-// マルチチャンネル録音のチャンネル別ファイルを頭出しを揃えて同時再生する
-// セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
-// fixed の外枠は BottomDock が持つ (ピン留めセクションと単一コンテナに同居させる
-// ため、ここでは fixed を張らない)。トラック 0 件では何も描画しない。
 // トラックの波形の高さ。波形を押すとその位置へ全トラックをシークするので、
 // タッチ前提の 900px 未満では指で押せる高さ (--tap-target と同じ 40px) にする。
 const TRACK_WAVEFORM_HEIGHT = 28
 const TRACK_WAVEFORM_TOUCH_HEIGHT = 40
 
-export function PlayerDeck() {
+// マルチチャンネル録音のチャンネル別ファイルを頭出しを揃えて同時再生する
+// セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
+// fixed の外枠は BottomDock が持つ (ピン留めセクションと単一コンテナに同居させる
+// ため、ここでは fixed を張らない)。トラック 0 件では、クリアした直後の「元に戻す」だけを出す。
+// connectionNames は、トラックの名前の下に出す接続名を引くのに使う (ピンと同じ一覧を BottomDock が読む)。
+export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<string, string> }) {
   useLocale()
-  const { tracks, removeTrack, clear } = usePlayerDeck()
+  const { tracks, removeTrack, clear, undoClear, clearedTrackCount } = usePlayerDeck()
+  const trackContexts = useMemo(() => previewItemContexts(tracks, connectionNames), [tracks, connectionNames])
   const touch = useMediaQuery(narrowerThan('md'))
   const audioRefs = useRef(new Map<string, HTMLAudioElement>())
   const [playing, setPlaying] = useState(false)
@@ -121,6 +136,12 @@ export function PlayerDeck() {
   // blob 取得が終わるまで <audio> が存在しないため、行の「取得中…」表示は
   // この集合の否定で導出する (単体ファイルはマウント直後に入る)。
   const [readyIds, setReadyIds] = useState<Set<string>>(new Set())
+  // 音声を読み込めなかったトラック ID。再読み込みで戻したトラックのファイルが消えていたときなどに、
+  // 鳴らない理由を行に出す。
+  const [failedIds, setFailedIds] = useState<Set<string>>(new Set())
+  const markLoadFailed = useCallback((id: string) => {
+    setFailedIds(cur => (cur.has(id) ? cur : new Set(cur).add(id)))
+  }, [])
 
   const audios = useCallback(
     () => tracks.map(t => audioRefs.current.get(t.id)).filter((a): a is HTMLAudioElement => a != null),
@@ -249,7 +270,13 @@ export function PlayerDeck() {
     }
   }, [])
 
-  if (tracks.length === 0) return null
+  const undoNotice = clearedTrackCount > 0 && (
+    <UndoNotice
+      message={translate('playerDeck.clearedTracks', { value0: clearedTrackCount })}
+      onUndo={undoClear}
+    />
+  )
+  if (tracks.length === 0) return undoNotice ? <section className="dock-section">{undoNotice}</section> : null
 
   // AudioContext のコンストラクタ。render 内で解決する (テストの stubGlobal を
   // 取りこぼさないため)。未対応ブラウザでは L/R ボタン自体を出さない。
@@ -351,8 +378,6 @@ export function PlayerDeck() {
   // durations には削除済みトラックの値が残りうる (外部からの removeTrack は
   // この component の削除ハンドラを通らない) ため、現在の tracks に限定して導出。
   const maxDuration = Math.max(0, ...tracks.map(t => durations[t.id] ?? 0))
-  const fmt = (s: number): string =>
-    `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   // L/R・ミュート・ソロの押した状態は aria-pressed で表し、見た目 (塗り) は
   // preview.css の .deck-button が aria-pressed から付ける。
 
@@ -370,6 +395,17 @@ export function PlayerDeck() {
             : <ChevronDown size={16} aria-hidden="true" />}
           <span>{translate('playerDeck.synchronizedPlayer')}{tracks.length})</span>
         </button>
+        {/* 畳んでも止められるよう、見出しに再生・停止と時刻を残す。 */}
+        {collapsed && (
+          <DeckTransport
+            playing={playing}
+            masterTime={masterTime}
+            durationSec={maxDuration}
+            onPlay={playAll}
+            onPause={pauseAll}
+            onStop={stopAll}
+          />
+        )}
         <button
           type="button"
           className="button small"
@@ -380,6 +416,7 @@ export function PlayerDeck() {
             setMuted(new Set())
             setDurations({})
             setReadyIds(new Set())
+            setFailedIds(new Set())
             setChannelById({})
             setChannelsById({})
             // peaksById は「解析済みか」の番人も兼ねている。channelsById だけ捨てて
@@ -398,6 +435,7 @@ export function PlayerDeck() {
           <Trash2 size={14} aria-hidden="true" />
           {translate('common.clear')}</button>
       </div>
+      {undoNotice}
       {/* <audio> は折りたたみ状態に関わらず常にマウントする。
           {!collapsed && ...} の中に置くとたたんだ瞬間にアンマウントされて
           再生が止まり、再展開で currentTime=0 の新要素になってしまう
@@ -410,6 +448,7 @@ export function PlayerDeck() {
           register={registerAudio}
           onDuration={(id, d) => setDurations(cur => ({ ...cur, [id]: d }))}
           onArrive={onTrackArrive}
+          onLoadFailed={markLoadFailed}
         />
       ))}
       {!collapsed && (
@@ -419,8 +458,9 @@ export function PlayerDeck() {
               // 表示は basename に揃える。t.label は tar エントリだとフルエントリパス
               // (audio/mic_01.wav)、単体ファイルだと basename と意味が揃っておらず、
               // 幅の狭い枠で truncate すると肝心のファイル名から切れてしまう。
-              // ホバーとコピーには「アーカイブ名 › エントリ名」のフルパスを載せる。
-              const fullPath = fullEntryLabel(t.key, t.entryPath)
+              // ホバーとコピーには「s3://バケット/アーカイブ › エントリ名」のフルパスを載せる。
+              const fullPath = fullEntryLabel(t)
+              const context = trackContexts.get(t.id)
               const mode = channelById[t.id] ?? 'both'
               // <audio> が生えるまではグラフを作れない (tar は blob 取得待ち)。
               // mono は splitter の output 1 が無音なので R を押させない。
@@ -436,24 +476,35 @@ export function PlayerDeck() {
                 : !channelsKnown ? translate('playerDeck.checkingChannelCount')
                 : !splittable ? translate('playerDeck.monoAudioCannotBeSplit')
                 : translate('playerDeck.playTheSelectedChannelThroughBothSpeakers')
+              // ソロで鳴らないトラックは、自分のミュートを押していなくても鳴らないことを見せる。
+              const silencedBySolo = effectiveSoloId != null && effectiveSoloId !== t.id
               return (
-              <li key={t.id} className="deck-track">
+              <li key={t.id} className="deck-track" data-silent={isMuted(t.id) ? 'true' : undefined}>
                 <div className="deck-track-name">
-                  <CopyablePath text={basename(t.label)} fullPath={fullPath} />
+                  <CopyablePath text={basename(t.label)} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
                   {/* tar 内エントリは blob 取得が終わるまで再生できない。無表示だと
                       再生を押しても鳴らない理由が見えないので、取得中を明示する。 */}
-                  {t.entryPath != null && !readyIds.has(t.id) && (
+                  {failedIds.has(t.id) ? (
+                    <span className="deck-track-status deck-track-error">{translate('playerDeck.couldNotLoadAudio')}</span>
+                  ) : t.entryPath != null && !readyIds.has(t.id) && (
                     <span className="deck-track-status muted">{translate('playerDeck.fetching2')}</span>
                   )}
+                  <PreviewItemContextLine context={context} />
                 </div>
                 <div className="deck-track-wave">
-                  <Waveform
-                    peaks={peaksById[t.id] ?? []}
+                  <SeekSurface
                     progress={maxDuration > 0 ? masterTime / maxDuration : 0}
-                    durationRatio={maxDuration > 0 ? (durations[t.id] ?? 0) / maxDuration : 1}
+                    durationSec={maxDuration > 0 ? maxDuration : null}
                     onSeek={maxDuration > 0 ? ratio => seekAll(ratio * maxDuration) : undefined}
-                    height={touch ? TRACK_WAVEFORM_TOUCH_HEIGHT : TRACK_WAVEFORM_HEIGHT}
-                  />
+                    label={translate('waveform.playbackPosition')}
+                  >
+                    <Waveform
+                      peaks={peaksById[t.id] ?? []}
+                      progress={maxDuration > 0 ? masterTime / maxDuration : 0}
+                      durationRatio={maxDuration > 0 ? (durations[t.id] ?? 0) / maxDuration : 1}
+                      height={touch ? TRACK_WAVEFORM_TOUCH_HEIGHT : TRACK_WAVEFORM_HEIGHT}
+                    />
+                  </SeekSurface>
                 </div>
                 <div className="deck-track-controls">
                   {/* L / R: 既定は両チャンネル (どちらも非押下)。Web Audio 非対応の
@@ -485,7 +536,8 @@ export function PlayerDeck() {
                     className="deck-button"
                     aria-pressed={muted.has(t.id)}
                     aria-label={translate('playerDeck.mute')}
-                    title={translate('playerDeck.mute')}
+                    title={silencedBySolo ? translate('playerDeck.silencedBySolo') : translate('playerDeck.mute')}
+                    data-silenced-by-solo={silencedBySolo && !muted.has(t.id) ? 'true' : undefined}
                     onClick={() => setMuted(cur => {
                       const next = new Set(cur)
                       if (next.has(t.id)) next.delete(t.id)
@@ -493,7 +545,7 @@ export function PlayerDeck() {
                       return next
                     })}
                   >
-                    {muted.has(t.id)
+                    {muted.has(t.id) || silencedBySolo
                       ? <VolumeX size={14} aria-hidden="true" />
                       : <Volume2 size={14} aria-hidden="true" />}
                   </button>
@@ -520,45 +572,17 @@ export function PlayerDeck() {
                       // Web Audio ノードは reconcile effect でも拾えるが、ここでも
                       // 即座に畳んで <audio> より長生きさせない。
                       disposeGraph(t.id)
-                      setChannelById(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
-                      setChannelsById(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
+                      setChannelById(cur => withoutTrackEntry(cur, t.id))
+                      setChannelsById(cur => withoutTrackEntry(cur, t.id))
                       // peaksById は解析 effect の「解析済みか」の番人でもある。残すと
                       // 再追加時に skip され、チャンネル数が不明のまま L/R が無効になる。
-                      setPeaksById(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
+                      setPeaksById(cur => withoutTrackEntry(cur, t.id))
                       setSoloId(cur => (cur === t.id ? null : cur))
-                      setMuted(cur => {
-                        if (!cur.has(t.id)) return cur
-                        const next = new Set(cur)
-                        next.delete(t.id)
-                        return next
-                      })
-                      setDurations(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
-                      setReadyIds(cur => {
-                        if (!cur.has(t.id)) return cur
-                        const next = new Set(cur)
-                        next.delete(t.id)
-                        return next
-                      })
+                      setMuted(cur => withoutTrackId(cur, t.id))
+                      setDurations(cur => withoutTrackEntry(cur, t.id))
+                      setReadyIds(cur => withoutTrackId(cur, t.id))
+                      // 外して付け直したら読み込みからやり直すので、失敗の表示も消す。
+                      setFailedIds(cur => withoutTrackId(cur, t.id))
                     }}
                   >
                     <X size={16} aria-hidden="true" />
@@ -568,31 +592,15 @@ export function PlayerDeck() {
               )
             })}
           </ul>
-          <div className="deck-transport">
-            {playing ? (
-              <button type="button" className="button small" aria-label={translate('playerDeck.pause')} title={translate('playerDeck.pause')} onClick={pauseAll}>
-                <Pause size={14} aria-hidden="true" />
-              </button>
-            ) : (
-              <button type="button" className="button small" aria-label={translate('playerDeck.playAll')} title={translate('playerDeck.playAll')} onClick={playAll}>
-                <Play size={14} aria-hidden="true" />
-              </button>
-            )}
-            <button type="button" className="button small" aria-label={translate('playerDeck.stop')} title={translate('playerDeck.stop')} onClick={stopAll}>
-              <Square size={14} aria-hidden="true" />
-            </button>
-            <span className="deck-time muted mono">{fmt(masterTime)} / {fmt(maxDuration)}</span>
-            <input
-              type="range"
-              className="deck-seek"
-              min={0}
-              max={maxDuration || 0}
-              step={0.1}
-              value={masterTime}
-              aria-label={translate('playerDeck.seekAllTracks')}
-              onChange={e => seekAll(Number(e.target.value))}
-            />
-          </div>
+          <DeckTransport
+            playing={playing}
+            masterTime={masterTime}
+            durationSec={maxDuration}
+            onPlay={playAll}
+            onPause={pauseAll}
+            onStop={stopAll}
+            onSeek={seekAll}
+          />
         </>
       )}
     </section>

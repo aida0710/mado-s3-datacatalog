@@ -113,6 +113,25 @@ describe('GET /media/analyze', () => {
     expect(res.status).toBe(422)
   })
 
+  it('対象が無ければ、どのオブジェクトが無いかを書いた 404 を返す', async () => {
+    const missingStorage = {
+      send: async () => {
+        throw Object.assign(new Error('not found'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } })
+      },
+    } as unknown as S3Client
+    const app = new Hono()
+    mountStorageMediaRoutes(app, {
+      getStorage: async () => missingStorage,
+      pools,
+      env,
+      workerFetch: workerFetch as unknown as typeof fetch,
+    })
+    const res = await app.request('/storage/c1/media/analyze?bucket=example-bucket&key=samples/missing.wav')
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'object not found: s3://example-bucket/samples/missing.wav', code: 'not_found' })
+    expect(workerFetch).not.toHaveBeenCalled()
+  })
+
   it('HeadObject の AccessDenied は 404 に潰されず rethrow される', async () => {
     const denyStorage = {
       send: async () => {

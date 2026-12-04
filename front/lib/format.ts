@@ -63,12 +63,14 @@ export function fmtDurationRange(optimisticSec: number, pessimisticSec: number):
   return `${a}${separator}${b} ${translate(message)}`
 }
 
-// プレビュー対象を人が読める 1 本の文字列にする。tar 内エントリは
-// 「アーカイブ名 › エントリ名」、単体ファイルは key そのもの。
+// プレビュー対象を人が読める 1 本の文字列にする。単体ファイルは s3://バケット/キー、
+// tar 内エントリは「s3://バケット/アーカイブ › エントリ名」。
 // 画面上は basename しか出さない (幅が足りない) ので、これは title 属性と
-// クリップボードにだけ載る「省略しないフルパス」の唯一の出所。
-export function fullEntryLabel(key: string, entryPath?: string): string {
-  return entryPath != null ? `${key} › ${entryPath}` : key
+// クリップボードにだけ載る「省略しないフルパス」の唯一の出所。別のバケットの同じキーを
+// 取り違えないよう、バケットまで含める。
+export function fullEntryLabel({ bucket, key, entryPath }: { bucket: string; key: string; entryPath?: string }): string {
+  const objectUrl = `s3://${bucket}/${key}`
+  return entryPath != null ? `${objectUrl} › ${entryPath}` : objectUrl
 }
 
 // パスの末尾 (ファイル名)。区切りが無ければ入力そのもの。

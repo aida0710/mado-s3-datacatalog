@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { AuthContext } from './auth-context'
+import { AUTH_FIXTURE } from './auth-fixture'
 import { PinnedPreviewsProvider, usePinnedPreviews } from './pinnedPreviews'
 
 function PinsSpy() {
@@ -136,5 +139,35 @@ describe('pinnedPreviews はルーティングによる再マウントをまた�
 
     fireEvent.click(screen.getByText('pin2'))
     expect(screen.getByTestId('count').textContent).toBe('2')
+  })
+})
+
+describe('pinnedPreviews は再読み込みのあとも同じタブなら戻る', () => {
+  afterEach(() => sessionStorage.clear())
+
+  function SignedIn({ userId, children }: { userId: string; children: ReactNode }) {
+    return (
+      <AuthContext.Provider value={{ ...AUTH_FIXTURE, user: { ...AUTH_FIXTURE.user!, id: userId } }}>
+        <PinnedPreviewsProvider>{children}</PinnedPreviewsProvider>
+      </AuthContext.Provider>
+    )
+  }
+
+  it('留めたピンを、開き直した画面に戻す', () => {
+    const first = render(<SignedIn userId="user-1"><AddButton n={1} /><PinsSpy /></SignedIn>)
+    fireEvent.click(screen.getByText('add1'))
+    first.unmount()
+
+    render(<SignedIn userId="user-1"><PinsSpy /></SignedIn>)
+    expect(screen.getByTestId('count').textContent).toBe('1')
+  })
+
+  it('別の利用者には前の利用者のピンを出さない', () => {
+    const first = render(<SignedIn userId="user-1"><AddButton n={1} /><PinsSpy /></SignedIn>)
+    fireEvent.click(screen.getByText('add1'))
+    first.unmount()
+
+    render(<SignedIn userId="user-2"><PinsSpy /></SignedIn>)
+    expect(screen.getByTestId('count').textContent).toBe('0')
   })
 })
