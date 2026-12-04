@@ -41,7 +41,7 @@ export function createPricingRefreshHandler(deps: PricingRefreshDeps): JobHandle
       // 失敗の文は見積もりの画面にそのまま出る。取得できなかったことだけでは、見積もりが
       // 止まったのか、どの単価で続いているのかが分からないので、今使っている単価を書き足す。
       const current = await deps.store.get()
-      throw new Error(`${(error as Error).message}; estimates keep using ${describeSnapshot(current)}`)
+      throw new Error(`${(error as Error).message}; estimates keep using ${describeSnapshot(current)}`, { cause: error })
     }
 
     await deps.store.save(catalog)

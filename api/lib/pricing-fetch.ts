@@ -312,9 +312,9 @@ export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<Pric
       } catch (error) {
         // fetch の失敗は「fetch failed」だけで、どこへ接続できなかったのかが分からない。
         // 画面にそのまま出すので、相手のホストと原因 (DNS・拒否・時間切れ) を入れた文にする。
-        if (timedOut) throw new Error(`${host} did not respond within ${timeoutMs / 1000} seconds`)
-        if (opts.signal?.aborted) throw new Error('the pricing update was canceled')
-        throw new Error(`could not connect to ${host} (${fetchFailureReason(error)})`)
+        if (timedOut) throw new Error(`${host} did not respond within ${timeoutMs / 1000} seconds`, { cause: error })
+        if (opts.signal?.aborted) throw new Error('the pricing update was canceled', { cause: error })
+        throw new Error(`could not connect to ${host} (${fetchFailureReason(error)})`, { cause: error })
       }
       if (!res.ok) throw new Error(`${host} returned ${res.status} ${res.statusText} for ${url}`)
       return await res.json() as T
