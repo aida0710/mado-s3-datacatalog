@@ -29,6 +29,8 @@ interface Props {
   /** トリガーの中身。既定は ⋯ のアイコン。 */
   trigger?: ReactNode
   ariaLabel?: string
+  /** トリガーの tabIndex。行を ↑↓ で移る一覧では、今の行のメニューだけを Tab の止まり先にする。 */
+  tabIndex?: number
 }
 
 interface Feedback {
@@ -58,7 +60,7 @@ const stopRowKeys = (e: KeyboardEvent) => {
 // memo でラップ: 一覧の各行は items を useMemo で安定化して渡すので、親の再レンダ時
 // (loading フラグ更新等) に各 CopyMenu を再描画しなくて済む。
 export const CopyMenu = memo(function CopyMenu({
-  items, trigger, ariaLabel = translate('copyMenu.actions'),
+  items, trigger, ariaLabel = translate('copyMenu.actions'), tabIndex,
 }: Props) {
   useLocale()
   const [open, setOpen] = useState(false)
@@ -200,6 +202,7 @@ export const CopyMenu = memo(function CopyMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={ariaLabel}
+        tabIndex={tabIndex}
         onClick={onTriggerClick}
         // ↓ ↑ で項目を選んで開く。行 (<tr>) の操作 (Enter/Space のプレビュー、↑↓ の行の移動) を起こさないよう、
         // ここで押したキーは行へ伝えない。native button の click はここで止めても発生するのでメニュー開閉は壊れない。

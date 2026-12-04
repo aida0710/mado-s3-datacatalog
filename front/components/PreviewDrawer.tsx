@@ -5,8 +5,10 @@ import { classify } from '../lib/api/mime'
 import { canPinFile } from '../lib/canPinFile'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
+import { focusPreviewedRow, PREVIEW_DRAWER_ID, PREVIEW_HEADING_ID } from '../lib/previewFocus'
 import { previewItemId } from '../lib/previewItemId'
 import { useCapabilities } from '../lib/useCapabilities'
+import { usePreviewDrawerEscape } from '../lib/usePreviewDrawerEscape'
 import { useStackedPreviewFocus } from '../lib/useStackedPreviewFocus'
 import { PreviewText } from './PreviewText'
 import { PreviewImage } from './PreviewImage'
@@ -40,6 +42,9 @@ interface Props {
 /**
  * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (幅を戻す・同期プレイヤーに追加・
  * ピン留め・ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。
+ *
+ * Escape (ドロワーの中か一覧の中で押したとき) と閉じるボタンで閉じ、開いた行へフォーカスを戻す。
+ * 一覧の行とは id と aria-controls でつながる (lib/previewFocus.ts)。
  */
 export function PreviewDrawer({
   connectionId, bucket, k, onClose,
@@ -55,6 +60,20 @@ export function PreviewDrawer({
   const [missingObjectId, setMissingObjectId] = useState<string | null>(null)
   const reportMissing = useCallback(() => setMissingObjectId(objectId), [objectId])
   const { stacked, drawerRef, headingRef, returnToList } = useStackedPreviewFocus(k)
+  // 閉じたら開いた行へフォーカスを戻す。キーボードで閉じたあと、一覧の先頭からたどり直さずに済むように。
+  // 900px 未満は一覧の下に積まれているので、押した行まで送って戻す (useStackedPreviewFocus)。「一覧へ戻る」も
+  // 閉じて戻る。開いたままだと同じ行をもう一度押しても開いているファイルが変わらず、プレビューへ送られないため。
+  const closeAndRestoreFocus = useCallback((): void => {
+    if (stacked) returnToList()
+    else focusPreviewedRow()
+    onClose()
+  }, [stacked, returnToList, onClose])
+  usePreviewDrawerEscape({
+    open: k != null,
+    drawerRef,
+    // 一覧の行で押したなら、フォーカスはもうその行にある。
+    onEscape: ({ fromList }) => (fromList ? onClose() : closeAndRestoreFocus()),
+  })
   if (!k) return null
   const missing = missingObjectId === objectId
   const kind = classify(k)
@@ -65,14 +84,8 @@ export function PreviewDrawer({
   // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしの ID で比較する。
   const alreadyPinned = pins.some(p => p.id === objectId)
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
-  // 900px 未満では、閉じたら押した行へ戻す。開いたままだと同じ行をもう一度押しても開いている
-  // ファイルが変わらず、プレビューへ送られないので、「一覧へ戻る」も閉じて戻る。
-  const closeAndReturnToList = (): void => {
-    returnToList()
-    onClose()
-  }
   return (
-    <aside className="drawer" ref={drawerRef}>
+    <aside className="drawer" ref={drawerRef} id={PREVIEW_DRAWER_ID} aria-labelledby={PREVIEW_HEADING_ID}>
       {onResizeStart && (
         <div
           className="drawer-resize-handle"
@@ -87,12 +100,13 @@ export function PreviewDrawer({
       <header className="drawer-header">
         {/* 900px 未満は一覧の下に積まれ、一覧まで遠いので戻るボタンを置く。 */}
         {stacked && (
-          <button type="button" className="button small drawer-back" onClick={closeAndReturnToList}>
+          <button type="button" className="button small drawer-back" onClick={closeAndRestoreFocus}>
             <ArrowUp size={14} aria-hidden="true" />
             {translate('previewDrawer.backToList')}
           </button>
         )}
-        <h2 className="drawer-path mono" ref={headingRef} tabIndex={-1}>{k}</h2>
+        {/* 開いている行でもう一度 Enter を押すと、ここへフォーカスが移る (EntryTable)。 */}
+        <h2 className="drawer-path mono" ref={headingRef} id={PREVIEW_HEADING_ID} tabIndex={-1}>{k}</h2>
         <div className="drawer-actions">
           {onResetWidth && widthCustomized && (
             <button
@@ -137,7 +151,7 @@ export function PreviewDrawer({
           <button
             type="button"
             className="icon-button"
-            onClick={stacked ? closeAndReturnToList : onClose}
+            onClick={closeAndRestoreFocus}
             aria-label={translate('previewDrawer.closePreview')}
             title={translate('common.close')}
           >

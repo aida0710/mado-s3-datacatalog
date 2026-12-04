@@ -1,8 +1,11 @@
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { narrowerThan } from '@mado/design-system/layout'
+import { useMediaQuery } from '@mado/design-system/react'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
 import { fmtSize } from '../../lib/format'
 import { hasViewablePreview, previewAccess } from '../../lib/previewAccess'
+import { focusPreviewHeading, PREVIEW_DRAWER_ID } from '../../lib/previewFocus'
 import { isRowActivation } from '../../lib/rowClick'
 import { useCapabilities } from '../../lib/useCapabilities'
 import { useIsCompact } from '../../lib/useIsCompact'
@@ -10,6 +13,7 @@ import { CopyMenu } from '../CopyMenu'
 import { EntryLabel } from './EntryLabel'
 import { EntryTagPicker } from './EntryTagPicker'
 import { useDirectoryEntryActions, useFileEntryActions, type EntryTagProps } from './useEntryActions'
+import { useEntryRowNavigation } from './useEntryRowNavigation'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
@@ -18,13 +22,24 @@ import { translate } from '../../i18n/translate'
 // ファイルはプレビューを開く (操作のメニューなど行の中のボタンは除く)。接続の権限で見せられるものが
 // 無いファイルは開かない。
 // 640px 未満は列を Name と操作だけにし、サイズ・更新日は名前の下の 1 行に回す。
+//
+// キーボードでは表全体が 1 つの Tab の止まり先で、↑↓ Home End で行を移り、Enter で開く
+// (useEntryRowNavigation)。Tab で止まるのは今の行と、その行の「⋯」だけ。
 
 interface RowLayout {
   /** 640px 未満の形 (列を減らす)。 */
   compact: boolean
 }
 
-interface DirectoryEntryProps extends EntryTagProps, RowLayout {
+interface RowNavigation {
+  /** Tab で入る行か (roving tabindex)。この行と、その行のメニューだけを Tab の止まり先にする。 */
+  active: boolean
+  onRowFocus: (rowId: string) => void
+  /** 行を移るキー (↑↓ Home End) なら扱って true を返す。 */
+  onNavigationKey: (event: KeyboardEvent<HTMLTableRowElement>) => boolean
+}
+
+interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigation {
   directory: string
   prefix: string
   connectionId: string
@@ -32,7 +47,7 @@ interface DirectoryEntryProps extends EntryTagProps, RowLayout {
   onTagsChange?: (path: string, tagIds: string[]) => void
 }
 
-interface FileEntryProps extends EntryTagProps, RowLayout {
+interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigation {
   file: StorageFileEntry
   prefix: string
   connectionId: string
@@ -45,21 +60,36 @@ interface FileEntryProps extends EntryTagProps, RowLayout {
   onTagsChange?: (path: string, tagIds: string[]) => void
 }
 
+/** 行そのもので押したキーか。行の中のメニューで押したキーはメニューが自分で扱う。 */
+function isOwnRowKey(event: KeyboardEvent<HTMLTableRowElement>): boolean {
+  return event.target === event.currentTarget
+}
+
 // 行ごとに memo 化することで、StorageBrowser が loading フラグなどで再レンダしても、
 // エントリが変わらない既存行は描画をスキップできる。各行は items: MenuItem[] を
 // 内部で useMemo して CopyMenu の memo を活かす。
 const DirectoryRow = memo(function DirectoryRow(props: DirectoryEntryProps) {
   useLocale()
-  const { directory, connectionId, bucket, allTags, tagIds, onTagsChange, compact } = props
+  const {
+    directory, connectionId, bucket, allTags, tagIds, onTagsChange, compact, active, onRowFocus, onNavigationKey,
+  } = props
   const entry = useDirectoryEntryActions(props)
   const navigate = useNavigate()
+  const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (!isOwnRowKey(event) || onNavigationKey(event) || event.key !== 'Enter') return
+    event.preventDefault()
+    navigate(entry.href)
+  }
   return (
     <>
-      {/* 名前は中クリック・新しいタブが効く本物の <a>。キーボードではこのリンクで開く。
+      {/* 名前は中クリック・新しいタブが効く本物の <a>。キーボードでは行で Enter を押して開く。
           行の残りの場所を押したときも同じ場所へ移る (スマホで名前を狙わなくてよいように)。 */}
       <tr
         className="entry-row-directory"
+        tabIndex={active ? 0 : -1}
         onClick={event => { if (isRowActivation(event)) navigate(entry.href) }}
+        onFocus={() => onRowFocus(directory)}
+        onKeyDown={onKeyDown}
       >
         <td>
           <EntryLabel kind="directory" tail={entry.tail} tags={entry.tags} href={entry.href} />
@@ -67,7 +97,7 @@ const DirectoryRow = memo(function DirectoryRow(props: DirectoryEntryProps) {
         {!compact && <td className="numeric mono entry-cell-empty">-</td>}
         {!compact && <td className="mono entry-cell-empty">-</td>}
         <td className="entry-cell-actions">
-          <CopyMenu items={entry.items} />
+          <CopyMenu items={entry.items} ariaLabel={entry.menuLabel} tabIndex={active ? 0 : -1} />
         </td>
       </tr>
       <EntryTagPicker
@@ -85,10 +115,21 @@ function fileRowClassName({ selected, previewable }: { selected: boolean; previe
 
 const FileRow = memo(function FileRow(props: FileEntryProps) {
   useLocale()
-  const { file, connectionId, bucket, allTags, tagIds, onTagsChange, compact, selected, previewable } = props
+  const {
+    file, connectionId, bucket, allTags, tagIds, onTagsChange, compact, selected, previewable,
+    active, onRowFocus, onNavigationKey,
+  } = props
   const entry = useFileEntryActions(props)
   const size = fmtSize(file.size)
   const modified = file.lastModified?.slice(0, 10) ?? ''
+  const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (!isOwnRowKey(event) || onNavigationKey(event)) return
+    if (!previewable || (event.key !== 'Enter' && event.key !== ' ')) return
+    event.preventDefault()
+    // 開いている行でもう一度押したら、プレビューの見出しへ移る。一覧の後ろのプレビューまで Tab でたどらずに済む。
+    if (selected) focusPreviewHeading()
+    else entry.select()
+  }
   return (
     <>
       {/* 見せられるものがあるファイルは、行全体がボタン (押す・Enter・Space でプレビュー)。
@@ -96,10 +137,11 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
       <tr
         className={fileRowClassName({ selected, previewable })}
         role={previewable ? 'button' : undefined}
-        tabIndex={0}
+        tabIndex={active ? 0 : -1}
         aria-current={selected ? 'true' : undefined}
         onClick={event => { if (previewable && isRowActivation(event)) entry.select() }}
-        onKeyDown={entry.onKeyDown}
+        onFocus={() => onRowFocus(file.key)}
+        onKeyDown={onKeyDown}
       >
         <td>
           <EntryLabel kind="file" tail={entry.tail} tags={entry.tags} fileKey={file.key} />
@@ -112,7 +154,7 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
         {!compact && <td className="numeric mono">{size}</td>}
         {!compact && <td className="mono">{modified}</td>}
         <td className="entry-cell-actions">
-          <CopyMenu items={entry.items} />
+          <CopyMenu items={entry.items} ariaLabel={entry.menuLabel} tabIndex={active ? 0 : -1} />
         </td>
       </tr>
       <EntryTagPicker
@@ -146,15 +188,30 @@ export function EntryTable({
 }: Props) {
   useLocale()
   const compact = useIsCompact()
+  // 900px 未満はプレビューが一覧の下に積まれ、開いたファイルが変わるたびにプレビューへ送られる
+  // (useStackedPreviewFocus)。↑↓ で開くファイルを追わせると一覧から引き離されるので、追うのは横に並ぶときだけ。
+  const stacked = useMediaQuery(narrowerThan('md'))
   const capabilities = useCapabilities(connectionId)
   const previewableKeys = useMemo(
     () => new Set(files.filter(f => hasViewablePreview(previewAccess({ key: f.key }, capabilities))).map(f => f.key)),
     [files, capabilities],
   )
-  const shared = { prefix, connectionId, bucket, allTags, onTagsChange, tagsEnabled, compact }
+  const rowIds = useMemo(() => [...dirs, ...files.map(f => f.key)], [dirs, files])
+  const previewOpen = selectedKey != null
+  const { tbodyRef, activeRowId, onRowFocus, moveFocus } = useEntryRowNavigation({ rowIds, preferredRowId: selectedKey })
+  const onNavigationKey = useCallback((event: KeyboardEvent<HTMLTableRowElement>): boolean => {
+    const index = moveFocus(event)
+    if (index === null) return false
+    // プレビューを開いている間は、移った先のファイルを開く (音声は再生ボタンを押すまで鳴らない)。
+    // ディレクトリや見せられないファイルの行では、開いているファイルをそのままにする。
+    const rowId = rowIds[index]
+    if (previewOpen && !stacked && rowId !== undefined && previewableKeys.has(rowId)) onSelectFile?.(rowId)
+    return true
+  }, [moveFocus, rowIds, previewOpen, stacked, previewableKeys, onSelectFile])
+  const shared = { prefix, connectionId, bucket, allTags, onTagsChange, tagsEnabled, compact, onRowFocus, onNavigationKey }
   return (
     <div className={compact ? 'table-scroll entry-table compact' : 'table-scroll entry-table'}>
-      <table>
+      <table aria-controls={previewOpen ? PREVIEW_DRAWER_ID : undefined}>
         <thead>
           <tr>
             <th scope="col">{translate('entryTable.name')}</th>
@@ -163,9 +220,10 @@ export function EntryTable({
             <th scope="col" className="entry-col-actions"><span className="sr-only">{translate('common.actions')}</span></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={tbodyRef}>
+          {/* 並びは rowIds と同じにする (useEntryRowNavigation が行の番号で引く)。 */}
           {dirs.map(d => (
-            <DirectoryRow key={d} directory={d} tagIds={tagsByPath[d] ?? []} {...shared} />
+            <DirectoryRow key={d} directory={d} tagIds={tagsByPath[d] ?? []} active={d === activeRowId} {...shared} />
           ))}
           {files.map(f => (
             <FileRow
@@ -174,6 +232,7 @@ export function EntryTable({
               tagIds={tagsByPath[f.key] ?? []}
               selected={f.key === selectedKey}
               previewable={previewableKeys.has(f.key)}
+              active={f.key === activeRowId}
               onSelectFile={onSelectFile}
               {...shared}
             />

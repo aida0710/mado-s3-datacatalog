@@ -1,4 +1,4 @@
-import { useCallback, useState, type KeyboardEvent } from 'react'
+import { useCallback, useState } from 'react'
 import { api } from '../../lib/api/client'
 import { classify } from '../../lib/api/mime'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
@@ -42,6 +42,11 @@ function assignedTags({ allTags, tagIds, tagsEnabled }: EntryTagProps): Tag[] {
   return tagsEnabled ? allTags.filter(t => tagIds.includes(t.id)) : []
 }
 
+/** 行のメニューのボタンの名前。どの行も「アクション」だけだと、読み上げでどのエントリの操作か分からない。 */
+function menuLabelOf(tail: string): string {
+  return translate('copyMenu.actionsFor', { value0: tail })
+}
+
 // メニューの項目の名前は、開くダイアログの見出し (タグを付ける) と同じ言葉にする。
 function assignTagsItem(openPicker: () => void): MenuItem {
   return { kind: 'action', label: translate('tagPicker.assignTags'), onSelect: openPicker }
@@ -60,11 +65,13 @@ export function useDirectoryEntryActions({
     { kind: 'copy', label: translate('common.copyWebUrl'), value: webUrl },
     { kind: 'copy', label: translate('common.copyS3Url'), value: s3Url },
   ], [webUrl, s3Url, tagsEnabled])
+  const tail = tailOf(directory, prefix)
   return {
-    tail: tailOf(directory, prefix),
+    tail,
     href,
     tags: assignedTags({ allTags, tagIds, tagsEnabled }),
     items,
+    menuLabel: menuLabelOf(tail),
     pickerOpen,
     setPickerOpen,
   }
@@ -75,7 +82,7 @@ interface FileEntryInput extends EntryTagProps {
   prefix: string
   connectionId: string
   bucket: string
-  /** プレビューで見せられるものがあるか (hasViewablePreview)。無ければ開かず、ピン留めも出さない。 */
+  /** プレビューで見せられるものがあるか (hasViewablePreview)。ピン留めを出すかの判定に使う。 */
   previewable: boolean
   onSelectFile?: (key: string) => void
 }
@@ -88,16 +95,6 @@ export function useFileEntryActions({
   const pinned = usePinnedPreviews()
   const [pickerOpen, setPickerOpen] = useState(false)
   const select = useCallback(() => onSelectFile?.(file.key), [onSelectFile, file.key])
-  // Enter / Space で preview を開く。dir 行は <Link> がネイティブで処理する。
-  // 行そのものにフォーカスがあるときだけ。行の中のボタン (操作のメニュー) で押した
-  // キーまで拾うと、そのボタンの操作が打ち消されてプレビューが開いてしまう。
-  const onKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
-    if (e.target !== e.currentTarget || !previewable) return
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      select()
-    }
-  }, [select, previewable])
   // Web URL は dashboard origin + 現在ナビゲーション + ?preview=<key>。
   // 別ユーザに送ると「直リンクで preview drawer が開く」共有 URL になる。
   const webUrl = absoluteUrl(
@@ -135,12 +132,13 @@ export function useFileEntryActions({
     isAudio, capabilities.preview, capabilities.download, previewable, tagsEnabled, deck, pinned,
     connectionId, bucket, file.key, downloadUrl, webUrl, s3Url, filename,
   ])
+  const tail = tailOf(file.key, prefix)
   return {
-    tail: tailOf(file.key, prefix),
+    tail,
     tags: assignedTags({ allTags, tagIds, tagsEnabled }),
     items,
+    menuLabel: menuLabelOf(tail),
     select,
-    onKeyDown,
     pickerOpen,
     setPickerOpen,
   }

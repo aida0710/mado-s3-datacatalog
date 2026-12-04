@@ -489,6 +489,7 @@ export const englishMessages = {
   "connectionsPage.setAsDefault": "Set as default",
   "connectionsPage.usersAllowed": "{value0} users allowed",
   "copyMenu.actions": "Actions",
+  "copyMenu.actionsFor": "Actions for {value0}",
   "copyablePath.copyPath": "Copy path: {value0}",
   "deleteConfirmDialog.deleting": "Deleting…",
   "editorShell.browseFiles": "Browse files",
