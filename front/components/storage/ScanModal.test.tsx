@@ -74,6 +74,36 @@ describe('ScanModal', () => {
     expect(api.cancelJob).toHaveBeenCalledWith(9)
   })
 
+  it('中止したら何件まで数えたかを出し、「まだ走査していません」は出さない', async () => {
+    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob)
+      .mockResolvedValueOnce({ id: 9, status: 'running', progress: { kind: 'count', done: 115000 } })
+      .mockResolvedValue({ id: 9, status: 'canceled', progress: { kind: 'count', done: 115000 }, result: null })
+    const user = userEvent.setup()
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: '走査する' }))
+
+    expect(await screen.findByText('115,000件まで数えたところで中止しました。', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText(/まだ走査していません/)).toBeNull()
+  })
+
+  it('再走査の間も、前回の結果を残して進み具合と並べる', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z',
+    })
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 200 } })
+    const user = userEvent.setup()
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: '再走査' }))
+
+    expect(await screen.findByText('走査済み')).toBeInTheDocument()
+    const previous = screen.getByRole('region', { name: '前回の結果' })
+    expect(previous).toHaveTextContent('1,234')
+    expect(previous).toHaveTextContent('sub/')
+  })
+
   it('partial なら、何件まで数えたかを添えて断りを出す', async () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: { ...RESULT, partial: true }, finishedAt: null,

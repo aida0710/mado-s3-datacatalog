@@ -119,6 +119,32 @@ function ScanBreakdowns({ result }: { result: ScanResult }) {
   )
 }
 
+/** 走査の結果。件数・合計と、途中までなら断り、内訳。 */
+function ScanResultView({ result }: { result: ScanResult }) {
+  useLocale()
+  return (
+    <>
+      <div className="scan-figures">
+        <div className="scan-figure">
+          <span className="muted">{translate('scanModal.objects')}</span>
+          <span className="scan-figure-value">
+            {fmtCount(result.objectCount)}<small>{translate('common.items', { count: result.objectCount })}</small>
+          </span>
+        </div>
+        <div className="scan-figure">
+          <span className="muted">{translate('scanModal.totalSize')}</span>
+          <span className="scan-figure-value">{fmtSize(result.totalBytes)}</span>
+        </div>
+      </div>
+      {result.partial && (
+        <p className="notice warning">
+          {translate('scanModal.partialAfterCounting', { value0: fmtCount(result.objectCount) })}</p>
+      )}
+      <ScanBreakdowns result={result} />
+    </>
+  )
+}
+
 export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: Props) {
   useLocale()
   const [result, setResult] = useState<ScanResult | null>(null)
@@ -230,6 +256,8 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
       onClose={onClose}
       closeLabel={translate('common.close')}
       size="wide"
+      // タブや走査の前後で高さが変わっても、タブとボタンの位置が動かないよう上端をそろえる。
+      className="scan-dialog"
       // 集計を見るだけのダイアログなので、背景のクリックでも閉じる。
       closesOnBackdropClick
       footer={footer}
@@ -280,51 +308,40 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
             className="scan-panel"
           >
             {/* 走査中も結果も同じ枠。完了時にレイアウトが飛ばない。 */}
-            {(running || result) && (
-              <div className="scan-figures">
-                {running ? (
+            {running && (
+              <>
+                <div className="scan-figures">
                   <div className="scan-figure">
                     <span className="muted">{translate('scanModal.scanned')}</span>
                     <span className="scan-figure-value">
                       {fmtCount(scanned)}<small>{translate('common.items', { count: scanned })}</small>
                     </span>
                   </div>
-                ) : result && (
-                  <>
-                    <div className="scan-figure">
-                      <span className="muted">{translate('scanModal.objects')}</span>
-                      <span className="scan-figure-value">
-                        {fmtCount(result.objectCount)}<small>{translate('common.items', { count: result.objectCount })}</small>
-                      </span>
-                    </div>
-                    <div className="scan-figure">
-                      <span className="muted">{translate('scanModal.totalSize')}</span>
-                      <span className="scan-figure-value">{fmtSize(result.totalBytes)}</span>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {running && (
-              <div className="storage-busy-track">
-                <div role="progressbar" aria-label={translate('scanModal.scanning2')} className="storage-busy-bar" />
-              </div>
-            )}
-
-            {!running && result && (
-              <>
-                {result.partial && (
-                  <p className="notice warning">
-                    {translate('scanModal.partialAfterCounting', { value0: fmtCount(result.objectCount) })}</p>
-                )}
-                <ScanBreakdowns result={result} />
+                </div>
+                <div className="storage-busy-track">
+                  <div role="progressbar" aria-label={translate('scanModal.scanning2')} className="storage-busy-bar" />
+                </div>
               </>
             )}
 
-            {canceled && <p className="muted">{translate('scanModal.canceled')}</p>}
+            {canceled && (
+              <p className="notice">{translate('scanModal.canceledAfterCounting', { value0: fmtCount(scanned) })}</p>
+            )}
             {error && <p className="notice error">{localizeMessage(error)}</p>}
-            {loaded && !result && !running && !error && (
+
+            {/* 再走査は数分かかることがあるので、待つ間も前回の結果を薄くして残し、比べられるようにする。 */}
+            {result && running && (
+              <section className="scan-previous" aria-label={translate('scanModal.previousResult')}>
+                <p className="scan-previous-title">
+                  {translate('scanModal.previousResult')}
+                  {scannedAt && <span className="muted"> · {translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt)) })}</span>}
+                </p>
+                <ScanResultView result={result} />
+              </section>
+            )}
+            {result && !running && <ScanResultView result={result} />}
+
+            {loaded && !result && !running && !error && !canceled && (
               <p className="state-message">{translate('scanModal.notScannedYet')}</p>
             )}
           </div>
