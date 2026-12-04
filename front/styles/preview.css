@@ -7,7 +7,7 @@
    既定の幅のまま、ドロワーが負の margin-left で一覧の上に重なる。狭めると列も縮めて
    一覧を広げる。実際の値は useDrawerResize が px の変数で書き込み、localStorage に覚える。
    900〜1199px はサイドバーがアイコンだけなので、この幅でも一覧が狭くなりすぎない。下限の 360px は
-   音声の再生の部品のシークバーが指で合わせられる長さを残すため (useDrawerResize の DRAWER_MIN_W)。
+   音声の再生の部品のシークバーで位置を合わせられる長さを残すため (useDrawerResize の DRAWER_MIN_W)。
    900px 未満は 1 列のまま、ドロワーを一覧の下に全幅で積む。 */
 .storage-list:has(.drawer) {
   grid-template-columns: minmax(0, 1fr) var(--drawer-track, clamp(360px, 36%, 840px));

@@ -61,8 +61,8 @@ export function PreviewDrawer({
   const viewable = hasViewablePreview(access)
   const filename = k.split('/').pop() ?? 'file'
   // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内エントリは扱わない
-  // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしで比較する。
-  const alreadyPinned = pins.some(p => p.id === previewItemId({ connectionId, bucket, key: k }))
+  // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしの ID で比較する。
+  const alreadyPinned = pins.some(p => p.id === objectId)
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
   return (
     <aside className="drawer" ref={drawerRef}>

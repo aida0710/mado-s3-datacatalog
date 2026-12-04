@@ -98,7 +98,7 @@ const TRACK_WAVEFORM_TOUCH_HEIGHT = 40
 // マルチチャンネル録音のチャンネル別ファイルを頭出しを揃えて同時再生する
 // セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
 // fixed の外枠は BottomDock が持つ (ピン留めセクションと単一コンテナに同居させる
-// ため、ここでは fixed を張らない)。トラック 0 件では何も描画しない。
+// ため、ここでは fixed を張らない)。トラック 0 件では、クリアした直後の「元に戻す」だけを出す。
 // connectionNames は、トラックの名前の下に出す接続名を引くのに使う (ピンと同じ一覧を BottomDock が読む)。
 export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<string, string> }) {
   useLocale()
