@@ -3,6 +3,7 @@ import * as accessTokens from '../shared/schemas/access-tokens.js'
 import * as audit from '../shared/schemas/audit.js'
 import * as auth from '../shared/schemas/auth.js'
 import * as capacity from '../shared/schemas/capacity.js'
+import * as connectionCheck from '../shared/schemas/connection-check.js'
 import * as connections from '../shared/schemas/connections.js'
 import * as estimate from '../shared/schemas/estimate.js'
 import * as integration from '../shared/schemas/integration.js'
@@ -11,6 +12,7 @@ import * as markdownDocuments from '../shared/schemas/markdown-documents.js'
 import * as settings from '../shared/schemas/settings.js'
 import * as storage from '../shared/schemas/storage.js'
 import * as system from '../shared/schemas/system.js'
+import * as tagSettings from '../shared/schemas/tag-settings.js'
 import * as tags from '../shared/schemas/tags.js'
 import * as users from '../shared/schemas/users.js'
 
@@ -25,8 +27,8 @@ const UNNAMED_COMPONENT_PREFIX = 'Inline'
 const SELF_DESCRIBING_FORMATS = new Set(['uuid', 'date-time', 'email'])
 
 const SHARED_SCHEMA_MODULES = [
-  system, auth, users, audit, accessTokens, connections, storage, capacity, markdownDocuments, tags, settings, jobs,
-  estimate, integration,
+  system, auth, users, audit, accessTokens, connections, connectionCheck, storage, capacity, markdownDocuments, tags,
+  tagSettings, settings, jobs, estimate, integration,
 ]
 
 // api/shared/schemas の応答のスキーマを、export の名前で文書の components にする。

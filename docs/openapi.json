@@ -1772,54 +1772,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean",
-                          "const": true
-                        },
-                        "bucketCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "bucketCount"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean",
-                          "const": false
-                        },
-                        "reason": {
-                          "type": "string",
-                          "enum": [
-                            "auth_failed",
-                            "unreachable",
-                            "blocked_endpoint",
-                            "storage_error"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "reason",
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    }
-                  ]
+                  "$ref": "#/components/schemas/ConnectionCheckResult"
                 }
               }
             }
@@ -6314,31 +6267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "color": {
-                        "type": "string"
-                      },
-                      "assignment_count": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "name",
-                      "color",
-                      "assignment_count"
-                    ],
-                    "additionalProperties": false
-                  }
+                  "$ref": "#/components/schemas/TagWithUsageList"
                 }
               }
             }
@@ -12172,6 +12101,59 @@
         ],
         "additionalProperties": false
       },
+      "ConnectionCheckFailureReason": {
+        "type": "string",
+        "enum": [
+          "auth_failed",
+          "unreachable",
+          "blocked_endpoint",
+          "storage_error"
+        ]
+      },
+      "ConnectionCheckResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              },
+              "bucketCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "ok",
+              "bucketCount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "reason": {
+                "$ref": "#/components/schemas/ConnectionCheckFailureReason"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "ConnectionList": {
         "type": "array",
         "items": {
@@ -13514,6 +13496,36 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/TagSearchHit"
+        }
+      },
+      "TagWithUsage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "assignment_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "assignment_count"
+        ],
+        "additionalProperties": false
+      },
+      "TagWithUsageList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/TagWithUsage"
         }
       },
       "TargetKind": {
