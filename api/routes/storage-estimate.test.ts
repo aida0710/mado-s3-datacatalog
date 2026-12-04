@@ -32,6 +32,7 @@ interface Candidate {
   provider: string
   storageClass: string | null
   sameConnection: boolean
+  listingFailed: boolean
   durationSec: { optimistic: number; pessimistic: number }
   upfront: { egress: number; retrieval: number; getRequests: number; putRequests: number; total: number }
   monthlyUsd: number
@@ -150,6 +151,25 @@ describe('GET /storage/:connectionId/estimate', () => {
 
     const body = await (await get(source)).json() as EstimateBody
     expect(body.scan).toMatchObject({ objectCount: 1000, partial: true })
+  })
+
+  it('直近の定期計測でバケットの一覧を取れなかった接続に listingFailed を付ける', async () => {
+    const source = 'src'.padEnd(10, '0')
+    const broken = 'broken'.padEnd(10, '0')
+    await addConnection(source, 'onprem-s3', 'https://storage-a.lan:9000')
+    await addConnection(broken, 'broken-s3', 'https://storage-b.lan:9000')
+    await pools.rw.query(
+      `INSERT INTO storage_capacity_settings (connection_id, enabled, last_status, last_error, consecutive_failures)
+       VALUES ($1, true, 'error', 'could not list buckets', 2)
+       ON CONFLICT (connection_id) DO UPDATE SET last_status = 'error'`,
+      [broken],
+    )
+    await addScan(source, 'b', 'd/', { objectCount: 1, totalBytes: GIB })
+
+    const body = await (await get(source)).json() as EstimateBody
+    const listingFailedOf = (id: string) => body.candidates.find(candidate => candidate.connectionId === id)?.listingFailed
+    expect(listingFailedOf(broken)).toBe(true)
+    expect(listingFailedOf(source)).toBe(false)
   })
 
   it('転送候補から非許可のホワイトリスト接続を除外する', async () => {

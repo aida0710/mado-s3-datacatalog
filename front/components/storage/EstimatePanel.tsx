@@ -108,7 +108,10 @@ function CandidateRow({ c, expanded, onToggle }: {
 
   return (
     <>
-      <tr className={expanded ? 'est-row selected' : 'est-row'} onClick={toggleFromRow}>
+      <tr
+        className={['est-row', expanded && 'selected', c.listingFailed && 'est-row-unavailable'].filter(Boolean).join(' ')}
+        onClick={toggleFromRow}
+      >
         <td>
           <div className="est-name">
             <button
@@ -127,6 +130,9 @@ function CandidateRow({ c, expanded, onToggle }: {
               </span>
             </button>
             {c.sameConnection && <span className="muted est-current-note">{translate('estimatePanel.ifYouKeepItHere')}</span>}
+            {c.listingFailed && (
+              <span className="status-badge status-neutral">{translate('estimatePanel.cannotConnect')}</span>
+            )}
             {warnings.blocking.length > 0 && (
               <span className="status-badge status-danger">{translate('estimatePanel.insufficientCapacity')}</span>
             )}
@@ -151,6 +157,7 @@ function CandidateRow({ c, expanded, onToggle }: {
       {expanded && (
         <tr id={detailId} className="est-detail">
           <td colSpan={4}>
+            {c.listingFailed && <p className="est-unavailable-note">{translate('estimatePanel.listingFailedInLatestMeasurement')}</p>}
             <WarningList warnings={warnings.blocking} kind="blocking" />
             <dl className="est-costs">
               {!c.sameConnection && (
@@ -192,6 +199,8 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
   const canManageConnections = auth.user?.permissions.includes('connections:manage') ?? false
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [openId, setOpenId] = useState<string | null>(null)
+  /** 候補を絞るプロバイダ。null なら全部。 */
+  const [providerFilter, setProviderFilter] = useState<TransferCandidate['provider'] | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   /** 単価を更新したあと見積もりを取り直すためのトリガ。 */
@@ -252,14 +261,19 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
   }, [])
 
   // 現在地を先頭に、あとは月額の安い順。同額なら初期費用で並べる。
+  // 一覧を取れなかった接続は使えない見込みが高いので、安く見えても末尾へ回す。
   const rows = useMemo(() => {
     if (state.kind !== 'data') return []
     return [...state.data.candidates].sort((a, b) => {
       if (a.sameConnection !== b.sameConnection) return a.sameConnection ? -1 : 1
+      if (a.listingFailed !== b.listingFailed) return a.listingFailed ? 1 : -1
       if (a.monthlyUsd !== b.monthlyUsd) return a.monthlyUsd - b.monthlyUsd
       return a.upfront.total - b.upfront.total
     })
   }, [state])
+  const providers = [...new Set(rows.filter(c => !c.sameConnection).map(c => c.provider))]
+  // 現在地は比べる基準なので、絞っても残す。
+  const visibleRows = rows.filter(c => c.sameConnection || providerFilter === null || c.provider === providerFilter)
 
   if (state.kind === 'loading') {
     return <p className="state-message">{translate('estimatePanel.estimating')}</p>
@@ -305,6 +319,19 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
           {translate('estimatePanel.estimatedFromPartialScan', { value0: fmtCount(scan.objectCount) })}</p>
       )}
 
+      {providers.length >= 2 && (
+        <div className="est-filter" role="group" aria-label={translate('estimatePanel.filterByProvider')}>
+          <button type="button" className="button small" aria-pressed={providerFilter === null} onClick={() => setProviderFilter(null)}>
+            {translate('estimatePanel.allProviders')}
+          </button>
+          {providers.map(provider => (
+            <button key={provider} type="button" className="button small" aria-pressed={providerFilter === provider} onClick={() => setProviderFilter(provider)}>
+              {PROVIDER_LABELS[provider]}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="table-scroll">
         <table className="est-table">
           <thead>
@@ -316,7 +343,7 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
             </tr>
           </thead>
           <tbody>
-            {rows.map(c => (
+            {visibleRows.map(c => (
               <CandidateRow
                 key={c.connectionId}
                 c={c}

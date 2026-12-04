@@ -33,8 +33,11 @@ export const TransferCandidate = z.object({
   provider: Provider,
   storageClass: StorageClassKey.nullable(),
   storageClassLabel: z.string().nullable(),
-  /** 移動元と同じ接続 (= ストレージクラスの変更)。回線も egress も要らない。 */
+  /** 移動元と同じ接続。接続はストレージクラスを 1 つしか持たないので、今のまま置いた場合の月額を比べる基準になる。 */
   sameConnection: z.boolean(),
+  /** 直近の定期計測でバケットの一覧を取れなかった接続か (鍵の誤りなど)。移送先として使えない見込みが高い。
+   *  見積もりは S3 を叩かないので、定期計測が残した結果だけで判断する。定期計測をしていない接続は false。 */
+  listingFailed: z.boolean(),
   durationSec: z.object({ optimistic: z.number(), pessimistic: z.number() }),
   upfront: z.object({
     egress: z.number(),

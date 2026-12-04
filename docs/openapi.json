@@ -12761,6 +12761,9 @@
           "sameConnection": {
             "type": "boolean"
           },
+          "listingFailed": {
+            "type": "boolean"
+          },
           "durationSec": {
             "type": "object",
             "properties": {
@@ -12831,6 +12834,7 @@
           "storageClass",
           "storageClassLabel",
           "sameConnection",
+          "listingFailed",
           "durationSec",
           "upfront",
           "monthlyUsd",

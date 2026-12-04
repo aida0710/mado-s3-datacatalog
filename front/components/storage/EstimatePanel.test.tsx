@@ -26,6 +26,7 @@ function candidate(over: Partial<TransferCandidate> = {}): TransferCandidate {
     storageClass: null, storageClassLabel: null, sameConnection: false,
     durationSec: { optimistic: 3600 * 18, pessimistic: 3600 * 27 },
     upfront: { egress: 0, retrieval: 0, getRequests: 0, putRequests: 0, total: 0 },
+    listingFailed: false,
     monthlyUsd: 0, billableBytes: 40 * 1024 * GIB, putRequestCount: 100000,
     avgObjectBytes: 310 * 1024 * 1024, warnings: [],
     ...over,
@@ -182,6 +183,34 @@ describe('EstimatePanel', () => {
       expect.stringContaining('middle'),
       expect.stringContaining('expensive'),
     ])
+  })
+
+  it('一覧を取れなかった接続は、安くても末尾に回して「接続できません」と出す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([
+      candidate({ connectionId: 'broken', name: 'broken-s3', monthlyUsd: 0, listingFailed: true }),
+      candidate({ connectionId: 'paid', name: 'paid-s3', monthlyUsd: 50 }),
+    ]))
+    renderPanel()
+
+    await screen.findByText('broken-s3')
+    const rows = screen.getAllByRole('button', { expanded: false })
+    expect(rows.map(row => row.textContent)).toEqual([expect.stringContaining('paid-s3'), expect.stringContaining('broken-s3')])
+    expect(screen.getByText('broken-s3').closest('tr')).toHaveTextContent('接続できません')
+  })
+
+  it('プロバイダで候補を絞れて、現在地は絞っても残る', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([
+      candidate({ connectionId: 'src', name: 'onprem-s3', sameConnection: true }),
+      candidate({ connectionId: 'aws', name: 'aws-s3', provider: 'aws' }),
+      candidate({ connectionId: 'wasabi', name: 'wasabi-s3', provider: 'wasabi' }),
+    ]))
+    renderPanel()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Wasabi' }))
+    expect(screen.getByRole('button', { name: 'Wasabi' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('wasabi-s3')).toBeInTheDocument()
+    expect(screen.getByText('onprem-s3')).toBeInTheDocument()
+    expect(screen.queryByText('aws-s3')).toBeNull()
   })
 
   it('行を開くと費用の内訳が出る', async () => {

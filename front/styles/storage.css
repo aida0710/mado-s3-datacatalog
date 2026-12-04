@@ -670,6 +670,22 @@ tr.selected .storage-meter {
   align-items: center;
   gap: 4px 12px;
 }
+/* 一覧を取れなかった接続。使えない見込みが高いので、数字ごと色を落とす。 */
+.est-row-unavailable > td,
+.est-row-unavailable .est-toggle {
+  color: var(--muted);
+}
+.est-unavailable-note {
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
+}
+/* 候補をプロバイダで絞る切り替え。容量メトリクスの期間の切り替えと同じ押しボタンの並び。 */
+.est-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
 /* 現在地の行の「今のまま置いた場合」。名前の下に、開閉の印の幅 (14px + 隙間 6px) だけ下げて出す。 */
 .est-current-note {
   flex-basis: 100%;
@@ -1000,7 +1016,8 @@ tr.est-detail:hover > td {
   flex-wrap: wrap;
   gap: 4px;
 }
-.capacity-period > .button[aria-pressed='true'] {
+.capacity-period > .button[aria-pressed='true'],
+.est-filter > .button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-tint);
   font-weight: 600;

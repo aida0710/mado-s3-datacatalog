@@ -43,6 +43,14 @@ const SELECT_CONNS = `
     FROM storage_connections c
    ORDER BY c.name`
 
+/** 直近の定期計測でバケットの一覧を取れなかった接続。一覧の失敗は定期計測だけが残している。 */
+async function listingFailedConnectionIds(pools: Pools): Promise<Set<string>> {
+  const result = await pools.ro.query<{ connection_id: string }>(
+    `SELECT connection_id FROM storage_capacity_settings WHERE last_status = 'error'`,
+  )
+  return new Set(result.rows.map(row => row.connection_id))
+}
+
 export interface StorageEstimateDeps {
   pools: Pools
   store: JobStore
@@ -83,15 +91,19 @@ export function mountStorageEstimateRoutes(app: Hono, deps: StorageEstimateDeps)
     const sourceProfile = settingsToProfile(sourceRow, sourceRow.settings)
     const source: Endpoint = { profile: sourceProfile, rates: effectiveRates(sourceProfile, catalog) }
 
-    // 移動元自身も候補に残す。「同じ場所のままストレージクラスだけ変える」は
-    // 実際の選択肢であり、その場合 egress も回線も要らない。
+    // 移動元自身も候補に残す。接続はストレージクラスを 1 つしか持たないので、
+    // 今のまま置いた場合の月額として、ほかの移動先と比べる基準になる。
+    const failingConnectionIds = await listingFailedConnectionIds(deps.pools)
     const candidates = rows.map(row => {
       const profile = settingsToProfile(row, row.settings)
-      return estimateTransfer({
-        scan: scan.data,
-        source,
-        destination: { profile, rates: effectiveRates(profile, catalog) },
-      })
+      return {
+        ...estimateTransfer({
+          scan: scan.data,
+          source,
+          destination: { profile, rates: effectiveRates(profile, catalog) },
+        }),
+        listingFailed: failingConnectionIds.has(row.id),
+      }
     })
 
     const refreshDays = await readRefreshDays(deps.pools)
