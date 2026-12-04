@@ -682,7 +682,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -791,7 +792,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -897,7 +899,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -1015,7 +1018,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {

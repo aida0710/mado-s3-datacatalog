@@ -235,6 +235,9 @@ function genericErrorsOf(route: ApiRoute): RouteError[] {
   if (route.query || route.body || route.path.includes(':')) errors.push(...routeError(400, 'invalid_request'))
   if (access.kind === 'session' || access.kind === 'internal') {
     errors.push(...routeError(401, 'authentication_required'))
+    // ブラウザのログインだけのルート (auth-middleware の requireSession) は、使っている間に User を
+    // 無効にされたことを session の切れと分けて返す。
+    if (access.kind === 'session') errors.push(...routeError(401, 'account_disabled'))
     if (route.method !== 'get' && route.method !== 'head') errors.push(...routeError(403, 'invalid_origin'))
     // SSO の session は IdP の UserInfo で確かめ直す。IdP に届かなければ通さない。
     errors.push(...routeError(503, 'oidc_unavailable'))

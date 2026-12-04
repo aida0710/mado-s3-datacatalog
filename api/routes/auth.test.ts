@@ -164,6 +164,28 @@ describe('認証 route', () => {
     expect(accepted.status).toBe(200)
   })
 
+  it('使っている間に無効にされたら、/me は session の切れと分けて account_disabled を返す', async () => {
+    const login = await app.request('/local/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'local-user', password: 'correct-password-123' }),
+    })
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]
+    const user = (await credentials.findLocalCredentialByLogin('local-user'))!
+    await users.updateUser(user.id, { status: 'disabled' })
+
+    const me = await app.request('/me', { headers: { Cookie: cookie } })
+    expect(me.status).toBe(401)
+    expect(await me.json()).toEqual({
+      error: 'this account is disabled. Ask an administrator to enable it', code: 'account_disabled',
+    })
+
+    // 有効に戻しても、無効にしたときに止めた session は戻らない (ふつうの 401)。
+    await users.updateUser(user.id, { status: 'active' })
+    const again = await app.request('/me', { headers: { Cookie: cookie } })
+    expect(again.status).toBe(401)
+    expect(await again.json()).toEqual({ error: 'unauthorized', code: 'authentication_required' })
+  })
+
   it('cookie無しの/meを401にする', async () => {
     expect((await app.request('/me')).status).toBe(401)
   })
