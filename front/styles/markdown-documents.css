@@ -184,6 +184,16 @@
 .readme-panel__body > .notice {
   margin: 0;
 }
+/* README が無いときの案内と「README を作成」。ヘッダーの小さなアイコンではなく本文の欄に置く。 */
+.readme-panel__absent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.readme-panel__absent > p {
+  margin: 0;
+}
 .readme-panel__expand {
   margin-top: 10px;
 }
@@ -289,14 +299,21 @@
   gap: 12px 16px;
   padding-top: 16px;
 }
-.editpage__name {
-  flex: 0 1 280px;
-  margin-bottom: 0;
+.editpage__signature {
+  flex: 0 1 auto;
+  align-self: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
 }
 .editpage__actions {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+.editpage__notice {
+  margin: 0 0 12px;
 }
 
 /* ── 挿入用のファイル一覧 (InsertableFileList) ──────────────────────
@@ -473,6 +490,9 @@
 .history-match {
   margin: 0 0 14px;
 }
+.history-actions {
+  margin: 0 0 14px;
+}
 
 /* ── 900px 未満: 縦に積む (タッチ前提で押す物は --tap-target 以上) ─── */
 @media (width < 900px) {
@@ -520,7 +540,7 @@
   .editpage__sidebar[data-mobile-open='false'] {
     display: none;
   }
-  .editpage__name {
+  .editpage__signature {
     flex: 1 1 100%;
   }
 

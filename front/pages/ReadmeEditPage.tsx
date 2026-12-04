@@ -2,14 +2,20 @@
 // 2-pane ページ。左ペインに「現在 prefix の直下のファイル/ディレクトリ」を出し、
 // 行クリックで Monaco の現在カーソル位置に README からの相対リンク `[name](./path)` を挿入する。
 //
+// `?version=<履歴の id>` 付きで開くと、そのバージョンの本文から編集を始める (履歴のダイアログの
+// 「このバージョンを編集に読み込む」)。保存するまで README は変わらない。
+//
 // 保存後は元の StorageBucket ページに戻る。
 
 import { useRef } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ErrorNotice, LoadingMessage, useQuery } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
+import { fmtDateTime } from '../lib/format'
 import { encPath } from '../lib/route'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useConnection } from '../lib/connectionContext'
+import type { Crumb } from '../components/Breadcrumb'
 import { EditorPageHeader, EditorShell } from '../components/EditorShell'
 import { InsertableFileList, type InsertableEntry } from '../components/InsertableFileList'
 import { linkInsertionText, markdownLink, readmeRelativeHref } from '../lib/readmeLinks'
@@ -33,8 +39,13 @@ export default function ReadmeEditPage({ connectionId }: Props) {
   const prefix = splat === '' ? '' : splat.endsWith('/') ? splat : splat + '/'
 
   const navigate = useNavigate()
+  const connection = useConnection()
   const caps = useCapabilities(connectionId)
   const editorRef = useRef<MonacoMarkdownEditorHandle>(null)
+  const [searchParams] = useSearchParams()
+  const versionParam = searchParams.get('version')
+  const versionId = versionParam === null ? null : Number(versionParam)
+  const versionIdIsValid = versionId === null || (Number.isSafeInteger(versionId) && versionId > 0)
 
   // 編集できない (バケットが無い・接続で編集が無効) 間は読まない。
   const readme = useQuery({
@@ -46,24 +57,33 @@ export default function ReadmeEditPage({ connectionId }: Props) {
       return api.readme({ connectionId, bucket, prefix })
     },
   })
+  const version = useQuery({
+    key: bucket && caps.readmeWrite && versionId !== null && versionIdIsValid ? `readme-version:${connectionId}:${versionId}` : null,
+    load: () => api.readmeHistoryVersion(connectionId, versionId ?? 0),
+  })
 
   if (!bucket) {
     return <p className="state-message">{translate('readmeEditPage.noBucketSpecified')}</p>
   }
 
-  // 見出しの下に出す場所。bucket と prefix を / で繋ぐ。空 prefix は (root) と表記。
-  const readmeLocation = prefix
-    ? `${bucket} / ${prefix.replace(/\/$/, '')}`
-    : `${bucket} / (root)`
-  const title = translate('readmeEditPage.editReadme')
-  const description = <span className="mono">{readmeLocation}</span>
+  // 接続 › バケット › ディレクトリ…。最後が README のあるディレクトリで、押すとそこへ戻る。
+  const bucketHref = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/`
+  const segments = prefix.split('/').filter(Boolean)
+  const crumbs: Crumb[] = [
+    { label: connection.name, to: `/storage/${encodeURIComponent(connectionId)}/` },
+    { label: bucket, to: bucketHref },
+    ...segments.map((segment, index) => ({
+      label: segment, to: bucketHref + encPath(segments.slice(0, index + 1).join('/') + '/'),
+    })),
+  ]
+  const title = translate('common.editReadme')
 
   // 導線は ReadmeView 側で隠しているが、URL を直に開かれた場合の受け皿。
   // 実際の遮断は API 側 (PUT が 403) が担う。
   if (!caps.readmeWrite) {
     return (
       <>
-        <EditorPageHeader title={title} description={description} />
+        <EditorPageHeader title={title} crumbs={crumbs} />
         <p className="state-message">{translate('readmeEditPage.readmeEditingIsDisabledForThisConnection')}</p>
       </>
     )
@@ -71,7 +91,7 @@ export default function ReadmeEditPage({ connectionId }: Props) {
   if (readme.error) {
     return (
       <>
-        <EditorPageHeader title={title} description={description} />
+        <EditorPageHeader title={title} crumbs={crumbs} />
         <ErrorNotice
           message={loadFailedMessage({ subject: 'README', error: readme.error })}
           retry={readme.reload}
@@ -81,15 +101,40 @@ export default function ReadmeEditPage({ connectionId }: Props) {
       </>
     )
   }
-  const data = readme.value
-  if (!data) {
+  // 読み込むバージョンが別の場所の README のものなら、ここで編集を始めない (取り違えて上書きしないため)。
+  const versionIsForAnotherReadme = version.value !== undefined
+    && (version.value.bucket !== bucket || version.value.prefix !== prefix)
+  if (!versionIdIsValid || versionIsForAnotherReadme) {
     return (
       <>
-        <EditorPageHeader title={title} description={description} />
+        <EditorPageHeader title={title} crumbs={crumbs} />
+        <p className="notice error" role="alert">{translate('readmeEditPage.theVersionIsNotForThisReadme')}</p>
+      </>
+    )
+  }
+  if (version.error) {
+    return (
+      <>
+        <EditorPageHeader title={title} crumbs={crumbs} />
+        <ErrorNotice
+          message={loadFailedMessage({ subject: translate('readmeEditPage.theVersion'), error: version.error })}
+          retry={version.reload}
+          retryLabel={translate('common.retry')}
+        />
+      </>
+    )
+  }
+  const data = readme.value
+  const loadedVersion = version.value
+  if (!data || (versionId !== null && !loadedVersion)) {
+    return (
+      <>
+        <EditorPageHeader title={title} crumbs={crumbs} />
         <LoadingMessage label={translate('common.loading')} />
       </>
     )
   }
+  const savedBody = data.exists ? data.body : null
 
   const handleInsert = (entry: InsertableEntry) => {
     const editor = editorRef.current
@@ -107,8 +152,12 @@ export default function ReadmeEditPage({ connectionId }: Props) {
   return (
     <EditorShell
       title={title}
-      description={description}
-      initialBody={data.exists ? data.body : ''}
+      crumbs={crumbs}
+      savedBody={savedBody}
+      initialBody={loadedVersion?.body ?? savedBody ?? ''}
+      notice={loadedVersion && translate('readmeEditPage.loadedTheVersionSavedBy', {
+        value0: loadedVersion.editor, value1: fmtDateTime(loadedVersion.edited_at),
+      })}
       onSave={body =>
         api.putReadme({ connectionId, bucket, prefix, body }).then(() => undefined)
       }

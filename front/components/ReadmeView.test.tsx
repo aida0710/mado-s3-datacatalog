@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,5 +91,61 @@ describe('ReadmeView - 取得の失敗', () => {
     expect(await screen.findByRole('heading', { name: 'docs' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /編集/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('ReadmeView - README が無いとき・空のとき', () => {
+  it('README が無ければ、本文の欄に「READMEを作成」を出し、履歴が無ければ履歴の入口を出さない', async () => {
+    readmeMock.mockResolvedValue({ exists: false, has_history: false })
+    renderView()
+    expect(await screen.findByText('READMEはありません。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'READMEを作成' })).toHaveAttribute('href', '/storage/c/edit-readme/b/p/')
+    expect(screen.queryByRole('button', { name: '履歴' })).not.toBeInTheDocument()
+  })
+
+  it('README を消したあとも履歴があれば、履歴の入口を残す', async () => {
+    readmeMock.mockResolvedValue({ exists: false, has_history: true })
+    renderView()
+    expect(await screen.findByRole('button', { name: '履歴' })).toBeInTheDocument()
+  })
+
+  it('0 バイトの README は「README なし」と区別して空だと出す', async () => {
+    readmeMock.mockResolvedValue({ exists: true, body: '', last_editor: null, last_edited_at: null, size_bytes: 0, has_history: false })
+    renderView()
+    expect(await screen.findByText('READMEは空です。')).toBeInTheDocument()
+    expect(screen.queryByText('READMEはありません。')).not.toBeInTheDocument()
+  })
+
+  it('最終編集者に日時を添える', async () => {
+    readmeMock.mockResolvedValue({
+      exists: true, body: '# docs', last_editor: 'tanaka', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 6, has_history: true,
+    })
+    const { container } = renderView()
+    await screen.findByRole('heading', { name: 'docs' })
+    expect(container.querySelector('time')).toHaveAttribute('dateTime', '2026-09-29T01:00:00Z')
+  })
+
+  it('オブジェクトの無いパスでは、README も履歴も無ければ欄ごと出さない (打ち間違えた URL に README を作らせない)', async () => {
+    readmeMock.mockResolvedValue({ exists: false, has_history: false })
+    const { container } = render(
+      <MemoryRouter>
+        <ReadmeView connectionId="c" bucket="b" prefix="typo/" directoryIsEmpty />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(readmeMock).toHaveBeenCalled())
+    // 読み込み中も欄は出ないので、応答を受け取り終えてから確かめる。
+    await act(async () => { await readmeMock.mock.results[0]?.value })
+    expect(container.querySelector('.readme-panel')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'READMEを作成' })).not.toBeInTheDocument()
+  })
+
+  it('空のバケットの直下では README を作れる', async () => {
+    readmeMock.mockResolvedValue({ exists: false, has_history: false })
+    render(
+      <MemoryRouter>
+        <ReadmeView connectionId="c" bucket="b" prefix="" directoryIsEmpty />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: 'READMEを作成' })).toBeInTheDocument()
   })
 })

@@ -261,7 +261,7 @@ describe('InsertableFileList', () => {
     render(<InsertableFileList connectionId="c1" bucket="b1" prefix="docs/" onInsert={() => {}} />)
     await screen.findByText(/a\.md/)
 
-    await user.type(screen.getByRole('searchbox', { name: '名前で絞り込む (前方一致)' }), 'utt-0015')
+    await user.type(screen.getByRole('searchbox', { name: '名前で絞り込む（前方一致）' }), 'utt-0015')
     // 表示する名前はディレクトリからの相対のまま。
     expect(await screen.findByText('utt-00150.json')).toBeInTheDocument()
     expect(listMock).toHaveBeenLastCalledWith({ connectionId: 'c1', bucket: 'b1', prefix: 'docs/utt-0015', recursive: false })

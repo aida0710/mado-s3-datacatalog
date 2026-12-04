@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { HistoryModal } from './HistoryModal'
 
@@ -12,15 +13,17 @@ const bodies: Record<number, string> = { 2: '# 二版', 1: '# 初版' }
 function renderModal(overrides: Partial<Parameters<typeof HistoryModal>[0]> = {}) {
   const onClose = vi.fn()
   render(
-    <HistoryModal
-      subtitle="テスト · 履歴"
-      title="対象"
-      currentBody={null}
-      onClose={onClose}
-      loadVersions={async () => versions}
-      loadVersion={async id => ({ id, body: bodies[id] ?? '' })}
-      {...overrides}
-    />,
+    <MemoryRouter>
+      <HistoryModal
+        subtitle="テスト · 履歴"
+        title="対象"
+        currentBody={null}
+        onClose={onClose}
+        loadVersions={async () => versions}
+        loadVersion={async id => ({ id, body: bodies[id] ?? '' })}
+        {...overrides}
+      />
+    </MemoryRouter>,
   )
   return { onClose }
 }
@@ -48,10 +51,32 @@ describe('HistoryModal', () => {
   it('選んだ版が現在の本文と同じなら「一致します」と出す', async () => {
     renderModal({ currentBody: '# 二版' })
     await screen.findByRole('heading', { name: '二版' })
-    expect(screen.getByText('この版は現在の本文と一致します。')).toBeInTheDocument()
+    expect(screen.getByText('このバージョンは現在の本文と一致します。')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /alice/ }))
     await screen.findByRole('heading', { name: '初版' })
-    expect(screen.queryByText('この版は現在の本文と一致します。')).not.toBeInTheDocument()
+    expect(screen.queryByText('このバージョンは現在の本文と一致します。')).not.toBeInTheDocument()
+  })
+
+  it('編集できるときは、選んだバージョンを編集に読み込むリンクを出す', async () => {
+    renderModal({ currentBody: '# 二版', editVersionHref: id => `/edit?version=${id}` })
+    await screen.findByRole('heading', { name: '二版' })
+    // 今の本文と同じバージョンは読み込んでも変わらないので出さない。
+    expect(screen.queryByRole('link', { name: 'このバージョンを編集に読み込む' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /alice/ }))
+    await screen.findByRole('heading', { name: '初版' })
+    expect(screen.getByRole('link', { name: 'このバージョンを編集に読み込む' })).toHaveAttribute('href', '/edit?version=1')
+  })
+
+  it('編集できないときは、編集に読み込むリンクを出さない', async () => {
+    renderModal()
+    await screen.findByRole('heading', { name: '二版' })
+    expect(screen.queryByRole('link', { name: 'このバージョンを編集に読み込む' })).not.toBeInTheDocument()
+  })
+
+  it('本文が空のバージョンは、READMEを消した記録として出す', async () => {
+    renderModal({ loadVersion: async id => ({ id, body: '' }), editVersionHref: id => `/edit?version=${id}` })
+    expect(await screen.findByText('このバージョンでREADMEを削除しました。')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'このバージョンを編集に読み込む' })).not.toBeInTheDocument()
   })
 
   it('履歴が無ければその旨を出す', async () => {
