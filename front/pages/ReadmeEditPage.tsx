@@ -1,6 +1,6 @@
 // `/storage/:connectionId/edit-readme/:bucket/*` — 任意 prefix の README を Monaco で編集する
 // 2-pane ページ。左ペインに「現在 prefix の直下のファイル/ディレクトリ」を出し、
-// 行クリックで Monaco の現在カーソル位置に `[name](/storage/connection/bucket/path)` を挿入する。
+// 行クリックで Monaco の現在カーソル位置に README からの相対リンク `[name](./path)` を挿入する。
 //
 // 保存後は元の StorageBucket ページに戻る。
 
@@ -12,6 +12,7 @@ import { encPath } from '../lib/route'
 import { useCapabilities } from '../lib/useCapabilities'
 import { EditorPageHeader, EditorShell } from '../components/EditorShell'
 import { InsertableFileList, type InsertableEntry } from '../components/InsertableFileList'
+import { linkInsertionText, markdownLink, readmeRelativeHref } from '../lib/readmeLinks'
 import {
   MonacoMarkdownEditor,
   type MonacoMarkdownEditorHandle,
@@ -91,11 +92,11 @@ export default function ReadmeEditPage({ connectionId }: Props) {
   }
 
   const handleInsert = (entry: InsertableEntry) => {
+    const editor = editorRef.current
+    if (!editor) return
     // 表示テキスト: ディレクトリには末尾 / を付ける。
-    const display = entry.isDir ? `${entry.name}/` : entry.name
-    // mado 内 URL を組み立て。fullKey は S3 のフルキー (prefix 含む)。
-    const url = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/${encPath(entry.fullKey)}`
-    editorRef.current?.insertAtCursor(`[${display}](${url})`)
+    const link = markdownLink(entry.isDir ? `${entry.name}/` : entry.name, readmeRelativeHref(prefix, entry.fullKey))
+    editor.insertAtCursor(linkInsertionText(link, editor.isCursorAtLineStart()))
   }
 
   const goBack = () => {

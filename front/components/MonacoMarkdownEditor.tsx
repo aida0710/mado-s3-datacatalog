@@ -4,8 +4,8 @@
 // 強制利用する (loader.config({ monaco })) 。Vite の ?worker import で editor.worker
 // も自動的に同梱される (markdown は専用 language worker を持たない)。
 //
-// 親 (ReadmeEditPage) は ref から insertAtCursor を呼んでファイル名や
-// パスを Monaco の現在カーソル位置へ挿入する。
+// 親 (ReadmeEditPage) は ref から isCursorAtLineStart で入れ方を決め、insertAtCursor で
+// リンクを Monaco の現在カーソル位置へ挿入する。
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react'
 import Editor, { loader } from '@monaco-editor/react'
@@ -31,6 +31,8 @@ if (typeof self !== 'undefined' && !self.MonacoEnvironment) {
 
 export interface MonacoMarkdownEditorHandle {
   insertAtCursor(text: string): void
+  /** 選択が無く、カーソルが行の先頭にあるか。 */
+  isCursorAtLineStart(): boolean
   focus(): void
 }
 
@@ -97,6 +99,10 @@ export const MonacoMarkdownEditor = forwardRef<MonacoMarkdownEditorHandle, Props
           }])
         }
         ed.focus()
+      },
+      isCursorAtLineStart() {
+        const selection = editorRef.current?.getSelection()
+        return selection != null && selection.isEmpty() && selection.startColumn === 1
       },
       focus() { editorRef.current?.focus() },
     }), [])

@@ -215,24 +215,55 @@ describe('InsertableFileList', () => {
     expect(await screen.findByText('エントリなし')).toBeInTheDocument()
   })
 
-  it('次のページがあると分かれば「まだある」ことを示す', async () => {
-    ;(api.list as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+  it('行を押すとリンクが入ることを、一覧の上に書いておく', async () => {
+    ;(api.list as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ directories: [], files: [], nextCursor: null })
+    render(<InsertableFileList connectionId="c1" bucket="b1" prefix="docs/" onInsert={() => {}} />)
+    expect(await screen.findByText('クリックで本文にリンクを挿入')).toBeInTheDocument()
+  })
+
+  it('続きがあれば「さらに読み込む」で次のページを後ろに足す', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValueOnce({
       directories: [],
       files: [{ key: 'docs/a.md', size: 1, lastModified: null }],
       nextCursor: 'tok',
     })
-
-    render(
-      <InsertableFileList
-        connectionId="c1"
-        bucket="b1"
-        prefix="docs/"
-        onInsert={() => {}}
-      />,
-    )
+    listMock.mockResolvedValueOnce({
+      directories: [],
+      files: [{ key: 'docs/b.md', size: 1, lastModified: null }],
+      nextCursor: null,
+    })
+    const user = userEvent.setup()
+    render(<InsertableFileList connectionId="c1" bucket="b1" prefix="docs/" onInsert={() => {}} />)
     await screen.findByText(/a\.md/)
-    expect(
-      screen.getByText(/末端まで潜ってから挿入することをお勧めします/),
-    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'さらに読み込む' }))
+    await screen.findByText(/b\.md/)
+    expect(listMock.mock.calls[1]).toEqual([{ connectionId: 'c1', bucket: 'b1', prefix: 'docs/', cursor: 'tok', recursive: false }])
+    // 前のページの行も残す。続きが無くなればボタンを消す。
+    expect(screen.getByText(/a\.md/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'さらに読み込む' })).not.toBeInTheDocument()
+  })
+
+  it('名前で絞り込むと、ディレクトリに前方一致の文字を足して取り直す', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValueOnce({
+      directories: [],
+      files: [{ key: 'docs/a.md', size: 1, lastModified: null }],
+      nextCursor: null,
+    })
+    listMock.mockResolvedValueOnce({
+      directories: [],
+      files: [{ key: 'docs/utt-00150.json', size: 1, lastModified: null }],
+      nextCursor: null,
+    })
+    const user = userEvent.setup()
+    render(<InsertableFileList connectionId="c1" bucket="b1" prefix="docs/" onInsert={() => {}} />)
+    await screen.findByText(/a\.md/)
+
+    await user.type(screen.getByRole('searchbox', { name: '名前で絞り込む (前方一致)' }), 'utt-0015')
+    // 表示する名前はディレクトリからの相対のまま。
+    expect(await screen.findByText('utt-00150.json')).toBeInTheDocument()
+    expect(listMock).toHaveBeenLastCalledWith({ connectionId: 'c1', bucket: 'b1', prefix: 'docs/utt-0015', recursive: false })
   })
 })

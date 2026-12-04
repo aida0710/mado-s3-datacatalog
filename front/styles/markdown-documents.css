@@ -300,8 +300,8 @@
 }
 
 /* ── 挿入用のファイル一覧 (InsertableFileList) ──────────────────────
-   上にパンくず、その下にファイルツリー風の行。行を押すと本文へリンクを挿入し、
-   フォルダの右の矢印でその中へ移る。 */
+   上にパンくず・使い方・名前の絞り込み、その下にファイルツリー風の行。行を押すと本文へ
+   リンクを挿入し、フォルダの右の矢印でその中へ移る。行と「さらに読み込む」だけがスクロールする。 */
 .filelist {
   display: flex;
   flex-direction: column;
@@ -339,11 +339,14 @@
 .filelist__crumb-sep {
   color: var(--muted);
 }
-.filelist__rows {
+.filelist__scroll {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.filelist__rows {
   margin: 0;
   padding: 6px 0;
-  overflow-y: auto;
   list-style: none;
 }
 .filelist__row {
@@ -392,9 +395,17 @@
 }
 .filelist__hint {
   flex: 0 0 auto;
-  padding: 10px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  margin: 0;
+  padding: 8px 12px 6px;
+  font-size: var(--font-size-sm);
+}
+/* 共通の .toolbar-search は横に並べる帯の幅 (flex-basis) を持つので、縦に積むここでは高さにならないよう止める。 */
+.filelist__search {
+  flex: 0 0 auto;
+  margin: 0 10px 6px;
+}
+.filelist__more {
+  padding: 4px 12px 12px;
 }
 
 /* ── 編集履歴 (HistoryModal) ─────────────────────────────────────────
