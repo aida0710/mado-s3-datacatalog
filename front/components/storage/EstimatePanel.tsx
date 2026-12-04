@@ -29,8 +29,9 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
-  /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。 */
-  onStartScan: () => void
+  /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。
+   *  走査を許可しない接続では渡さない。ボタンの代わりに理由を出す。 */
+  onStartScan?: () => void
 }
 
 /** 現在地の行の、移さないので値の無い欄。 */
@@ -286,7 +287,10 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
   if (state.kind === 'unscanned') {
     return (
       <div className="state-message">
-        {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}<button type="button" className="button small" onClick={onStartScan}>{translate('common.scan')}</button>
+        {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}
+        {onStartScan
+          ? <button type="button" className="button small" onClick={onStartScan}>{translate('common.scan')}</button>
+          : translate('common.directoryScansAreNotAllowed')}
       </div>
     )
   }

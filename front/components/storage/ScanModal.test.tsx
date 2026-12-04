@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScanModal } from './ScanModal'
+import { useDirectoryScan } from './useDirectoryScan'
 import { api } from '../../lib/api/client'
 
 vi.mock('../../lib/api/client', () => ({
@@ -26,19 +27,25 @@ const mock = (fn: unknown): ReturnType<typeof vi.fn> => fn as ReturnType<typeof 
 
 beforeEach(() => vi.clearAllMocks())
 
+/** 一覧と同じく、走査の見張りを持つ側からダイアログへ渡して描く。 */
+function ScanDialog({ scanEnabled = true }: { scanEnabled?: boolean }) {
+  const scan = useDirectoryScan('c1', 'b1', 'p/')
+  return <ScanModal connectionId="c1" bucket="b1" prefix="p/" scan={scan} scanEnabled={scanEnabled} onClose={() => {}} />
+}
+
 describe('ScanModal', () => {
   it('保存済みの結果があれば開いた時点で出す', async () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z',
     })
-    const { container } = render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    const { container } = render(<ScanDialog />)
     await screen.findByText('オブジェクト')
     expect(container.querySelector('.scan-figures')?.textContent).toContain('1,234')
   })
 
   it('未走査なら実行を促す', async () => {
     mock(api.latestScan).mockResolvedValue(null)
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     expect(await screen.findByText(/まだ走査していません/)).toBeInTheDocument()
   })
 
@@ -50,7 +57,7 @@ describe('ScanModal', () => {
       .mockResolvedValue({ id: 9, status: 'done', result: RESULT, finishedAt: null })
 
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('button', { name: '走査する' }))
 
     expect(await screen.findByText(/500/)).toBeInTheDocument()
@@ -68,7 +75,7 @@ describe('ScanModal', () => {
     })
 
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('button', { name: '走査する' }))
     await user.click(await screen.findByRole('button', { name: '中止' }))
     expect(api.cancelJob).toHaveBeenCalledWith(9)
@@ -81,7 +88,7 @@ describe('ScanModal', () => {
       .mockResolvedValueOnce({ id: 9, status: 'running', progress: { kind: 'count', done: 115000 } })
       .mockResolvedValue({ id: 9, status: 'canceled', progress: { kind: 'count', done: 115000 }, result: null })
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('button', { name: '走査する' }))
 
     expect(await screen.findByText('115,000件まで数えたところで中止しました。', {}, { timeout: 3000 })).toBeInTheDocument()
@@ -95,7 +102,7 @@ describe('ScanModal', () => {
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 200 } })
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('button', { name: '再走査' }))
 
     expect(await screen.findByText('走査済み')).toBeInTheDocument()
@@ -108,7 +115,7 @@ describe('ScanModal', () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: { ...RESULT, partial: true }, finishedAt: null,
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     expect(await screen.findByText('1,234件まで数えたところでエラーが出たため、集計は途中までです。')).toBeInTheDocument()
   })
 
@@ -121,7 +128,7 @@ describe('ScanModal', () => {
       error: 'the scan stopped before counting any object: storage service error',
     })
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('button', { name: '走査する' }))
     expect(await screen.findByText('the scan stopped before counting any object: storage service error')).toBeInTheDocument()
     expect(screen.queryByText('オブジェクト')).toBeNull()
@@ -133,7 +140,7 @@ describe('刷新後の表示', () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z',
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     expect(await screen.findByText('.tar')).toBeInTheDocument()
   })
 
@@ -142,7 +149,7 @@ describe('刷新後の表示', () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: RESULT, finishedAt: null,
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     const rootFiles = (await screen.findByText('直下のファイル')).closest('tr')!
     expect(rootFiles).toHaveTextContent('234')
     expect(rootFiles).toHaveTextContent('20.0%')
@@ -154,7 +161,7 @@ describe('刷新後の表示', () => {
       id: 1, status: 'done', finishedAt: null,
       result: { ...RESULT, extensions: [{ ext: '.tar', objectCount: 1000, totalBytes: 4_500_000_000 }] },
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     const others = (await screen.findByText('そのほかの拡張子')).closest('tr')!
     expect(others).toHaveTextContent('10.0%')
   })
@@ -163,7 +170,7 @@ describe('刷新後の表示', () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: RESULT, finishedAt: null,
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     expect(await screen.findByText('オブジェクト')).toBeInTheDocument()
     expect(screen.getByText('合計サイズ')).toBeInTheDocument()
   })
@@ -176,7 +183,7 @@ describe('刷新後の表示', () => {
       id: 9, status: 'running', progress: { kind: 'count', done: 112000 },
     })
     const user = userEvent.setup()
-    const { container } = render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    const { container } = render(<ScanDialog />)
     await user.click(await screen.findByRole('button', { name: '走査する' }))
     expect(await screen.findByText('走査済み')).toBeInTheDocument()
     expect(container.querySelector('.scan-figures')).not.toBeNull()
@@ -193,7 +200,7 @@ describe('リロード後の再接続', () => {
     mock(api.getJob).mockResolvedValue({
       id: 42, status: 'running', progress: { kind: 'count', done: 92000 }, result: null,
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     expect(await screen.findByText('走査済み')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: '中止' })).toBeInTheDocument()
     // 走査する ボタンは出ない (二重投入の入口を作らない)
@@ -205,7 +212,7 @@ describe('リロード後の再接続', () => {
       id: 42, status: 'queued', progress: null, result: null,
     })
     mock(api.getJob).mockResolvedValue({ id: 42, status: 'queued', progress: null, result: null })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     expect(await screen.findByText('走査済み')).toBeInTheDocument()
   })
 })
@@ -215,7 +222,7 @@ describe('ScanModal — 移送の見積もりタブ', () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: RESULT, finishedAt: null,
     })
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await screen.findByText('オブジェクト')
     expect(api.estimate).not.toHaveBeenCalled()
   })
@@ -227,7 +234,7 @@ describe('ScanModal — 移送の見積もりタブ', () => {
     mock(api.estimate).mockResolvedValue(null)
 
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('tab', { name: '移送の見積もり' }))
 
     await waitFor(() => expect(api.estimate).toHaveBeenCalledWith('c1', 'b1', 'p/'))
@@ -243,12 +250,21 @@ describe('ScanModal — 移送の見積もりタブ', () => {
     mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 700 } })
 
     const user = userEvent.setup()
-    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    render(<ScanDialog />)
     await user.click(await screen.findByRole('tab', { name: '移送の見積もり' }))
     await user.click(await screen.findByRole('button', { name: '走査する' }))
 
     expect(api.startScan).toHaveBeenCalledWith('c1', 'b1', 'p/')
     expect(await screen.findByRole('tab', { name: '内訳', selected: true })).toBeInTheDocument()
     expect(await screen.findByText('走査済み')).toBeInTheDocument()
+  })
+})
+
+describe('走査を許可しない接続', () => {
+  it('未走査なら、走査する代わりに許可していないことを書く', async () => {
+    mock(api.latestScan).mockResolvedValue(null)
+    render(<ScanDialog scanEnabled={false} />)
+    expect(await screen.findByText('この接続は配下の走査を許可していません。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '走査する' })).toBeNull()
   })
 })
