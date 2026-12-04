@@ -131,6 +131,24 @@ td.row-actions .row-actions__buttons {
 .account-form [aria-invalid='true'] {
   border-color: var(--error);
 }
+/* 保存の前の確認でつながらなかったときの知らせ。「このまま保存」を右に置く。 */
+.connection-form__save-warning {
+  flex-wrap: wrap;
+}
+/* 接続の確認のボタンと結果。互換性の設定のすぐ下に置き、つなぎ方の設定の締めにする。 */
+.connection-check {
+  margin-bottom: 16px;
+}
+.connection-check__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.connection-check__status {
+  margin: 10px 0 0;
+  font-size: var(--font-size-sm);
+}
 /* 欄の横に「表示」などのボタンを並べる。 */
 .input-with-button {
   display: flex;
@@ -158,6 +176,8 @@ td.row-actions .row-actions__buttons {
   margin: 8px 0 0;
 }
 .choice-list {
+  /* 前提の設定の下に並ぶ行を、一段ごとにこれだけ右へ寄せる (チェックボックスの幅と間隔の分)。 */
+  --choice-indent: 26px;
   border: 1px solid var(--border);
 }
 .choice-list > * + * {
@@ -167,9 +187,13 @@ td.row-actions .row-actions__buttons {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 10px 12px 10px calc(12px + var(--choice-depth, 0) * var(--choice-indent, 0px));
   cursor: pointer;
 }
+/* 前提の設定 (一覧・走査など) の下に並ぶ深さ。 */
+.choice--depth-1 { --choice-depth: 1; }
+.choice--depth-2 { --choice-depth: 2; }
+.choice--depth-3 { --choice-depth: 3; }
 .choice > input[type='checkbox'],
 .choice > input[type='radio'] {
   flex: none;
@@ -215,7 +239,13 @@ td.row-actions .row-actions__buttons {
 }
 /* チェックボックスの行と混ざる一覧では、文言の左端をチェックボックスの行の文言に揃える。 */
 .choice-list:has(> .choice > input[type='checkbox'], > .choice > input[type='radio']) > .choice--value {
-  padding-left: 36px;
+  padding-left: calc(36px + var(--choice-depth, 0) * var(--choice-indent));
+}
+/* `.choice small` (説明の灰色) より強くして、誤りの赤を残す。 */
+.choice .choice__error {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  color: var(--error);
 }
 /* ホワイトリストで許可するユーザーの一覧。 */
 .choice-users {

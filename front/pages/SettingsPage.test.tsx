@@ -1,6 +1,6 @@
 import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixtures'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../lib/auth-context'
 import { api } from '../lib/api/client'
@@ -8,6 +8,12 @@ import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import SettingsPage from './SettingsPage'
 
 afterEach(() => vi.restoreAllMocks())
+
+/** 接続の編集の画面は、離れる前の確認に useBlocker を使うので data router の中で開く。 */
+function renderInDataRouter(path: string) {
+  const router = createMemoryRouter([{ path: '/settings/*', element: <SettingsPage /> }], { initialEntries: [path] })
+  render(<RouterProvider router={router} />)
+}
 
 describe('SettingsPage', () => {
   const auth: AuthContextValue = {
@@ -51,11 +57,7 @@ describe('SettingsPage', () => {
   })
 
   it('接続追加はモーダルではなく専用ページに表示する', () => {
-    render(
-      <MemoryRouter initialEntries={['/settings/connections/new']}>
-        <Routes><Route path="/settings/*" element={<SettingsPage />} /></Routes>
-      </MemoryRouter>,
-    )
+    renderInDataRouter('/settings/connections/new')
 
     expect(screen.getByRole('heading', { name: '接続を追加' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -72,11 +74,7 @@ describe('SettingsPage', () => {
       visibility: { mode: 'public', allowedUsers: [] },
       createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
     }])
-    render(
-      <MemoryRouter initialEntries={['/settings/connections/connection-1']}>
-        <Routes><Route path="/settings/*" element={<SettingsPage />} /></Routes>
-      </MemoryRouter>,
-    )
+    renderInDataRouter('/settings/connections/connection-1')
 
     expect(await screen.findByRole('heading', { name: '接続を編集' })).toBeInTheDocument()
     expect(screen.getByDisplayValue('production')).toBeInTheDocument()

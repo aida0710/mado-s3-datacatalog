@@ -1,9 +1,11 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConnectionForm } from '../components/ConnectionForm'
 import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
+import type { ConnectionSavedNotice } from '../lib/connectionSavedNotice'
 import { invalidateCapabilitiesCache } from '../lib/useCapabilities'
+import { useUnsavedChangesGuard } from '../lib/useUnsavedChangesGuard'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -50,9 +52,15 @@ export default function ConnectionEditorPage() {
     return () => { current = false }
   }, [connectionId, creating])
 
-  const done = () => {
+  const [dirty, setDirty] = useState(false)
+  const { allowNextNavigation } = useUnsavedChangesGuard(dirty, translate('connectionEditorPage.discardUnsavedChanges'))
+
+  // 保存したら確かめずに一覧へ戻り、どの接続を保存したかを知らせる。
+  const done = (saved: Connection, kind: ConnectionSavedNotice['kind']) => {
     invalidateCapabilitiesCache()
-    navigate('/settings/connections')
+    allowNextNavigation()
+    const notice: ConnectionSavedNotice = { kind, connectionId: saved.id, name: saved.name }
+    navigate('/settings/connections', { state: notice })
   }
 
   if (state.loading) return <p className="state-message">{translate('common.loading')}</p>
@@ -64,14 +72,26 @@ export default function ConnectionEditorPage() {
   )
 
   const mode = creating
-    ? { kind: 'create' as const, onSubmit: async (input: Parameters<typeof api.createConnection>[0]) => { await api.createConnection(input); done() } }
-    : { kind: 'edit' as const, current: state.connection!, onSubmit: async (input: Parameters<typeof api.updateConnection>[1]) => { await api.updateConnection(connectionId!, input); done() } }
+    ? {
+        kind: 'create' as const,
+        onSubmit: async (input: Parameters<typeof api.createConnection>[0]) => {
+          done(await api.createConnection(input), 'created')
+        },
+      }
+    : {
+        kind: 'edit' as const,
+        current: state.connection!,
+        onSubmit: async (input: Parameters<typeof api.updateConnection>[1]) => {
+          done(await api.updateConnection(connectionId!, input), 'updated')
+        },
+      }
 
   return (
     <ConnectionForm
       mode={mode}
       presentation="page"
       onClose={() => navigate('/settings/connections')}
+      onDirtyChange={setDirty}
     />
   )
 }
