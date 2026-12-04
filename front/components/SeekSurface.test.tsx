@@ -40,6 +40,44 @@ describe('SeekSurface', () => {
     expect(onSeek).toHaveBeenLastCalledWith(0.5)
   })
 
+  it('指で触れただけでは動かさず、そのまま縦にスクロールした (pointercancel) ときも動かさない', () => {
+    const onSeek = vi.fn()
+    const surface = renderSurface({ onSeek })!
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(rect)
+    fireEvent.pointerDown(surface, { clientX: 50, button: 0, pointerId: 2, pointerType: 'touch' })
+    fireEvent.pointerCancel(surface, { pointerId: 2, pointerType: 'touch' })
+    expect(onSeek).not.toHaveBeenCalled()
+  })
+
+  it('指を縦に動かした (ページのスクロール) ときは、離しても動かさない', () => {
+    const onSeek = vi.fn()
+    const surface = renderSurface({ onSeek })!
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(rect)
+    fireEvent.pointerDown(surface, { clientX: 50, clientY: 100, button: 0, pointerId: 2, pointerType: 'touch' })
+    fireEvent.pointerMove(surface, { clientX: 52, clientY: 60, pointerId: 2, pointerType: 'touch' })
+    fireEvent.pointerUp(surface, { clientX: 52, clientY: 60, pointerId: 2, pointerType: 'touch' })
+    expect(onSeek).not.toHaveBeenCalled()
+  })
+
+  it('指を横に引くと、その位置を追う', () => {
+    const onSeek = vi.fn()
+    const surface = renderSurface({ onSeek })!
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(rect)
+    fireEvent.pointerDown(surface, { clientX: 50, clientY: 100, button: 0, pointerId: 2, pointerType: 'touch' })
+    fireEvent.pointerMove(surface, { clientX: 100, clientY: 102, pointerId: 2, pointerType: 'touch' })
+    expect(onSeek).toHaveBeenLastCalledWith(0.5)
+  })
+
+  it('指で軽く叩いたら、離した位置へ動かす', () => {
+    const onSeek = vi.fn()
+    const surface = renderSurface({ onSeek })!
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(rect)
+    fireEvent.pointerDown(surface, { clientX: 50, button: 0, pointerId: 2, pointerType: 'touch' })
+    expect(onSeek).not.toHaveBeenCalled()
+    fireEvent.pointerUp(surface, { clientX: 50, pointerId: 2, pointerType: 'touch' })
+    expect(onSeek).toHaveBeenLastCalledWith(0.25)
+  })
+
   it('← → で 5 秒、Home / End で先頭と末尾へ動く', () => {
     const onSeek = vi.fn()
     const surface = renderSurface({ onSeek, progress: 0.5, durationSec: 20 })!
