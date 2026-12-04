@@ -903,6 +903,17 @@ tr.est-detail:hover > td {
 .tag-search .toolbar {
   margin-bottom: 16px;
 }
+/* タグのチップは帯の幅で折り返す。共通の .toolbar-item は縮まないので、タグが多いと
+   1 行のまま画面の外まで伸び、チップを押すたびにページが横へ動いていた。 */
+.tag-search .tag-search-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tag-search-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .tag-search-prompt {
   margin: 0;
   line-height: 1.6;

@@ -5,6 +5,7 @@ import type { Tag, TagSearchResult } from '../lib/api/types'
 import { encPath, fileLinkToDirRedirect, parseS3Path } from '../lib/route'
 import { Dialog } from '@mado/design-system/react'
 import { TagToggleChips } from './TagToggleChips'
+import { TagBadge } from './TagBadge'
 import { ImportExportButtons } from './ImportExportButtons'
 import { describeImportFailure, downloadJson, type ImportMode, type ImportSummary } from '../lib/jsonFile'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -46,7 +47,27 @@ interface Props {
 
 type Hit = TagSearchResult[number]
 
-function hrefFor(connectionId: string, hit: Hit): string {
+/** タグ検索の結果の 1 行。API は「タグ × 場所」の組で返すので、場所ごとにまとめて付いたタグを並べる。 */
+interface TaggedLocation {
+  bucket: string
+  kind: Hit['kind']
+  path: string
+  tagIds: string[]
+}
+
+/** 同じ場所に選んだタグが複数付いていても 1 行にする。並びは API の順 (バケット・パス) のまま。 */
+function groupHitsByLocation(hits: TagSearchResult): TaggedLocation[] {
+  const byLocation = new Map<string, TaggedLocation>()
+  for (const hit of hits) {
+    const key = JSON.stringify([hit.bucket, hit.kind, hit.path])
+    const location = byLocation.get(key)
+    if (location) location.tagIds.push(hit.tagId)
+    else byLocation.set(key, { bucket: hit.bucket, kind: hit.kind, path: hit.path, tagIds: [hit.tagId] })
+  }
+  return [...byLocation.values()]
+}
+
+function hrefFor(connectionId: string, hit: Pick<Hit, 'bucket' | 'kind' | 'path'>): string {
   if (hit.kind === 'bucket') {
     return `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(hit.bucket)}/`
   }
@@ -101,6 +122,7 @@ export function TagSearchView({ connectionId }: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [search, dispatch] = useReducer(searchReducer, initialSearch)
   const { hits, loading, error } = search
+  const locations = hits === null ? null : groupHitsByLocation(hits)
 
   useEffect(() => {
     api.tags().then(setAllTags).catch(() => {})
@@ -237,7 +259,7 @@ export function TagSearchView({ connectionId }: Props) {
       {/* 一覧の上の帯と同じ形: 左にタグの選択、右に割り当ての入出力。 */}
       <div className="toolbar">
         {allTags.length > 0 && (
-          <div className="toolbar-item">
+          <div className="toolbar-item tag-search-chips">
             <TagToggleChips
               tags={allTags} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())}
             />
@@ -287,37 +309,44 @@ export function TagSearchView({ connectionId }: Props) {
             <p className="state-message">{translate('tagSearchView.selectATagToListItsLocations')}</p>
           )}
 
-          {hits !== null && hits.length === 0 && !loading && !error && (
+          {locations !== null && locations.length === 0 && !loading && !error && (
             <p className="state-message">{translate('tagSearchView.noMatchesInThisConnection')}</p>
           )}
 
-          {hits !== null && hits.length > 0 && (
+          {locations !== null && locations.length > 0 && (
             <div>
               <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
                       <th scope="col">{translate('tagSearchView.location')}</th>
+                      <th scope="col">{translate('tagSearchView.tags')}</th>
                       <th scope="col" className="tag-search-kind">{translate('tagSearchView.type')}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {hits.map(h => (
-                      <tr key={`${h.tagId}|${h.bucket}|${h.kind}|${h.path}`}>
+                    {locations.map(location => (
+                      <tr key={JSON.stringify([location.bucket, location.kind, location.path])}>
                         <td>
-                          <Link to={hrefFor(connectionId, h)} className="tag-search-path">
-                            <span className="muted">{h.bucket}/</span>
-                            <span>{h.kind === 'bucket' ? '(bucket root)' : h.path}</span>
+                          <Link to={hrefFor(connectionId, location)} className="tag-search-path">
+                            <span className="muted">{location.bucket}/</span>
+                            <span>{location.kind === 'bucket' ? translate('common.bucketRoot') : location.path}</span>
                           </Link>
                         </td>
-                        <td className="tag-search-kind">{KIND_LABEL[h.kind]}</td>
+                        <td>
+                          {/* 行ごとに並びが変わらないよう、タグの一覧 (名前順) の順に出す。 */}
+                          <span className="tag-search-tags">
+                            {allTags.filter(tag => location.tagIds.includes(tag.id)).map(tag => <TagBadge key={tag.id} tag={tag} />)}
+                          </span>
+                        </td>
+                        <td className="tag-search-kind">{KIND_LABEL[location.kind]}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div className="table-footer">
-                <span>{hits.length} {translate('common.items', { count: hits.length })}</span>
+                <span>{locations.length} {translate('common.items', { count: locations.length })}</span>
               </div>
             </div>
           )}

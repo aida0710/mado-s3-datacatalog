@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import type { Tag } from '../lib/api/types'
 import { TagSearchView } from './TagSearchView'
+import { itemAt } from '../tests/itemAt'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -54,10 +55,34 @@ describe('TagSearchView', () => {
     expect(await screen.findByText('2 件')).toBeInTheDocument()
     const list = screen.getByRole('table')
     expect(within(list).getByText('a/b/')).toBeInTheDocument()
-    expect(within(list).getByText('(bucket root)')).toBeInTheDocument()
+    expect(within(list).getByText('(バケット直下)')).toBeInTheDocument()
     // 種別が分かるようにラベルを添える。
     expect(within(list).getByText('ディレクトリ')).toBeInTheDocument()
     expect(within(list).getByText('バケット')).toBeInTheDocument()
+  })
+
+  it('選んだタグが両方付いた場所は 1 行にまとめ、付いたタグを並べて件数は場所の数にする', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'tags').mockResolvedValue(tags)
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([
+      { tagId: 't1', bucket: 'bkt', kind: 'bucket', path: '' },
+      { tagId: 't2', bucket: 'bkt', kind: 'bucket', path: '' },
+      { tagId: 't1', bucket: 'bkt', kind: 'prefix', path: 'a/' },
+      { tagId: 't2', bucket: 'bkt', kind: 'prefix', path: 'a/' },
+      { tagId: 't2', bucket: 'bkt', kind: 'file', path: 'a' },
+    ])
+    renderView()
+
+    await user.click(await screen.findByRole('button', { name: '処理前' }))
+    await user.click(screen.getByRole('button', { name: '完了' }))
+
+    expect(await screen.findByText('3 件')).toBeInTheDocument()
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(3)
+    expect(within(itemAt(rows, 0)).getByText('(バケット直下)')).toBeInTheDocument()
+    expect(within(itemAt(rows, 0)).getByText('処理前')).toBeInTheDocument()
+    expect(within(itemAt(rows, 0)).getByText('完了')).toBeInTheDocument()
+    expect(within(itemAt(rows, 2)).queryByText('処理前')).not.toBeInTheDocument()
   })
 
   it('クリアで選択を解除する', async () => {
