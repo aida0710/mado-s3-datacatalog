@@ -802,7 +802,6 @@ export const englishMessages = {
   "tagsSettings.confirmDeletionOfUnusedTag": "Delete tag “{value0}”. It isn't assigned anywhere.",
   "tagsSettings.delete": "Delete {value0}",
   "tagsSettings.manageTags": "Manage tags",
-  "tagsSettings.noTagsYet": "No tags yet.",
   "tagsSettings.someItemsHaveNonStringNameOrColor": "Some items have non-string name or color fields",
   "tagsSettings.tags": "Tags",
   "tagsSettings.thisIsNotAMadoTagExportFile": "This is not a mado S3 Data Catalog tag export file.",
@@ -887,6 +886,9 @@ export const englishMessages = {
   "connectionsPage.compatibility": "Compatibility",
   "connectionsPage.objectStorageConnections": "Object storage connections",
   "common.noTagsYet": "No tags yet.",
+  "tagSearchView.showingOnlyUnder": "Showing only locations under {value0}.",
+  "tagSearchView.showWholeConnection": "Show the whole connection",
+  "tagSearchView.noMatchesUnderThisLocation": "No matches under this location.",
 } satisfies Record<keyof typeof japaneseMessages, string>
 
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。

@@ -32,18 +32,6 @@
   justify-content: flex-end;
   gap: 8px;
 }
-/* 取り込んだ結果は、ボタンの下に一行で出す。 */
-.import-export__result {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 2px 10px;
-  margin: 0;
-  font-size: var(--font-size-sm);
-  text-align: right;
-}
-.import-export__error,
 .import-export__warning {
   color: var(--error);
 }

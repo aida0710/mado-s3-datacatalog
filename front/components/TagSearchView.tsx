@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api/client'
 import type { Tag, TagSearchResult } from '../lib/api/types'
 import { encPath, fileLinkToDirRedirect } from '../lib/route'
@@ -7,39 +7,18 @@ import { Dialog } from '@mado/design-system/react'
 import { TagToggleChips } from './TagToggleChips'
 import { TagBadge } from './TagBadge'
 import { ImportExportButtons } from './ImportExportButtons'
-import { describeImportFailure, downloadJson, type ImportMode, type ImportSummary } from '../lib/jsonFile'
+import { ImportResultNotice } from './ImportResultNotice'
+import { describeImportFailure, downloadJson, type ImportMode, type ImportResult, type ImportSummary } from '../lib/jsonFile'
 import {
   assignmentTargetUri, checkAssignmentTargets, parseAssignmentTarget, type AssignmentTarget,
 } from '../lib/assignmentTargets'
+import { buildTagAssignmentsExport, readTagAssignmentsExport, targetKindOf } from '../lib/tagAssignmentsFile'
 import { usePendingQuestion } from '../lib/usePendingQuestion'
+import { useHasPermission } from '../lib/useHasPermission'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
-
-// 「どの場所にどのタグが付いているか」の入出力形式。
-//
-// タグは id ではなく name で参照する。id は環境ごとの nanoid で、またいで
-// 意味を持たないため。対象は `s3://bucket/key` の 1 本のフルパスで書く
-// バケット直下は `s3://bucket/`、
-// ディレクトリは末尾スラッシュ付き、ファイルは無し — kind はパスから決まる
-// ので別フィールドにしない。
-//
-// tags には使われているタグの定義 (name + color) を同梱する。取り込み先に
-// 無いタグを作り直せるようにするため。
-interface TagAssignmentsExport {
-  mado: 'tag-assignments'
-  version: 1
-  tags: Array<{ name: string; color: string }>
-  assignments: Array<{ tag: string; target: string }>
-}
-
-// パスから対象種別を決める (nodeKind と同じ規約。TargetKind 名に合わせて
-// directory ではなく prefix を返す)。
-function kindOf(path: string): 'bucket' | 'prefix' | 'file' {
-  if (path === '') return 'bucket'
-  return path.endsWith('/') ? 'prefix' : 'file'
-}
 
 interface Props {
   connectionId: string
@@ -107,6 +86,25 @@ function searchReducer(s: SearchState, a: SearchAction): SearchState {
   }
 }
 
+/**
+ * 結果をある場所の配下に絞るとき (URL の ?bucket=&prefix=)。一覧のタグの絞り込みは表示中のページしか見ないので、
+ * ディレクトリ全体を探すときはここへ移ってくる。タグ検索の API は接続全体を返すので、画面で絞る。
+ */
+interface SearchScope {
+  bucket: string
+  /** '' ならバケット全体。それ以外は '/' で終わるディレクトリ。 */
+  prefix: string
+}
+
+function readSearchScope(params: URLSearchParams): SearchScope | null {
+  const bucket = params.get('bucket')
+  return bucket ? { bucket, prefix: params.get('prefix') ?? '' } : null
+}
+
+function isInScope(location: TaggedLocation, scope: SearchScope): boolean {
+  return location.bucket === scope.bucket && location.path.startsWith(scope.prefix)
+}
+
 const KIND_LABEL: Record<Hit['kind'], string> = {
   get bucket() { return translate('common.bucket') }, get prefix() { return translate('common.directory') }, get file() { return translate('tagSearchView.file') },
 }
@@ -122,7 +120,15 @@ export function TagSearchView({ connectionId }: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [search, dispatch] = useReducer(searchReducer, initialSearch)
   const { hits, loading, error } = search
-  const locations = hits === null ? null : groupHitsByLocation(hits)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const scope = readSearchScope(searchParams)
+  const locations = hits === null ? null
+    : groupHitsByLocation(hits).filter(location => scope === null || isInScope(location, scope))
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  // 取り込みは割り当てを足し (tags:write)、置き換えでは外す。足りないタグも作る (どちらも tags:write)。
+  const canImport = useHasPermission('tags:write')
+  // 選んだタグを先頭に寄せる。タグが多いとチップが何行にも折り返し、何で絞っているかが見えなくなるため。
+  const chipTags = [...allTags.filter(tag => selected.has(tag.id)), ...allTags.filter(tag => !selected.has(tag.id))]
 
   useEffect(() => {
     api.tags().then(setAllTags).catch(() => {})
@@ -150,22 +156,11 @@ export function TagSearchView({ connectionId }: Props) {
   const handleExport = async () => {
     // tagSearch に全タグ ID を渡すと接続内の全割り当てが返る。
     const hits = allTags.length === 0 ? [] : await api.tagSearch(connectionId, allTags.map(t => t.id))
-    const byId = new Map(allTags.map(t => [t.id, t]))
-    const usedIds = new Set(hits.map(h => h.tagId))
-    const body: TagAssignmentsExport = {
-      mado: 'tag-assignments',
-      version: 1,
-      tags: allTags.filter(t => usedIds.has(t.id)).map(t => ({ name: t.name, color: t.color })),
-      assignments: hits.map(h => ({ tag: byId.get(h.tagId)?.name ?? h.tagId, target: assignmentTargetUri(h) })),
-    }
-    downloadJson('mado-tag-assignments.json', body)
+    downloadJson('mado-tag-assignments.json', buildTagAssignmentsExport(allTags, hits))
   }
 
   const handleImport = async (data: unknown, mode: ImportMode): Promise<ImportSummary> => {
-    const d = data as Partial<TagAssignmentsExport> | null
-    if (d?.mado !== 'tag-assignments' || d.version !== 1 || !Array.isArray(d.assignments)) {
-      throw new Error(translate('tagSearchView.thisIsNotAMadoTagAssignmentExport'))
-    }
+    const d = readTagAssignmentsExport(data)
 
     // 名前 → タグ。取り込み先に無い名前は、作ってよいか聞いてから作る。
     let byName = new Map(allTags.map(t => [t.name, t]))
@@ -256,7 +251,7 @@ export function TagSearchView({ connectionId }: Props) {
         continue
       }
       try {
-        await api.assignTag({ connectionId, bucket: target.bucket, kind: kindOf(target.path), path: target.path, tagId: tag.id })
+        await api.assignTag({ connectionId, bucket: target.bucket, kind: targetKindOf(target.path), path: target.path, tagId: tag.id })
         summary.added++
       } catch (e) {
         summary.failed.push(describeImportFailure(label, e))
@@ -280,7 +275,7 @@ export function TagSearchView({ connectionId }: Props) {
         {allTags.length > 0 && (
           <div className="toolbar-item tag-search-chips">
             <TagToggleChips
-              tags={allTags} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())}
+              tags={chipTags} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())}
             />
             {loading && <span className="muted">{translate('common.searching')}</span>}
           </div>
@@ -289,11 +284,33 @@ export function TagSearchView({ connectionId }: Props) {
           <ImportExportButtons
             what={translate('tagSearchView.tagAssignments')}
             onExport={() => { void handleExport() }}
-            onImport={handleImport}
+            onImport={canImport ? handleImport : undefined}
+            // 中身を確かめるには対象の一覧を読むので、ここでは種類だけを確かめ、件数は出さない。
+            inspectFile={data => { readTagAssignmentsExport(data); return null }}
+            onResult={setImportResult}
             onDone={() => setSelected(new Set(selected))}
           />
         </div>
       </div>
+      {importResult && <ImportResultNotice result={importResult} onDismiss={() => setImportResult(null)} />}
+
+      {scope && (
+        <p className="tag-search-scope">
+          <span>{translate('tagSearchView.showingOnlyUnder', { value0: assignmentTargetUri({ bucket: scope.bucket, path: scope.prefix }) })}</span>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => setSearchParams(current => {
+              const next = new URLSearchParams(current)
+              next.delete('bucket')
+              next.delete('prefix')
+              return next
+            })}
+          >
+            {translate('tagSearchView.showWholeConnection')}
+          </button>
+        </p>
+      )}
 
       {targetCheckProgress && (
         <p className="muted tag-search-progress" role="status">
@@ -347,7 +364,10 @@ export function TagSearchView({ connectionId }: Props) {
 
       {allTags.length === 0 ? (
         <p className="state-message">
-          <span><TranslatedMessage message="common.createTagsInSettings" values={{ value0: <Link to="/settings/features">{translate('section.settings')}</Link> }} /></span>
+          {/* タグを作れない人には、自分では作れない Settings へ案内しない。 */}
+          {canImport
+            ? <span><TranslatedMessage message="common.createTagsInSettings" values={{ value0: <Link to="/settings/features">{translate('section.settings')}</Link> }} /></span>
+            : translate('common.noTagsYet')}
         </p>
       ) : (
         <>
@@ -358,7 +378,9 @@ export function TagSearchView({ connectionId }: Props) {
           )}
 
           {locations !== null && locations.length === 0 && !loading && !error && (
-            <p className="state-message">{translate('tagSearchView.noMatchesInThisConnection')}</p>
+            <p className="state-message">
+              {scope ? translate('tagSearchView.noMatchesUnderThisLocation') : translate('tagSearchView.noMatchesInThisConnection')}
+            </p>
           )}
 
           {locations !== null && locations.length > 0 && (
