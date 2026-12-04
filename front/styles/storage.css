@@ -223,8 +223,9 @@ tr.selected .storage-meter {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  /* 白に近い色でも点が見えるよう、細い縁を付ける。 */
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+  /* 地に近い色 (明るいテーマの白、暗いテーマの #204060 など) でも点の形と色が分かるよう、
+     文字色を半分混ぜた縁を付ける。22% では暗いテーマのバッジの地とほぼ同じ明るさになり、溶けていた。 */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 50%, transparent);
 }
 /* 選択を切り替えるタグ (絞り込み・タグ検索)。押した状態はアクセントの地と枠。 */
 .tag-chip {
