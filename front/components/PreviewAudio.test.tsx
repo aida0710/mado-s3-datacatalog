@@ -4,6 +4,8 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewAudio } from './PreviewAudio'
 import { api } from '../lib/api/client'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -180,5 +182,20 @@ describe('PreviewAudio', () => {
     render(<PreviewAudio connectionId="c" bucket="b" k="shard.tar.gz" entryPath="u1.wav" />)
     await waitFor(() => expect(screen.getByText(/音声を取得できません/)).toBeInTheDocument())
     expect(screen.getByText(/entry not found/)).toBeInTheDocument()
+  })
+
+  it('再生が無効で解析だけ許された接続では、再生の代わりに理由を出し、波形と情報は出す', async () => {
+    vi.mocked(api.mediaAnalyze).mockResolvedValue({
+      cacheKey: 'ck', peaks: [[-1, 1]], durationSec: 3, sampleRate: 16000, hasSpectrogram: false, meta: MEDIA_META_FIXTURE,
+    })
+    const connection = connectionWithCapabilities('c', { preview: false })
+    const { container } = render(
+      <ConnectionContext.Provider value={connection}>
+        <PreviewAudio connectionId="c" bucket="b" k="a.wav" />
+      </ConnectionContext.Provider>,
+    )
+    expect(screen.getByText(/この接続では再生が無効です/)).toBeInTheDocument()
+    expect(container.querySelector('audio')).toBeNull()
+    await waitFor(() => expect(container.querySelector('.preview-audio-info')).toHaveTextContent('16 kHz'))
   })
 })

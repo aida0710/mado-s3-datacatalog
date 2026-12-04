@@ -4,6 +4,9 @@ import { PinnedPreviewCard } from './PinnedPreviewCard'
 import { PinnedPreviewsProvider, usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
 import { api } from '../lib/api/client'
 import { copyText } from '@mado/design-system/clipboard'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
+import type { Capabilities } from '../lib/api/types'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -161,6 +164,33 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
       <PinnedPreviewCard item={{ id: 'j4', connectionId: 'c', bucket: 'b', key: 'data.jsonl' }} />,
     )
     expect(await shownText(container)).toBe('{"a":1}\n{"b":2}')
+  })
+})
+
+describe('PinnedPreviewCard - 接続の権限', () => {
+  function renderWithCapabilities(capabilities: Partial<Capabilities>, pinned: PinnedItem) {
+    const connection = connectionWithCapabilities('c', capabilities)
+    return render(
+      <ConnectionContext.Provider value={connection}>
+        <PinnedPreviewCard item={pinned} />
+      </ConnectionContext.Provider>,
+    )
+  }
+
+  it('プレビューが無効な接続のテキストは、取得せずにドロワーと同じ理由を出す', () => {
+    renderWithCapabilities({ preview: false }, item({ key: 'meta.json' }))
+    expect(screen.getByText(/この接続ではファイルのプレビューが無効です/)).toBeInTheDocument()
+    expect(api.readHead).not.toHaveBeenCalled()
+  })
+
+  it('プレビューが無効でも解析が許された音声は PreviewAudio で描く (再生の可否は PreviewAudio が出す)', () => {
+    renderWithCapabilities({ preview: false }, item({ key: 'ch1.wav' }))
+    expect(screen.getByTestId('preview-audio')).toHaveTextContent('audio:ch1.wav')
+  })
+
+  it('tar の中のエントリは archive の権限で出し分ける', () => {
+    renderWithCapabilities({ archive: false }, item({ key: 's.tar', entryPath: 'meta.json', id: 'c|b|s.tar|meta.json' }))
+    expect(screen.getByText(/圧縮ファイルを開く機能が無効です/)).toBeInTheDocument()
   })
 })
 

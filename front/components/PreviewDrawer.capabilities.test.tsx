@@ -1,10 +1,9 @@
-import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixtures'
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PreviewDrawer } from './PreviewDrawer'
 import { ConnectionContext } from '../lib/connectionContext'
-import { ALL_CAPABILITIES_ON } from '../lib/api/types'
-import type { Capabilities, Connection } from '../lib/api/types'
+import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
+import type { Capabilities } from '../lib/api/types'
 
 // 中身のプレビューは別テストの領分。ここでは「何が出て何が出ないか」だけ見る。
 vi.mock('./PreviewText',    () => ({ PreviewText:    () => <div>text-preview</div> }))
@@ -16,16 +15,7 @@ vi.mock('./PreviewArchive', () => ({ PreviewArchive: () => <div>archive-preview<
 afterEach(() => vi.restoreAllMocks())
 
 function renderDrawer(caps: Partial<Capabilities>, k = 'a/b.txt') {
-  const connection: Connection = {
-    id: 'c1', name: 'primary', endpoint: 'https://s3.example.com/', region: 'auto',
-    accessKeyIdMasked: 'AKIA…2345', forcePathStyle: true, listObjectsVersion: 'v2',
-    capabilities: { ...ALL_CAPABILITIES_ON, ...caps },
-    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', isDefault: false,
-    visibility: { mode: 'public', allowedUsers: [] },
-    ...CONNECTION_SETTINGS_FIXTURE,
-    scanEnabled: true, listCacheTtlSec: 86400,
-    pricing: PRICING_FIXTURE,
-  }
+  const connection = connectionWithCapabilities('c1', caps)
   return render(
     <ConnectionContext.Provider value={connection}>
       <PreviewDrawer connectionId="c1" bucket="bkt" k={k} onClose={() => {}} />
@@ -66,6 +56,25 @@ describe('PreviewDrawer の権限による出し分け', () => {
   it('圧縮ファイルは preview ではなく archive 権限で開ける', () => {
     renderDrawer({ preview: false }, 'a/shard.tar')
     expect(screen.getByText('archive-preview')).toBeInTheDocument()
+  })
+
+  it('プレビューが無効なテキストは、理由だけを出してピン留めも出さない', () => {
+    renderDrawer({ preview: false }, 'a/b.json')
+    expect(screen.getByText(/ファイルのプレビュー/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('ピン留め')).not.toBeInTheDocument()
+  })
+
+  it('プレビューが無効でも解析が許された音声は、PreviewAudio を出してピン留めも残す', () => {
+    renderDrawer({ preview: false }, 'a/ch1.wav')
+    expect(screen.getByText('audio-preview')).toBeInTheDocument()
+    expect(screen.queryByText(/ファイルのプレビュー/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('ピン留め')).toBeInTheDocument()
+  })
+
+  it('プレビューも解析も無効な音声は、理由だけを出す', () => {
+    renderDrawer({ preview: false, audioInfo: false }, 'a/ch1.wav')
+    expect(screen.queryByText('audio-preview')).not.toBeInTheDocument()
+    expect(screen.getByText(/ファイルのプレビュー/)).toBeInTheDocument()
   })
 
   it('archive が無効なら圧縮ファイルは開けない', () => {

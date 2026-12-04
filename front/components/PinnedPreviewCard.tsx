@@ -7,6 +7,7 @@ import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { CODE_LANGUAGE_STORAGE_KEY } from '../lib/codeLanguage'
 import { useSniffedText } from '../lib/useSniffedText'
 import { usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
+import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { useCapabilities } from '../lib/useCapabilities'
 import { CodeView } from './CodeView'
 import { CopyablePath } from './CopyablePath'
@@ -14,6 +15,7 @@ import { PreviewImage } from './PreviewImage'
 import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
+import { PreviewDisabledNotice } from './PreviewDisabledNotice'
 import { UnsupportedPreview } from './UnsupportedPreview'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -42,6 +44,14 @@ function PinnedText({ name, text }: { name: string; text: string }) {
 function PinnedPreviewBody({ item }: { item: PinnedItem }) {
   useLocale()
   const { connectionId, bucket, key, entryPath } = item
+  // ドロワーと同じ判定で出し分ける。本文を取れなくても見せられるものがあるのは、解析だけが
+  // 許された音声で、PreviewAudio が波形と情報を出して再生の場所に理由を書く。
+  const capabilities = useCapabilities(connectionId)
+  const access = previewAccess(item, capabilities)
+  if (!hasViewablePreview(access)) return <PreviewDisabledNotice capability={access.contentCapability} />
+  if (!access.content) {
+    return <PreviewAudio connectionId={connectionId} bucket={bucket} k={key} entryPath={entryPath} />
+  }
   if (entryPath != null) {
     const kind = classifyEntry(entryPath)
     if (kind === 'audio') {

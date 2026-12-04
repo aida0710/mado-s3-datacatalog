@@ -3,12 +3,14 @@ import { Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
+import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { useCapabilities } from '../lib/useCapabilities'
 import { PreviewText } from './PreviewText'
 import { PreviewImage } from './PreviewImage'
 import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
+import { PreviewDisabledNotice } from './PreviewDisabledNotice'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -45,6 +47,8 @@ export function PreviewDrawer({
   const caps = useCapabilities(connectionId)
   if (!k) return null
   const kind = classify(k)
+  const access = previewAccess({ key: k }, caps)
+  const viewable = hasViewablePreview(access)
   const filename = k.split('/').pop() ?? 'file'
   // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内エントリは扱わない
   // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしで比較する。
@@ -79,8 +83,9 @@ export function PreviewDrawer({
               <RotateCcw size={16} aria-hidden="true" />
             </button>
           )}
-          {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。 */}
-          {kind !== 'archive' && (
+          {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。
+              見せられるものが無い接続では、留めても理由しか出ないカードになるので出さない。 */}
+          {kind !== 'archive' && viewable && (
             <button
               type="button"
               className="icon-button"
@@ -120,26 +125,20 @@ export function PreviewDrawer({
             本文の切り替えは useSniffedText が url をキーに持つので key に依存しない。 */}
         {/* 画像 / 音声 / アーカイブ以外はすべてテキストとして開こうとする。
             中身がバイナリなら PreviewText 側が「プレビュー非対応」を出す。 */}
-        {/* 権限で閉じられている種別は理由を出す。無言で空になると
-            「壊れている」と誤解されるため。 */}
-        {((kind === 'archive' && !caps.archive) || (kind !== 'archive' && !caps.preview)) && (
-          <p className="muted">
-            {translate('previewDrawer.operationDisabled', {
-              value0: kind === 'archive' ? translate('previewDrawer.openingArchives') : translate('previewDrawer.filePreviews'),
-            })}
-          </p>
-        )}
-        {kind === 'unknown' && caps.preview && (
+        {/* 権限で閉じられている種別は理由を出す。音声は再生できなくても解析が許されていれば
+            PreviewAudio が波形と情報を出し、再生の場所に理由を書く。 */}
+        {!viewable && <PreviewDisabledNotice capability={access.contentCapability} />}
+        {kind === 'unknown' && access.content && (
           <PreviewText key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
         )}
-        {kind === 'image' && caps.preview && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
-        {kind === 'audio' && caps.preview && (
+        {kind === 'image' && access.content && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
+        {kind === 'audio' && viewable && (
           <PreviewAudio key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
         )}
-        {kind === 'video' && caps.preview && (
+        {kind === 'video' && access.content && (
           <PreviewVideo key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
         )}
-        {kind === 'archive' && caps.archive && (
+        {kind === 'archive' && access.content && (
           <PreviewArchive
             // ファイル切替時に内部 state (offset / pageSize) を一括リセットする。
             key={`${connectionId}|${bucket}|${k}`}
