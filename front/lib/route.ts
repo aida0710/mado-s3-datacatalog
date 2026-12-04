@@ -7,6 +7,8 @@
 //
 // 単一セグメント (`/` を含まない値) は素直に encodeURIComponent を使う。
 
+import { isPossibleBucketName } from '../../api/shared/bucket-name'
+
 // 複数セグメントを `/` 区切りで保持したまま encode する。
 // 例: `foo/bar baz/` → `foo/bar%20baz/`。末尾スラッシュ等の構造を保つ。
 export function encPath(s: string): string {
@@ -29,20 +31,41 @@ export interface S3PathParts {
 // - `s3://` スキームは大小文字問わず剥がす。先頭スラッシュも除去。
 // - bucket = 最初の `/` まで。prefix = 残り (末尾スラッシュは構造として保持)。
 // - bucket が取り出せない (空入力 / `s3://` だけ 等) 場合は null。
+// - bucket にバケット名に入らない文字がある場合も null。`http://host/...` のような URL を
+//   `http:` というバケットとして読まないため。
 //
 // 例:
 //   's3://example-bucket/debug/x/'  → { bucket: 'example-bucket', prefix: 'debug/x/' }
 //   's3://example-bucket'           → { bucket: 'example-bucket', prefix: '' }
 //   'example-bucket/debug'          → { bucket: 'example-bucket', prefix: 'debug' }
+//   'https://example.com/x'         → null
 //   ''                       → null
 export function parseS3Path(input: string): S3PathParts | null {
   let s = input.trim()
   s = s.replace(/^s3:\/\//i, '')   // s3:// スキーム (大小文字寛容)
   s = s.replace(/^\/+/, '')        // 先頭スラッシュ
-  if (s === '') return null
   const slash = s.indexOf('/')
-  if (slash === -1) return { bucket: s, prefix: '' }
-  return { bucket: s.slice(0, slash), prefix: s.slice(slash + 1) }
+  const bucket = slash === -1 ? s : s.slice(0, slash)
+  if (!isPossibleBucketName(bucket)) return null
+  return { bucket, prefix: slash === -1 ? '' : s.slice(slash + 1) }
+}
+
+// この画面の Web URL (`<origin>/storage/<接続>/<バケット>/...`) を、画面の中で移る先のパスにする。
+// 行のメニューの「Web URL をコピー」で写した URL を S3 パスの欄に貼られたときに使う。
+// ?preview= などの続きは移った先で開くものなので残す。ほかの origin や /storage/ の外の URL は null。
+//
+// 例 (origin が 'https://mado.example.com' のとき):
+//   'https://mado.example.com/storage/c1/b1/foo/?preview=foo%2Fa.wav' → '/storage/c1/b1/foo/?preview=foo%2Fa.wav'
+//   'https://other.example.com/storage/c1/b1/'                         → null
+export function storagePathFromWebUrl(input: string, origin: string): string | null {
+  let url: URL
+  try {
+    url = new URL(input.trim())
+  } catch {
+    return null
+  }
+  if (url.origin !== origin || !url.pathname.startsWith('/storage/')) return null
+  return url.pathname + url.search + url.hash
 }
 
 // ファイル直リンク (`/storage/<connectionId>/<bucket>/<...>/file.ext`) を、その親ディレクトリの

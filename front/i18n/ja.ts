@@ -591,6 +591,7 @@ export const japaneseMessages = {
   "readmeView.readme": "README",
   "readmeView.readme2": "README を{value0}",
   "readmeView.showAll": "すべて表示",
+  "sPathPanel.enterAnS3PathOrAWebUrl": "s3://bucket/keyの形か、この画面のWeb URLを入力してください。",
   "sPathPanel.goToS3Path": "S3 パスで移動",
   "sPathPanel.noMatchingPaths": "一致するパスがありません。",
   "sPathPanel.pasteS3BucketKeyPrefixSearchAFull": "s3://bucket/key を貼付 (前方一致・フルキーで単一ファイルも検索可)",

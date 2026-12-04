@@ -593,6 +593,7 @@ export const englishMessages = {
   "readmeView.readme": "README",
   "readmeView.readme2": "{value0} README",
   "readmeView.showAll": "Show all",
+  "sPathPanel.enterAnS3PathOrAWebUrl": "Enter a path like s3://bucket/key, or a Web URL of this app.",
   "sPathPanel.goToS3Path": "Go to S3 path",
   "sPathPanel.noMatchingPaths": "No matching paths.",
   "sPathPanel.pasteS3BucketKeyPrefixSearchAFull": "Paste s3://bucket/key (prefix search; a full key can find a single file)",

@@ -881,7 +881,11 @@ tr.est-detail:hover > td {
 .s3-path > .notice {
   margin: 0;
 }
+/* 結果は最大 100 件届く。そのまま並べると右の列だけが縦に伸びてバケットの一覧を押し出すので、
+   10 行ほど (1 行 34px) の高さで切ってスクロールさせる。最後の行を半分だけ見せて、続きがあると分かるようにする。 */
 .s3-path-results {
+  max-height: 352px;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
