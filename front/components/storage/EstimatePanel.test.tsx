@@ -239,6 +239,26 @@ describe('EstimatePanel', () => {
     expect(screen.getByText('archive-s3')).toBeInTheDocument()
   })
 
+  it('単価の更新に失敗しても、単価が古いという表示は残す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()], {
+      catalog: {
+        asOf: '2026-08-22', awsPublishedAt: null,
+        source: 'bundled', fetchedAt: null, stale: true, manualFacts: MANUAL_FACTS,
+      },
+    }))
+    vi.mocked(api.refreshPricing).mockResolvedValue({ jobId: 7 })
+    vi.mocked(api.getJob).mockResolvedValue({
+      id: 7, status: 'error', result: null,
+      error: 'could not connect to calculator.aws (getaddrinfo EAI_AGAIN calculator.aws); estimates keep using the bundled prices as of 2026-08-22',
+    })
+
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: '単価を更新' }))
+
+    expect(await screen.findByText(/could not connect to calculator\.aws/, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText('単価が古くなっています。')).toBeInTheDocument()
+  })
+
   it('平均オブジェクトサイズを出す (所要時間の律速が読めるように)', async () => {
     vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
     renderPanel()

@@ -732,7 +732,9 @@ tr.est-detail:hover > td {
 .est-foot strong {
   color: var(--text);
 }
+/* API の文は長いので、ボタンの横に詰めずに次の行へ出す。 */
 .est-foot-error {
+  flex-basis: 100%;
   color: var(--error);
 }
 .est-manual {

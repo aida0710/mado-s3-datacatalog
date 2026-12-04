@@ -303,7 +303,8 @@ export function EstimatePanel({ connectionId, bucket, prefix, onNeedScan }: Prop
         <button type="button" className="button small" onClick={refreshPricing} disabled={refreshing}>
           {refreshing ? translate('common.updating') : translate('estimatePanel.updatePricing')}
         </button>
-        {catalog.stale && !refreshing && !refreshError && (
+        {/* 更新に失敗しても単価は古いままなので、古いという表示は消さない。 */}
+        {catalog.stale && !refreshing && (
           <strong>{translate('estimatePanel.pricingIsOutOfDate')}</strong>
         )}
         {refreshError && <span className="est-foot-error">{localizeMessage(refreshError)}</span>}
