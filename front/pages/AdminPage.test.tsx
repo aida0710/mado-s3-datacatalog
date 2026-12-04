@@ -112,7 +112,7 @@ describe('AdminPage', () => {
     const form = screen.getByRole('form', { name: '相田を編集' })
     expect(within(form).getByLabelText('表示名')).toHaveValue('相田')
     expect(within(form).getByLabelText('ユーザーID（ログインID）')).toHaveValue('aida')
-    expect(within(form).getByText('aida@example.jp')).toBeInTheDocument()
+    expect(within(form).getByLabelText('メールアドレス（任意）')).toHaveValue('aida@example.jp')
     expect(within(form).getByRole('button', { name: 'パスワードを再発行' })).toBeInTheDocument()
     expect(within(form).getByRole('button', { name: '削除' })).toBeInTheDocument()
 
