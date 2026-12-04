@@ -720,6 +720,29 @@ tr.est-detail:hover > td {
   margin-top: 2px;
   color: var(--status-attention-text);
 }
+/* 移送が成り立たない注意 (容量不足)。ほかの注意より先に、強い色で出す。 */
+.est-warns-blocking {
+  margin: 0 0 12px;
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+.est-warns-blocking svg {
+  color: var(--status-danger-text);
+}
+/* 移動先のクラスならいつも出る説明。注意と見分けられるよう、色を落とす。 */
+.est-class-notes-title {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.est-warns-classNote {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.est-warns-classNote svg {
+  color: var(--muted);
+}
 .est-foot {
   display: flex;
   flex-wrap: wrap;

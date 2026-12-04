@@ -11,9 +11,10 @@
 //   決めると桁を間違える。AWS から 40TB 出すと、置き続けるより高くつくことがある。
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight, Info, OctagonAlert, TriangleAlert } from 'lucide-react'
 import { api } from '../../lib/api/client'
-import type { TransferCandidate, TransferEstimate } from '../../lib/api/types'
+import type { EstimateWarning, TransferCandidate, TransferEstimate } from '../../lib/api/types'
+import { groupTransferWarnings } from '../../lib/transferWarningGroups'
 import { fmtCacheAge, fmtCount, fmtDurationRange, fmtSize, fmtUsd } from '../../lib/format'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { pricingNoteMessage, transferWarningMessage } from '../../i18n/noticeMessages'
@@ -62,6 +63,23 @@ function CostRow({ label, value, note }: { label: string; value: number; note?: 
   )
 }
 
+/** 開いた行の注意の一覧。重さで印と色を変える。 */
+function WarningList({ warnings, kind }: { warnings: EstimateWarning[]; kind: 'blocking' | 'caution' | 'classNote' }) {
+  useLocale()
+  if (warnings.length === 0) return null
+  const Icon = kind === 'blocking' ? OctagonAlert : kind === 'caution' ? TriangleAlert : Info
+  return (
+    <ul className={`est-warns est-warns-${kind}`}>
+      {warnings.map(w => (
+        <li key={w.code}>
+          <Icon size={14} aria-hidden="true" />
+          <span>{transferWarningMessage(w)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function CandidateRow({ c, expanded, onToggle }: {
   c: TransferCandidate
   expanded: boolean
@@ -72,6 +90,7 @@ function CandidateRow({ c, expanded, onToggle }: {
   const label = c.storageClassLabel && c.provider === 'aws'
     ? `${c.name} · ${c.storageClassLabel}`
     : c.name
+  const warnings = groupTransferWarnings(c.warnings)
   // 行のどこを押しても開閉する。名前のボタンは自分で開閉するので、二重に数えない。
   const toggleFromRow = (e: MouseEvent<HTMLTableRowElement>) => {
     if ((e.target as Element).closest('button, a')) return
@@ -98,11 +117,14 @@ function CandidateRow({ c, expanded, onToggle }: {
                 {c.sameConnection && <span className="status-badge status-neutral">{translate('estimatePanel.currentLocation')}</span>}
               </span>
             </button>
-            {/* 警告は件数だけを名前の横に出し、全文は開いた行で読む。 */}
-            {c.warnings.length > 0 && (
-              <span className="est-warn" role="img" aria-label={translate('estimatePanel.warnings', { value0: c.warnings.length })}>
+            {warnings.blocking.length > 0 && (
+              <span className="status-badge status-danger">{translate('estimatePanel.insufficientCapacity')}</span>
+            )}
+            {/* 注意は件数だけを名前の横に出し、全文は開いた行で読む。クラスの説明は数えない。 */}
+            {warnings.cautions.length > 0 && (
+              <span className="est-warn" role="img" aria-label={translate('estimatePanel.warnings', { value0: warnings.cautions.length })}>
                 <TriangleAlert size={13} aria-hidden="true" />
-                {c.warnings.length}
+                {warnings.cautions.length}
               </span>
             )}
           </div>
@@ -117,6 +139,7 @@ function CandidateRow({ c, expanded, onToggle }: {
       {expanded && (
         <tr id={detailId} className="est-detail">
           <td colSpan={4}>
+            <WarningList warnings={warnings.blocking} kind="blocking" />
             <dl className="est-costs">
               <CostRow
                 label={translate('estimatePanel.sourceEgress')}
@@ -137,15 +160,12 @@ function CandidateRow({ c, expanded, onToggle }: {
               />
             </dl>
 
-            {c.warnings.length > 0 && (
-              <ul className="est-warns">
-                {c.warnings.map(w => (
-                  <li key={w.code}>
-                    <TriangleAlert size={14} aria-hidden="true" />
-                    <span>{transferWarningMessage(w)}</span>
-                  </li>
-                ))}
-              </ul>
+            <WarningList warnings={warnings.cautions} kind="caution" />
+            {warnings.classNotes.length > 0 && (
+              <>
+                <p className="est-class-notes-title">{translate('estimatePanel.aboutThisDestination')}</p>
+                <WarningList warnings={warnings.classNotes} kind="classNote" />
+              </>
             )}
           </td>
         </tr>

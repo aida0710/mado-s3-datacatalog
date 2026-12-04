@@ -163,12 +163,12 @@ describe('EstimatePanel', () => {
     expect(screen.getByText('100,000 回')).toBeInTheDocument()
   })
 
-  it('警告は件数を出し、開くと全文が読める', async () => {
+  it('注意は件数を出し、開くと全文が読める', async () => {
     vi.mocked(api.estimate).mockResolvedValue(estimate([
       candidate({
         warnings: [
-          { code: 'minDuration', days: 180 },
-          { code: 'archiveRetrievalTime' },
+          { code: 'smallObjects', averageObjectBytes: 1024, minimumBillableBytes: 128 * 1024 },
+          { code: 'sourceArchiveRestore' },
         ],
       }),
     ]))
@@ -176,8 +176,40 @@ describe('EstimatePanel', () => {
 
     expect(await screen.findByLabelText('注意 2 件')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { expanded: false }))
+    expect(screen.getByText('平均 1.0 KiB は最小課金サイズ 128.0 KiB を下回ります。小さいオブジェクトもこのサイズとして課金されます。')).toBeInTheDocument()
+    expect(screen.getByText(/移動元がアーカイブクラスです。/)).toBeInTheDocument()
+  })
+
+  // どの候補にも付く説明で注意の印に見慣れると、容量不足を見落とすため。
+  it('移動先のクラスならいつも出る説明は、注意の件数に数えずに開いた中で分けて出す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([
+      candidate({ warnings: [{ code: 'minDuration', days: 180 }, { code: 'archiveRetrievalTime' }] }),
+    ]))
+    renderPanel()
+
+    await screen.findByText('archive-s3')
+    expect(screen.queryByLabelText(/^注意/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { expanded: false }))
+    expect(screen.getByText('この移動先について')).toBeInTheDocument()
     expect(screen.getByText('最小保存期間 180 日。180 日以内に削除しても 180 日分は課金されます。')).toBeInTheDocument()
     expect(screen.getByText('取り出しは即時ではありません。要求してから数分〜十数時間かかります。')).toBeInTheDocument()
+  })
+
+  it('容量不足は行に赤い札を出し、開いた中では費用より先に出す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([
+      candidate({
+        warnings: [
+          { code: 'wasabiPolicy' },
+          { code: 'capacity', capacityBytes: 20 * 1024 * 1024, requiredBytes: 84 * 1024 * 1024 },
+        ],
+      }),
+    ]))
+    const { container } = renderPanel()
+
+    expect(await screen.findByText('容量不足')).toHaveClass('status-danger')
+    await userEvent.click(screen.getByRole('button', { expanded: false }))
+    const detail = container.querySelector('.est-detail td')!
+    expect(detail.firstElementChild).toHaveTextContent('移動先の容量 20.0 MiB を超えます')
   })
 
   it('取得済みならその日時を脚注に出す', async () => {
