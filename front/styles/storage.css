@@ -129,27 +129,46 @@ tr.selected .storage-meter {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 見出しと「接続を管理…」は常に見せ、間の接続の一覧 (.connection-switcher-list) だけを
+   スクロールさせる。共通の .popover はメニュー全体をスクロールさせるので、ここで打ち消す。 */
 .connection-switcher-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   top: calc(100% + 4px);
   min-width: 260px;
   max-width: 360px;
   box-shadow: var(--shadow-popover);
 }
 .connection-switcher-heading {
+  flex: none;
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--font-size-xs);
+}
+.connection-switcher-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .connection-switcher-note {
   padding: 10px 14px;
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
+/* チェック (今の接続) の右に、接続名とアドレスを 2 行で並べる。 */
 .menu-item.connection-switcher-item {
-  flex-direction: column;
   align-items: flex-start;
-  gap: 0;
+}
+.connection-switcher-check {
+  flex: none;
+  margin-top: 3px;
+}
+.connection-switcher-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .connection-switcher-item-name {
   font-weight: 600;
@@ -162,6 +181,7 @@ tr.selected .storage-meter {
   overflow-wrap: anywhere;
 }
 .connection-switcher-manage {
+  flex: none;
   margin-top: 4px;
   border-top: 1px solid var(--border);
 }
@@ -833,12 +853,21 @@ tr.est-detail:hover > td {
 .bucket-section + .bucket-section {
   margin-top: 32px;
 }
+/* 見出しの下の一文。見出しの下の余白 (.section-heading) を詰めて見出しに寄せる。 */
+.bucket-section-note {
+  margin: -6px 0 12px;
+}
 .bucket-table {
   table-layout: fixed;
 }
+/* 幅は見出しの「使用中」「In use」が 1 行に収まる分。900px 未満の押しやすい大きさのチェックボックスも入る。 */
 .bucket-table .bucket-col-use {
-  width: 52px;
+  width: 64px;
   padding: 4px 4px 4px 10px;
+}
+/* 見出しはほかの列の見出しと同じ高さに文字を置く (行のチェックボックスの詰めた余白を使わない)。 */
+.bucket-table th.bucket-col-use {
+  padding-block: 10px;
 }
 .bucket-table .bucket-col-date {
   width: 120px;
@@ -904,7 +933,11 @@ tr.est-detail:hover > td {
 .s3-path > .notice {
   margin: 0;
 }
+/* 結果は最大 100 件届く。そのまま並べると右の列だけが縦に伸びてバケットの一覧を押し出すので、
+   10 行ほど (1 行 34px) の高さで切ってスクロールさせる。最後の行を半分だけ見せて、続きがあると分かるようにする。 */
 .s3-path-results {
+  max-height: 352px;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1207,9 +1240,6 @@ tr.capacity-trend-row:hover > td {
   .entry-table .entry-cell-actions,
   .bucket-table .bucket-col-actions {
     width: 58px;
-  }
-  .bucket-table .bucket-col-use {
-    width: 56px;
   }
   .tag-chip,
   .storage-toolbar-check,

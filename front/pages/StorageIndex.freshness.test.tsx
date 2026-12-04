@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
@@ -56,5 +57,28 @@ describe('バケット一覧の鮮度', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'new-bucket' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: 'old-bucket' })).toBeNull()
     expect(container.querySelector('time')).toHaveAttribute('datetime', newFetchedAt)
+  })
+
+  it('再読み込みを押すと、取り直しが終わるまでボタンが押せず「更新中」が出る', async () => {
+    const refreshed = deferred<ReturnType<typeof bucketList>>()
+    vi.spyOn(api, 'buckets').mockImplementation(async (_connectionId, options) =>
+      options?.refresh ? refreshed.promise : bucketList('old-bucket', oldFetchedAt))
+    vi.spyOn(api, 'favorites').mockResolvedValue([])
+    const user = userEvent.setup()
+    renderIndex()
+    await screen.findByRole('link', { name: 'old-bucket' })
+
+    const reload = screen.getByRole('button', { name: '再読み込み' })
+    await user.click(reload)
+
+    expect(reload).toBeDisabled()
+    expect(screen.getByText('更新中')).toBeInTheDocument()
+    // 取り直しの間も、表示中の一覧は消さない。
+    expect(screen.getByRole('link', { name: 'old-bucket' })).toBeInTheDocument()
+
+    await act(async () => refreshed.resolve(bucketList('new-bucket', newFetchedAt)))
+    await screen.findByRole('link', { name: 'new-bucket' })
+    expect(reload).toBeEnabled()
+    expect(screen.queryByText('更新中')).toBeNull()
   })
 })

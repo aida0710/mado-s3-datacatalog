@@ -14,6 +14,7 @@ import { getRequestPrincipal } from '../lib/rbac.js'
 import { principalOwnerKey } from '../lib/principal-actor.js'
 import { apiError } from '../lib/api-error.js'
 import { decodePageCursor, encodePageCursor } from '../lib/page-cursor.js'
+import { isPossibleBucketName } from '../shared/bucket-name.js'
 
 export interface StorageListDeps {
   getStorage: GetStorage
@@ -147,6 +148,11 @@ export function mountStorageListRoutes(app: Hono, deps: StorageListDeps): void {
     const storage = r
     const bucket = c.req.query('bucket')
     if (!bucket) return c.json(apiError('invalid_request', 'bucket is required'), 400)
+    // URL を貼ったときの `http:` のような、どの実装でもバケット名にならない文字列は S3 に送らない。
+    // 送ると S3 の 400 が 500 (storage request failed) になり、何が悪いのか分からない。
+    if (!isPossibleBucketName(bucket)) {
+      return c.json(apiError('invalid_request', `invalid bucket name ${JSON.stringify(bucket)}: bucket names cannot contain spaces or any of : / ? # \\`), 400)
+    }
     const prefix = c.req.query('prefix') ?? ''
     const cursor = c.req.query('cursor')
     const position = cursor === undefined ? null : decodePageCursor(cursor, ListPagePosition)

@@ -46,7 +46,7 @@ describe('SettingsPage', () => {
         </MemoryRouter>
       </AuthContext.Provider>,
     )
-    expect(screen.getByText('見つかりません')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ページが見つかりません' })).toBeInTheDocument()
     expect(listConnections).not.toHaveBeenCalled()
   })
 

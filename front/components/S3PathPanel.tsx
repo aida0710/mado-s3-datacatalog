@@ -7,16 +7,15 @@
 // フルキー (完全なオブジェクトキー) を貼った場合も、それを prefix とした前方一致で
 // そのファイル 1 件がヒットする (= 単一ファイル検索)。
 //
-// 末尾 `/` (= 実在ディレクトリ指定) や bucket 直下の場合は「開く」リンク + Enter で
-// 直接そのページへ遷移できる。
+// 行のメニューの「Web URL をコピー」で写したこの画面の URL も受け付け、そのページへ移る。
+// 「開く」リンクと Enter で移る先は lib/s3PathJump.ts の findOpenTarget が決める。
 
 import { useEffect, useReducer, useRef, type KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, File, Folder, Link2 } from 'lucide-react'
-import type { z } from 'zod'
 import { api } from '../lib/api/client'
-import { StorageList } from '../lib/api/types'
-import { encPath, fileLinkToDirRedirect, parseS3Path } from '../lib/route'
+import { fileLinkToDirRedirect, storageDirectoryHref } from '../lib/route'
+import { findOpenTarget, readS3PathInput, type S3PathListing } from '../lib/s3PathJump'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -25,34 +24,37 @@ interface Props {
   connectionId: string
 }
 
-type ListData = z.infer<typeof StorageList>
-
 interface State {
   raw: string
   loading: boolean
   error: string | null
+  // s3://bucket/key としても Web URL としても読めない入力。打っている途中 (`s3:/` など) に
+  // 毎回出さないよう、検索と同じだけ待ってから立てる。
+  unreadable: boolean
   // 直近で成功した listing と、その時の bucket / prefix (表示名の相対計算に使う)。
-  result: { bucket: string; prefix: string; data: ListData } | null
+  result: S3PathListing | null
 }
 
 type Action =
   | { type: 'setRaw'; raw: string }
   | { type: 'startSearch' }
-  | { type: 'searchOk'; bucket: string; prefix: string; data: ListData }
+  | { type: 'searchOk'; listing: S3PathListing }
   | { type: 'searchErr'; error: string }
   | { type: 'clear' }
+  | { type: 'markUnreadable' }
   | { type: 'resetForConn' }
 
-const initial: State = { raw: '', loading: false, error: null, result: null }
+const initial: State = { raw: '', loading: false, error: null, unreadable: false, result: null }
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case 'setRaw':       return { ...s, raw: a.raw }
-    case 'startSearch':  return { ...s, loading: true, error: null }
-    case 'searchOk':     return { ...s, loading: false, error: null, result: { bucket: a.bucket, prefix: a.prefix, data: a.data } }
-    case 'searchErr':    return { ...s, loading: false, error: a.error, result: null }
-    case 'clear':        return { ...s, loading: false, error: null, result: null }
-    case 'resetForConn': return { raw: '', loading: false, error: null, result: null }
+    case 'setRaw':         return { ...s, raw: a.raw, unreadable: false }
+    case 'startSearch':    return { ...s, loading: true, error: null }
+    case 'searchOk':       return { ...s, loading: false, error: null, result: a.listing }
+    case 'searchErr':      return { ...s, loading: false, error: a.error, result: null }
+    case 'clear':          return { ...s, loading: false, error: null, result: null }
+    case 'markUnreadable': return { ...s, unreadable: true }
+    case 'resetForConn':   return initial
   }
 }
 
@@ -61,56 +63,70 @@ const SEARCH_DEBOUNCE_MS = 300
 export function S3PathPanel({ connectionId }: Props) {
   useLocale()
   const [state, dispatch] = useReducer(reducer, initial)
-  const { raw, loading, error, result } = state
+  const { raw, loading, error, unreadable, result } = state
   const navigate = useNavigate()
   const debounceRef = useRef<number | null>(null)
   const sessionRef = useRef(0)
+  // 末尾に / の無いパスで、一覧が届く前に Enter を押されたか。届いたときに移る先を確かめて移る。
+  const enterPendingRef = useRef(false)
 
   // connectionId 切替時に状態をリセット (別接続に同じ入力を引き継がない)。
   useEffect(() => {
     if (debounceRef.current != null) window.clearTimeout(debounceRef.current)
     sessionRef.current++
+    enterPendingRef.current = false
     dispatch({ type: 'resetForConn' })
   }, [connectionId])
 
+  // 画面を離れたあとに届いた一覧で、Enter の続きとして移らないよう、進行中の検索を捨てる。
   useEffect(() => () => {
     if (debounceRef.current != null) window.clearTimeout(debounceRef.current)
+    sessionRef.current++
   }, [])
 
-  const parsed = parseS3Path(raw)
-  // 末尾 `/` または bucket 直下 (prefix 空) は「実在ディレクトリ指定」とみなし、
-  // Enter / 「開く」で直接そのページへ遷移できる。末尾が `/` でない中途半端な
-  // prefix は前方一致の途中なので「開く」対象にしない。
-  const canOpenDirectly =
-    parsed != null && (parsed.prefix === '' || parsed.prefix.endsWith('/'))
-  const openHref = parsed
-    ? `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(parsed.bucket)}/${encPath(parsed.prefix)}`
-    : null
+  const input = readS3PathInput(raw, window.location.origin)
+  const openTarget = findOpenTarget({ connectionId, input, listing: result, listingFailed: error !== null })
 
   const onChange = (next: string) => {
     dispatch({ type: 'setRaw', raw: next })
     if (debounceRef.current != null) window.clearTimeout(debounceRef.current)
-    const p = parseS3Path(next)
-    if (!p) { dispatch({ type: 'clear' }); return }
-    dispatch({ type: 'startSearch' })
+    // 前の入力の検索が後から届いても、今の入力の結果として出さない。
     const sid = ++sessionRef.current
+    enterPendingRef.current = false
+    const nextInput = readS3PathInput(next, window.location.origin)
+    if (nextInput.kind !== 's3') {
+      dispatch({ type: 'clear' })
+      if (nextInput.kind === 'unreadable') {
+        debounceRef.current = window.setTimeout(() => dispatch({ type: 'markUnreadable' }), SEARCH_DEBOUNCE_MS)
+      }
+      return
+    }
+    const { bucket, prefix } = nextInput
+    dispatch({ type: 'startSearch' })
     debounceRef.current = window.setTimeout(() => {
-      api.list({ connectionId, bucket: p.bucket, prefix: p.prefix, recursive: false })
+      api.list({ connectionId, bucket, prefix, recursive: false })
         .then(data => {
           if (sessionRef.current !== sid) return
-          dispatch({ type: 'searchOk', bucket: p.bucket, prefix: p.prefix, data })
+          const listing = { bucket, prefix, data }
+          dispatch({ type: 'searchOk', listing })
+          if (!enterPendingRef.current) return
+          enterPendingRef.current = false
+          const target = findOpenTarget({ connectionId, input: nextInput, listing, listingFailed: false })
+          if (target) navigate(target.href)
         })
         .catch((e: Error) => {
           if (sessionRef.current !== sid) return
+          enterPendingRef.current = false
           dispatch({ type: 'searchErr', error: e.message })
         })
     }, SEARCH_DEBOUNCE_MS)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && canOpenDirectly && openHref) {
-      navigate(openHref)
-    }
+    if (e.key !== 'Enter') return
+    if (openTarget) navigate(openTarget.href)
+    // 貼ってすぐ Enter を押すと一覧がまだ届いていない。届いたときに移る先を確かめる。
+    else if (loading) enterPendingRef.current = true
   }
 
   // 表示名: 入力 prefix の「最後の / まで」を剥がした相対パス (s3cmd ls 同様)。
@@ -140,13 +156,15 @@ export function S3PathPanel({ connectionId }: Props) {
           />
           {loading && <span className="muted nowrap">{translate('common.searching')}</span>}
         </div>
-        {canOpenDirectly && openHref && (
-          <Link to={openHref} className="s3-path-open">
+        {openTarget && (
+          <Link to={openTarget.href} className="s3-path-open">
             <ArrowRight size={14} aria-hidden="true" />
-            {translate('common.openPath', { value0: `${parsed!.bucket}/${parsed!.prefix}` })}
+            {translate('common.openPath', { value0: openTarget.label })}
           </Link>
         )}
       </div>
+
+      {unreadable && <p className="notice error">{translate('sPathPanel.enterAnS3PathOrAWebUrl')}</p>}
 
       {error && <p className="notice error">{localizeMessage(error)}</p>}
 
@@ -154,11 +172,17 @@ export function S3PathPanel({ connectionId }: Props) {
         <p className="muted s3-path-note">{translate('sPathPanel.noMatchingPaths')}</p>
       )}
 
+      {/* 一覧の下の端でなく上に出す。下に置くと 100 件を下まで送らないと目に入らない。 */}
+      {hasMore && (
+        <p className="muted s3-path-note">
+          {translate('sPathPanel.tooManyResultsEnterAMoreSpecificPath')}</p>
+      )}
+
       {result && (dirs.length > 0 || files.length > 0) && (
         <ul className="s3-path-results">
           {dirs.map(d => (
             <li key={d}>
-              <Link to={`/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(result.bucket)}/${encPath(d)}`}>
+              <Link to={storageDirectoryHref(connectionId, result.bucket, d)}>
                 <Folder size={15} aria-hidden="true" />
                 {relName(d)}
               </Link>
@@ -173,11 +197,6 @@ export function S3PathPanel({ connectionId }: Props) {
             </li>
           ))}
         </ul>
-      )}
-
-      {hasMore && (
-        <p className="muted s3-path-note">
-          {translate('sPathPanel.tooManyResultsEnterAMoreSpecificPath')}</p>
       )}
     </section>
   )
