@@ -476,11 +476,13 @@ td.row-actions .row-actions__buttons {
 .audit-label {
   white-space: nowrap;
 }
-/* 狭い画面の操作の列: 操作の下に、何についての操作かを小さく出す。 */
+/* 狭い画面の操作の列: 操作の下に、何についての操作かを小さく出す。名前の無い操作は
+   storage.capacity.scan.start のような区切りの無い名前のまま出るので、どこでも折り返して表を広げない。 */
 .audit-action {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-wrap: anywhere;
 }
 .audit-action__target {
   color: var(--muted);
