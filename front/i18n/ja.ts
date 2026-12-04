@@ -562,7 +562,7 @@ export const japaneseMessages = {
   "previewArchive.items": " 件 · ",
   "previewArchive.itemsPerPage": "表示件数",
   "previewArchive.theByteLimitHasBeenReachedNoMore": "バイト上限に到達しました。これ以降は読み込めません。",
-  "previewAudio.analyzing": "解析中…",
+  "previewAudio.analyzing": "解析中…（{value0}秒）",
   "previewAudio.couldNotDisplayWaveform": "波形を表示できません:",
   "previewAudio.couldNotFetchAudio": "音声を取得できません:",
   "previewAudio.fetchingAudio": "音声を取得中…",

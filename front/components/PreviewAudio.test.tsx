@@ -1,5 +1,6 @@
 import { MEDIA_META_FIXTURE } from '../lib/api/fixtures'
-import { render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewAudio } from './PreviewAudio'
 import { api } from '../lib/api/client'
@@ -33,10 +34,34 @@ describe('PreviewAudio', () => {
       cacheKey: 'ck', peaks: [[-1, 1]], durationSec: 3, sampleRate: 16000, hasSpectrogram: true, meta: MEDIA_META_FIXTURE,
     })
     render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" />)
-    expect(screen.getByText('解析中…')).toBeInTheDocument()
+    expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('slider', { name: '再生位置' })).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: /スペクトログラム/ })).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'スペクトログラム' })).toBeInTheDocument()
+  })
+
+  it('解析に時間がかかると、解析中の表示に経過秒が増えていく', () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.mediaAnalyze).mockReturnValue(new Promise(() => {}))
+      render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" />)
+      expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(screen.getByText('解析中…（3秒）')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('effect が走り直しても、中断した前の解析で解析中の表示が消えない', async () => {
+    // StrictMode は effect を 1 回捨てて走り直す (権限の読み込みでも同じことが起きる)。
+    vi.mocked(api.mediaAnalyze).mockImplementation(({ signal }) => new Promise((_, reject) => {
+      signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    }))
+    render(<StrictMode><PreviewAudio connectionId="c" bucket="b" k="a.wav" /></StrictMode>)
+    await act(async () => { await Promise.resolve() })
+    expect(api.mediaAnalyze).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
   })
 
   it('hasSpectrogram が false ならスペクトログラム画像を出さない', async () => {
@@ -93,7 +118,7 @@ describe('PreviewAudio', () => {
 
     rerender(<PreviewAudio key="b" connectionId="c" bucket="b" k="b.wav" />)
     expect(screen.queryByRole('slider', { name: '再生位置' })).not.toBeInTheDocument()
-    expect(screen.getByText('解析中…')).toBeInTheDocument()
+    expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
     expect(api.mediaAnalyze).toHaveBeenCalledTimes(2)
     expect(api.mediaAnalyze).toHaveBeenLastCalledWith(
       expect.objectContaining({ connectionId: 'c', bucket: 'b', key: 'b.wav', entryPath: undefined }),
@@ -108,7 +133,7 @@ describe('PreviewAudio', () => {
     const { container } = render(<PreviewAudio connectionId="c" bucket="b" k="shard.tar" entryPath="u1.wav" />)
     await waitFor(() => expect(container.querySelector('audio')).toHaveAttribute('src', expect.stringContaining('/preview/tar-entry')))
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/preview/tar-entry'), expect.objectContaining({ method: 'HEAD' }))
-    await waitFor(() => expect(screen.queryByText('解析中…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(/解析中…/)).not.toBeInTheDocument())
   })
 
   it('圧縮tarの取得中は「音声を取得中…」を表示する', () => {

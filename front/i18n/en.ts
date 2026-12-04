@@ -564,7 +564,7 @@ export const englishMessages = {
   "previewArchive.items": " items · ",
   "previewArchive.itemsPerPage": "Items per page",
   "previewArchive.theByteLimitHasBeenReachedNoMore": "The byte limit has been reached. No more data can be loaded.",
-  "previewAudio.analyzing": "Analyzing…",
+  "previewAudio.analyzing": "Analyzing… ({value0}s)",
   "previewAudio.couldNotDisplayWaveform": "Could not display waveform:",
   "previewAudio.couldNotFetchAudio": "Could not fetch audio:",
   "previewAudio.fetchingAudio": "Fetching audio…",

@@ -4,6 +4,7 @@ import { api } from '../lib/api/client'
 import type { MediaAnalyze } from '../lib/api/types'
 import { formatAudioInfoLines } from '../lib/audioInfo'
 import { useAudioSrc } from '../lib/useAudioSrc'
+import { useElapsedSeconds } from '../lib/useElapsedSeconds'
 import { Waveform } from './Waveform'
 import { useCapabilities } from '../lib/useCapabilities'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -52,9 +53,12 @@ export function PreviewAudio({ connectionId, bucket, k, entryPath }: Props) {
       .catch((e: unknown) => {
         if (!ctl.signal.aborted) setError((e as Error).message)
       })
-      .finally(() => setAnalyzing(false))
+      // 中断した古い呼び出しで「解析中」を消さない。権限の読み込みなどで effect が
+      // 走り直すと、新しい呼び出しがまだ動いているのに経過の表示が消えてしまう。
+      .finally(() => { if (!ctl.signal.aborted) setAnalyzing(false) })
     return () => ctl.abort()
   }, [connectionId, bucket, k, entryPath, caps.audioInfo])
+  const analyzingSeconds = useElapsedSeconds(analyzing && caps.audioInfo)
 
   // 再生ヘッド追従 (rAF)。timeupdate はイベント間隔が粗く波形上でカクつく。
   useEffect(() => {
@@ -84,7 +88,9 @@ export function PreviewAudio({ connectionId, bucket, k, entryPath }: Props) {
       {src && <audio ref={audioRef} src={src} controls preload="metadata" />}
       {/* analyzing は初期値 true のまま据え置く (effect 内の同期 setState は
           react-hooks/set-state-in-effect に引っかかる) ので、権限側で出し分ける。 */}
-      {analyzing && caps.audioInfo && <p className="muted">{translate('previewAudio.analyzing')}</p>}
+      {analyzing && caps.audioInfo && (
+        <p className="muted">{translate('previewAudio.analyzing', { value0: analyzingSeconds })}</p>
+      )}
       {error && <p className="preview-error">{translate('previewAudio.couldNotDisplayWaveform')}{' '}{localizeMessage(error)}</p>}
       {(showWaveform || showSpectrogram) && (
         <div className="preview-audio-timeline">
