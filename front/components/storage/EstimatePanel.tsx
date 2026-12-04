@@ -25,8 +25,8 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
-  /** 未走査だったときに内訳タブ (走査ボタンのある側) へ戻す。 */
-  onNeedScan: () => void
+  /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。 */
+  onStartScan: () => void
 }
 
 /** 単価の更新ジョブを待つポーリング間隔と上限 (= 最長 60 秒待つ)。 */
@@ -154,7 +154,7 @@ function CandidateRow({ c, expanded, onToggle }: {
   )
 }
 
-export function EstimatePanel({ connectionId, bucket, prefix, onNeedScan }: Props) {
+export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Props) {
   useLocale()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [openId, setOpenId] = useState<string | null>(null)
@@ -234,7 +234,7 @@ export function EstimatePanel({ connectionId, bucket, prefix, onNeedScan }: Prop
   if (state.kind === 'unscanned') {
     return (
       <div className="state-message">
-        {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}<button type="button" className="button small" onClick={onNeedScan}>{translate('common.scan')}</button>
+        {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}<button type="button" className="button small" onClick={onStartScan}>{translate('common.scan')}</button>
       </div>
     )
   }

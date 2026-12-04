@@ -269,7 +269,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
               connectionId={connectionId}
               bucket={bucket}
               prefix={prefix}
-              onNeedScan={() => setTab('breakdown')}
+              onStartScan={() => { start(); setTab('breakdown') }}
             />
           </div>
         ) : (

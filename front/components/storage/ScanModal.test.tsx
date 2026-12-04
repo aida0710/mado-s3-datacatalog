@@ -205,17 +205,20 @@ describe('ScanModal — 移送の見積もりタブ', () => {
     expect(screen.queryByRole('button', { name: '再走査' })).toBeNull()
   })
 
-  it('見積もりタブから走査へ戻れる', async () => {
+  // 同じ「走査する」が、見積もりタブでは内訳タブへ移るだけ、という食い違いを作らない。
+  it('見積もりタブの「走査する」で走査が始まり、内訳タブに進み具合が出る', async () => {
     mock(api.latestScan).mockResolvedValue(null)
     mock(api.estimate).mockResolvedValue(null)
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 700 } })
 
     const user = userEvent.setup()
     render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
     await user.click(await screen.findByRole('tab', { name: '移送の見積もり' }))
-    // 未走査なので EstimatePanel が誘導を出す。
     await user.click(await screen.findByRole('button', { name: '走査する' }))
 
-    // 内訳タブに戻り、そこの走査ボタンが押せる状態になる。
-    expect(await screen.findByText(/まだ走査していません/)).toBeInTheDocument()
+    expect(api.startScan).toHaveBeenCalledWith('c1', 'b1', 'p/')
+    expect(await screen.findByRole('tab', { name: '内訳', selected: true })).toBeInTheDocument()
+    expect(await screen.findByText('走査済み')).toBeInTheDocument()
   })
 })

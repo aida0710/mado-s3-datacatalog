@@ -54,11 +54,11 @@ function estimate(candidates: TransferCandidate[], over: Partial<TransferEstimat
   }
 }
 
-function renderPanel(onNeedScan = vi.fn()) {
+function renderPanel(onStartScan = vi.fn()) {
   return {
-    onNeedScan,
+    onStartScan,
     ...render(
-      <EstimatePanel connectionId="src" bucket="b" prefix="d/" onNeedScan={onNeedScan} />,
+      <EstimatePanel connectionId="src" bucket="b" prefix="d/" onStartScan={onStartScan} />,
     ),
   }
 }
@@ -107,13 +107,13 @@ describe('EstimatePanel', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('走査していなければ走査へ誘導する', async () => {
+  it('走査していなければ、走査を始めるボタンを出す', async () => {
     vi.mocked(api.estimate).mockResolvedValue(null)
-    const { onNeedScan } = renderPanel()
+    const { onStartScan } = renderPanel()
 
     const button = await screen.findByRole('button', { name: '走査する' })
     await userEvent.click(button)
-    expect(onNeedScan).toHaveBeenCalled()
+    expect(onStartScan).toHaveBeenCalled()
   })
 
   it('現在地は先頭に出て印が付く', async () => {
