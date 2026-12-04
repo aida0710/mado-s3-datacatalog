@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -49,7 +49,8 @@ describe('TopBar', () => {
     await user.click(screen.getByRole('menuitem', { name: 'サインアウト' }))
     expect(logout).toHaveBeenCalledOnce()
     // 次にログインした人が、前の人の見ていた画面へ入らないよう、ホームへ移す。
-    expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/)
+    // 画面を移すのは logout の完了のあとなので、移るまで待つ。
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/))
   })
 
   it('サインアウトに失敗したら、画面を移さずに失敗を伝える', async () => {
