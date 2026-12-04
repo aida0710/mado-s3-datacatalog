@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EstimatePanel } from './EstimatePanel'
 import { api } from '../../lib/api/client'
+import { AuthContext } from '../../lib/auth-context'
+import { AUTH_FIXTURE } from '../../lib/auth-fixture'
 import type { TransferCandidate, TransferEstimate } from '../../lib/api/types'
 
 vi.mock('../../lib/api/client', () => ({
@@ -128,6 +131,40 @@ describe('EstimatePanel', () => {
     // 月額が高くても現在地が先。
     const rows = screen.getAllByRole('button', { expanded: false })
     expect(rows[0]).toHaveTextContent('onprem-s3')
+  })
+
+  // 接続はクラスを 1 つしか持たないので、現在地への移送は今のまま置くことと同じ。
+  it('現在地の行は所要時間と初期費用を出さず、今のまま置いた場合の月額だけを出す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([
+      candidate({ connectionId: 'src', name: 'onprem-s3', sameConnection: true, monthlyUsd: 99 }),
+    ]))
+    renderPanel()
+
+    const row = (await screen.findByText('onprem-s3')).closest('tr')!
+    expect(within(row).getByText('今のまま置いた場合')).toBeInTheDocument()
+    expect(within(row).getAllByText('—')).toHaveLength(2)
+    expect(within(row).getByText('$99.00')).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { expanded: false }))
+    expect(screen.queryByText('移動元から出す (egress)')).toBeNull()
+    expect(screen.getByText('課金対象 40.0 TiB')).toBeInTheDocument()
+  })
+
+  it('移動元のプロバイダ名を括弧で包まずに添える', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
+    renderPanel()
+    expect(await screen.findByText(/^移動元 onprem-s3 · /)).toBeInTheDocument()
+  })
+
+  it('接続を管理できる人には、脚注の帯域設定の場所を Connections へのリンクにする', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
+    render(
+      <AuthContext.Provider value={AUTH_FIXTURE}>
+        <MemoryRouter>
+          <EstimatePanel connectionId="src" bucket="b" prefix="d/" onStartScan={vi.fn()} />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    expect(await screen.findByRole('link', { name: 'Settings → Connections' })).toHaveAttribute('href', '/settings/connections')
   })
 
   it('残りは月額の安い順に並ぶ', async () => {

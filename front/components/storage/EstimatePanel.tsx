@@ -11,12 +11,15 @@
 //   決めると桁を間違える。AWS から 40TB 出すと、置き続けるより高くつくことがある。
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Info, OctagonAlert, TriangleAlert } from 'lucide-react'
 import { api } from '../../lib/api/client'
 import type { EstimateWarning, TransferCandidate, TransferEstimate } from '../../lib/api/types'
 import { groupTransferWarnings } from '../../lib/transferWarningGroups'
 import { fmtCacheAge, fmtCount, fmtDurationRange, fmtSize, fmtUsd } from '../../lib/format'
+import { useAuth } from '../../lib/auth-context'
 import { localizeMessage } from '../../i18n/localizeMessage'
+import { TranslatedMessage } from '../../i18n/TranslatedMessage'
 import { pricingNoteMessage, transferWarningMessage } from '../../i18n/noticeMessages'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -29,6 +32,12 @@ interface Props {
   /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。 */
   onStartScan: () => void
 }
+
+/** 現在地の行の、移さないので値の無い欄。 */
+const NOT_APPLICABLE = '—'
+
+/** 帯域を設定する画面の場所。区画の名前は日本語の画面でも英語のまま出す。 */
+const CONNECTIONS_SETTINGS_PATH = 'Settings → Connections'
 
 /** 単価の更新ジョブを待つポーリング間隔と上限 (= 最長 60 秒待つ)。 */
 const REFRESH_POLL_MS = 1000
@@ -117,6 +126,7 @@ function CandidateRow({ c, expanded, onToggle }: {
                 {c.sameConnection && <span className="status-badge status-neutral">{translate('estimatePanel.currentLocation')}</span>}
               </span>
             </button>
+            {c.sameConnection && <span className="muted est-current-note">{translate('estimatePanel.ifYouKeepItHere')}</span>}
             {warnings.blocking.length > 0 && (
               <span className="status-badge status-danger">{translate('estimatePanel.insufficientCapacity')}</span>
             )}
@@ -129,10 +139,12 @@ function CandidateRow({ c, expanded, onToggle }: {
             )}
           </div>
         </td>
+        {/* 接続はクラスを 1 つしか持たないので、現在地への「移送」は今のまま置くことと同じ。
+            移さないので所要時間と初期費用は出さず、月額だけを比べる基準にする。 */}
         <td className="numeric mono">
-          {fmtDurationRange(c.durationSec.optimistic, c.durationSec.pessimistic)}
+          {c.sameConnection ? NOT_APPLICABLE : fmtDurationRange(c.durationSec.optimistic, c.durationSec.pessimistic)}
         </td>
-        <td className="numeric mono">{fmtUsd(c.upfront.total)}</td>
+        <td className="numeric mono">{c.sameConnection ? NOT_APPLICABLE : fmtUsd(c.upfront.total)}</td>
         <td className="numeric mono">{fmtUsd(c.monthlyUsd)}</td>
       </tr>
 
@@ -141,18 +153,18 @@ function CandidateRow({ c, expanded, onToggle }: {
           <td colSpan={4}>
             <WarningList warnings={warnings.blocking} kind="blocking" />
             <dl className="est-costs">
-              <CostRow
-                label={translate('estimatePanel.sourceEgress')}
-                value={c.upfront.egress}
-                note={c.sameConnection ? translate('estimatePanel.noNetworkTransferWithinTheSameConnection') : undefined}
-              />
-              <CostRow label={translate('estimatePanel.retrieval')} value={c.upfront.retrieval} />
-              <CostRow label={translate('estimatePanel.getRequests')} value={c.upfront.getRequests} />
-              <CostRow
-                label={translate('estimatePanel.putRequests')}
-                value={c.upfront.putRequests}
-                note={translate('estimatePanel.requests', { value0: fmtCount(c.putRequestCount) })}
-              />
+              {!c.sameConnection && (
+                <>
+                  <CostRow label={translate('estimatePanel.sourceEgress')} value={c.upfront.egress} />
+                  <CostRow label={translate('estimatePanel.retrieval')} value={c.upfront.retrieval} />
+                  <CostRow label={translate('estimatePanel.getRequests')} value={c.upfront.getRequests} />
+                  <CostRow
+                    label={translate('estimatePanel.putRequests')}
+                    value={c.upfront.putRequests}
+                    note={translate('estimatePanel.requests', { value0: fmtCount(c.putRequestCount) })}
+                  />
+                </>
+              )}
               <CostRow
                 label={translate('estimatePanel.monthlyCost')}
                 value={c.monthlyUsd}
@@ -176,6 +188,8 @@ function CandidateRow({ c, expanded, onToggle }: {
 
 export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Props) {
   useLocale()
+  const auth = useAuth()
+  const canManageConnections = auth.user?.permissions.includes('connections:manage') ?? false
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [openId, setOpenId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -281,7 +295,8 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
         </span>
         <span className="muted">
           {translate('estimatePanel.source')}{' '}{source.name}
-          {source.provider !== 'aws' && translate('common.parenthetical', { value0: PROVIDER_LABELS[source.provider] })}
+          {/* プロバイダの表示名は括弧を含むことがあるので、括弧で包まずに区切る。 */}
+          {source.provider !== 'aws' && ` · ${PROVIDER_LABELS[source.provider]}`}
         </span>
       </div>
 
@@ -349,7 +364,15 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
       </details>
 
       <p className="muted est-note">
-        {translate('estimatePanel.durationIsEstimatedFromEachConnectionSBandwidth')}</p>
+        <TranslatedMessage
+          message="estimatePanel.durationIsEstimatedFromEachConnectionSBandwidth"
+          values={{
+            value0: canManageConnections
+              ? <Link to="/settings/connections">{CONNECTIONS_SETTINGS_PATH}</Link>
+              : CONNECTIONS_SETTINGS_PATH,
+          }}
+        />
+      </p>
     </div>
   )
 }

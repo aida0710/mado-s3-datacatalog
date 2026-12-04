@@ -670,6 +670,12 @@ tr.selected .storage-meter {
   align-items: center;
   gap: 4px 12px;
 }
+/* 現在地の行の「今のまま置いた場合」。名前の下に、開閉の印の幅 (14px + 隙間 6px) だけ下げて出す。 */
+.est-current-note {
+  flex-basis: 100%;
+  padding-left: 20px;
+  font-size: var(--font-size-sm);
+}
 .est-warn {
   display: inline-flex;
   align-items: center;
