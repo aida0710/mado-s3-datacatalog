@@ -180,6 +180,13 @@ describe('CapacityMetricsPage', () => {
     expect(failure).toHaveTextContent('could not list buckets')
   })
 
+  it('接続に容量の上限があれば、合計に上限と使用率を添え、超えたら警告の色にする', async () => {
+    mount({ overview: { capacityBytes: 2048 } })
+    const total = (await screen.findByText('/ 上限 2.0 KiB（195%）')).closest('dd')!
+    expect(total).toHaveTextContent('3.9 KiB')
+    expect(total).toHaveClass('capacity-over-limit')
+  })
+
   it('閲覧userには設定導線と強制計測を表示しない', async () => {
     mount({ permissions: ['storage:read'] })
     await screen.findByRole('heading', { name: 'archive' })

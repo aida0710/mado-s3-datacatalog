@@ -135,7 +135,11 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
 
       {overview && (
         <dl className="capacity-summary">
-          <Metric label={translate('capacityMetricsPage.totalBucketCapacity')} value={measuredCount ? fmtSize(totalBytes) : '—'} />
+          <Metric
+            label={translate('capacityMetricsPage.totalBucketCapacity')}
+            value={measuredCount ? fmtSize(totalBytes) : '—'}
+            limit={measuredCount && overview.capacityBytes !== null ? { usedBytes: totalBytes, capacityBytes: overview.capacityBytes } : undefined}
+          />
           <Metric label={translate('capacityMetricsPage.totalBucketObjectCount')} value={measuredCount ? fmtCount(totalObjects) : '—'} />
           <Metric label={translate('capacityMetricsPage.measurementCoverage')} value={translate('capacityMetricsPage.buckets', { value0: fmtCount(measuredCount), value1: fmtCount(bucketCount) })} />
         </dl>
@@ -340,13 +344,28 @@ function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob }
   )
 }
 
-/** 見出しの下の合計。数字は h2 程度の大きさで出す。 */
-function Metric({ label, value }: { label: string; value: string }) {
+/** 見出しの下の合計。数字は h2 程度の大きさで出す。接続に容量の上限があれば、上限と使用率を添える。 */
+function Metric({ label, value, limit }: {
+  label: string
+  value: string
+  limit?: { usedBytes: number; capacityBytes: number }
+}) {
   useLocale()
+  const overLimit = limit !== undefined && limit.usedBytes > limit.capacityBytes
   return (
     <div>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd className={overLimit ? 'capacity-over-limit' : undefined}>
+        {value}
+        {limit && (
+          <small className="capacity-limit">
+            {translate('capacityMetricsPage.ofCapacityLimit', {
+              value0: fmtSize(limit.capacityBytes),
+              value1: Math.round((limit.usedBytes / limit.capacityBytes) * 100),
+            })}
+          </small>
+        )}
+      </dd>
     </div>
   )
 }

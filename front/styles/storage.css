@@ -1009,6 +1009,17 @@ tr.est-detail:hover > td {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+/* 接続の容量の上限と使用率。上限を超えたら合計ごと警告の色にする。 */
+.capacity-limit {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+.capacity-over-limit,
+.capacity-over-limit .capacity-limit {
+  color: var(--status-attention-text);
+}
 /* 期間の切り替えと定期計測の設定 (一覧の上の帯と同じ灰色の帯)。 */
 .capacity-toolbar {
   display: flex;

@@ -218,6 +218,7 @@ export const japaneseMessages = {
   "capacityMetricsPage.measurementFinished": "計測が終わりました。",
   "capacityMetricsPage.measuring": "計測中…",
   "capacityMetricsPage.nextRun": "次回 {value0}",
+  "capacityMetricsPage.ofCapacityLimit": "/ 上限 {value0}（{value1}%）",
   "capacityMetricsPage.periodicMeasurementsStopped": "定期計測は停止中",
   "capacityMetricsPage.refreshView": "表示を更新",
   "capacityMetricsPage.scanProgress": "現在 {value0} · {value1} オブジェクト目 · 残り {value2} バケット",

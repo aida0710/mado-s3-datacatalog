@@ -220,6 +220,7 @@ export const englishMessages = {
   "capacityMetricsPage.measurementFinished": "Measurement finished.",
   "capacityMetricsPage.measuring": "Measuring…",
   "capacityMetricsPage.nextRun": "next run {value0}",
+  "capacityMetricsPage.ofCapacityLimit": "/ limit {value0} ({value1}%)",
   "capacityMetricsPage.periodicMeasurementsStopped": "Periodic measurements stopped",
   "capacityMetricsPage.refreshView": "Refresh view",
   "capacityMetricsPage.scanProgress": "{value0} · Objects scanned: {value1} · Buckets remaining: {value2}",
