@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react'
-import {createPortal} from 'react-dom'
+import {createPortal, flushSync} from 'react-dom'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {Gauge, Tags} from 'lucide-react'
 import {api} from '../lib/api/client'
@@ -131,17 +131,27 @@ export default function StorageIndex({connectionId}: Props) {
         setBucketTags(prev => ({ ...prev, [bucketName]: tagIds }))
     }, [])
 
+    // 使用中を切り替えると、行が別の表へ移ってチェックボックスが作り直され、フォーカスが
+    // body へ落ちる。チェックボックスにフォーカスがあったときは、移った先の同じバケットのものへ戻す。
+    // 失敗して元の表へ戻すときに、ほかへ移ったフォーカスを奪わないよう、チェックボックスにあったときだけにする。
+    const moveBucketBetweenSections = (nextFavorites: Set<string>, bucketName: string) => {
+        const checkboxId = inUseCheckboxId(bucketName)
+        const hadFocus = document.activeElement?.id === checkboxId
+        flushSync(() => setLoadedFavorites(nextFavorites))
+        if (hadFocus) document.getElementById(checkboxId)?.focus()
+    }
+
     const toggleFavorite = async (name: string) => {
         const isFav = favorites.has(name)
         const next = new Set(favorites)
         if (isFav) next.delete(name)
         else next.add(name)
-        setLoadedFavorites(next)
+        moveBucketBetweenSections(next, name)
         try {
             if (isFav) await api.removeFavorite(connectionId, name)
             else await api.addFavorite(connectionId, name)
         } catch (e) {
-            setLoadedFavorites(favorites)
+            moveBucketBetweenSections(favorites, name)
             setLoadError({connectionId, message: (e as Error).message})
         }
     }
@@ -153,6 +163,7 @@ export default function StorageIndex({connectionId}: Props) {
     for (const b of buckets) {
         (favorites.has(b.name) ? favoriteRows : otherRows).push(b)
     }
+    const hasBucketsInUse = favoriteRows.length > 0
 
     // タグ検索は ?view=tags で表現する。固定セグメント
     // (/storage/:connectionId/tags) にすると "tags" という名前のバケットが
@@ -228,14 +239,19 @@ export default function StorageIndex({connectionId}: Props) {
                 <p className="state-message">{translate('common.noBucketsFound')}</p>
             )}
 
-            {favoriteRows.length > 0 && (
+            {hasBucketsInUse && (
                 <BucketSection title={translate('storageIndex.bucketsInUse')}>
                     {favoriteRows.map(b => bucketRow(b, true))}
                 </BucketSection>
             )}
 
+            {/* 使用中が 0 件のときに「その他の」と書くと、何に対するその他か分からない。
+                そのときは「バケット」とし、チェックすると上にまとまることと、チェックが全員で共有されることを添える。 */}
             {otherRows.length > 0 && (
-                <BucketSection title={translate('storageIndex.otherBuckets')}>
+                <BucketSection
+                    title={translate(hasBucketsInUse ? 'storageIndex.otherBuckets' : 'storageIndex.buckets')}
+                    note={hasBucketsInUse ? undefined : translate('storageIndex.checkInUseToGroupBucketsAtTheTop')}
+                >
                     {otherRows.map(b => bucketRow(b, false))}
                 </BucketSection>
             )}
@@ -244,18 +260,20 @@ export default function StorageIndex({connectionId}: Props) {
 }
 
 /** バケットの表 1 つ分 (見出し + 共通の表)。使っているもの・その他で 2 つ並ぶ。 */
-function BucketSection({title, children}: { title: string; children: ReactNode }) {
+function BucketSection({title, note, children}: { title: string; note?: string; children: ReactNode }) {
   useLocale()
     return (
         <section className="bucket-section">
             <div className="section-heading">
                 <h2>{title}</h2>
             </div>
+            {note && <p className="muted bucket-section-note">{note}</p>}
             <div className="table-scroll">
                 <table className="bucket-table">
                     <thead>
                     <tr>
-                        <th scope="col" className="bucket-col-use"><span className="sr-only">{translate('storageIndex.inUse')}</span></th>
+                        {/* 行を選ぶチェックに見えないよう、何のチェックかを見出しに出す。 */}
+                        <th scope="col" className="bucket-col-use">{translate('storageIndex.inUse')}</th>
                         <th scope="col">{translate('common.bucket')}</th>
                         <th scope="col" className="bucket-col-date">{translate('storageIndex.createdAt')}</th>
                         <th scope="col" className="bucket-col-actions"><span className="sr-only">{translate('common.actions')}</span></th>
@@ -266,6 +284,11 @@ function BucketSection({title, children}: { title: string; children: ReactNode }
             </div>
         </section>
     )
+}
+
+/** 使用中のチェックボックスの id。表を移ったあとにフォーカスを戻す先を探すのにも使う。 */
+function inUseCheckboxId(bucketName: string): string {
+    return `use-${bucketName}`
 }
 
 // 行の中で、それ自身の操作を持つもの (とその列)。ここを押したときは行を開かない。
@@ -282,7 +305,7 @@ function BucketTableRow({
   useLocale()
     const navigate = useNavigate()
     const [pickerOpen, setPickerOpen] = useState(false)
-    const checkboxId = `use-${bucket.name}`
+    const checkboxId = inUseCheckboxId(bucket.name)
     const tags = tagsEnabled ? allTags.filter(t => tagIds.includes(t.id)) : []
     // バケット直下を指す URL。パンくず (prefix='') と同じ形に揃えるので
     // S3 URL は末尾スラッシュ付き `s3://<bucket>/` になる。
