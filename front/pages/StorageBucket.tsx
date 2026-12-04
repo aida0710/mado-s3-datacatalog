@@ -6,6 +6,7 @@ import { StorageBrowser } from '../components/StorageBrowser'
 import { ReadmeView } from '../components/ReadmeView'
 import { PreviewDrawer } from '../components/PreviewDrawer'
 import { StorageLocationUnavailable } from '../components/storage/StorageLocationUnavailable'
+import { isRetryable } from '../components/storage/listingFailure'
 import type { LocationListing } from '../components/storage/locationListing'
 import { fileLinkToDirRedirect } from '../lib/route'
 import { useDrawerResize } from '../lib/useDrawerResize'
@@ -35,9 +36,10 @@ export default function StorageBucket({ connectionId }: Props) {
   // この場所を開けない失敗 (バケットが無い、キーが通らないなど) なら、README・検索・一覧をまとめて
   // 1 つの案内に置き換える。どれも同じ理由で失敗するので、同じ文を何度も並べない。
   const locationFailure = listing?.kind === 'unavailable' ? listing.failure : null
-  // 一覧の 1 ページ目を読めない (S3 が止まっているなど) 間は README を出さない。README も同じ理由で
-  // 失敗し、一覧の再試行つきのエラーと同じ文が 2 つ並ぶ。一覧の再試行で読めたら README も読み直す。
-  const listingFailed = listing?.kind === 'failed'
+  // 一覧の 1 ページ目が S3 の停止など再試行で直りうる理由で読めない間は、README を出さない。README も
+  // 同じ理由で失敗し、一覧の再試行つきのエラーと同じ文が 2 つ並ぶ。一覧の再試行で読めたら README も読み直す。
+  // 一覧だけが止められている (4xx) なら README は読めるので残す。
+  const listingFailed = listing?.kind === 'failed' && isRetryable(listing.failure)
   // S3 では空のディレクトリと存在しないパスを区別できない。オブジェクトが無い場所では README を作らせない
   // (打ち間違えた URL に README を作らないため)。一覧を読み終えるまでは分からないので undefined。
   const directoryIsEmpty = listing?.kind === 'listed' ? listing.isEmpty : undefined

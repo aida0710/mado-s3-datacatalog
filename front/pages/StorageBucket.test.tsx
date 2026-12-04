@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -157,9 +157,21 @@ describe('StorageBucket - S3 が止まっているとき', () => {
     renderBucket('/storage/c1/b1/voice/')
 
     const retryButton = await screen.findByRole('button', { name: '再試行' })
-    expect(screen.queryByRole('region', { name: 'README' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'README' })).toBeNull())
     await user.click(retryButton)
     expect(await screen.findByRole('region', { name: 'README' })).toBeInTheDocument()
+  })
+})
+
+describe('StorageBucket - 一覧だけが止められているとき', () => {
+  // 送り直しても同じ答えになる失敗は一覧だけの事情で、README は読める。
+  it('一覧が 4xx で失敗しても、README は出す', async () => {
+    listMock.mockRejectedValue(new ApiError({ status: 403, code: 'capability_disabled', message: '"List" is disabled for this connection' }))
+    renderBucket('/storage/c1/b1/voice/')
+    expect(await screen.findByText('"List" is disabled for this connection')).toBeInTheDocument()
+    // 一覧が親へ知らせる effect を流し終えてから確かめる。
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(screen.getByRole('region', { name: 'README' })).toBeInTheDocument()
   })
 })
 
