@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
@@ -23,6 +23,8 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   const [params, setParams] = useSearchParams()
   const parsedDays = Number(params.get('days'))
   const days = DAYS.includes(parsedDays as typeof DAYS[number]) ? parsedDays : 90
+  // バケットの直下の「容量メトリクスを見る」から来たときのバケット。そのカードへ移って枠で示す。
+  const focusedBucket = params.get('bucket')
   const [overview, setOverview] = useState<CapacityOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [scanning, setScanning] = useState(false)
@@ -90,8 +92,8 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
     setParams(previous => {
       const next = new URLSearchParams(previous)
       next.set('view', 'capacity')
+      // 期間を替えても、見に来たバケットは同じなので bucket は残す。
       next.set('days', String(value))
-      next.delete('bucket')
       return next
     })
   }
@@ -209,6 +211,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
               days={days}
               intervalSeconds={overview.tracking.intervalSeconds}
               scanJob={activeByBucket.get(bucket.bucket)}
+              focused={bucket.bucket === focusedBucket}
             />
           ))}
         </div>
@@ -288,18 +291,24 @@ function ScanActivity({ jobs, now }: { jobs: CapacityScanJob[]; now: number }) {
   )
 }
 
-function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob }: {
+function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob, focused }: {
   connectionId: string
   history: CapacityBucketHistory
   days: number
   intervalSeconds: number
   scanJob?: CapacityScanJob
+  /** URL の bucket で指されたカード。開いたときに 1 度だけそこまで移る。 */
+  focused: boolean
 }) {
   useLocale()
+  const article = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focused) article.current?.scrollIntoView?.({ block: 'start' })
+  }, [focused])
   const latest = history.points.at(-1)
   const previous = history.points.at(-2)
   return (
-    <article className="capacity-bucket">
+    <article ref={article} className={focused ? 'capacity-bucket focused' : 'capacity-bucket'} aria-current={focused || undefined}>
       <div className="capacity-bucket-heading">
         <h3 title={history.bucket}>{history.bucket}</h3>
         <div className="capacity-bucket-actions">

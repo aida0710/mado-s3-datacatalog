@@ -1082,6 +1082,13 @@ tr.est-detail:hover > td {
   min-width: 0;
   padding: 14px 16px 16px;
   border: 1px solid var(--border);
+  /* 上の帯に隠れないよう、移ったときに少し余白を残す。 */
+  scroll-margin-top: 16px;
+}
+/* バケットの直下から見に来たカード。 */
+.capacity-bucket.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .capacity-bucket-heading {
   display: flex;

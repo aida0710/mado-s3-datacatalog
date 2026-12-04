@@ -2,7 +2,7 @@ import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixture
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import { AUTH_FIXTURE } from '../lib/auth-fixture'
 import { AuthContext } from '../lib/auth-context'
@@ -185,6 +185,21 @@ describe('CapacityMetricsPage', () => {
     const total = (await screen.findByText('/ 上限 2.0 KiB（195%）')).closest('dd')!
     expect(total).toHaveTextContent('3.9 KiB')
     expect(total).toHaveClass('capacity-over-limit')
+  })
+
+  it('URL で指されたバケットのカードへ移って枠で示し、期間を替えても残す', async () => {
+    // jsdom には scrollIntoView が無いので、このテストの間だけ置く。
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    onTestFinished(() => { Reflect.deleteProperty(Element.prototype, 'scrollIntoView') })
+    const user = userEvent.setup()
+    mount({ initialEntry: '/?view=capacity&bucket=unmeasured' })
+    const card = (await screen.findByRole('heading', { name: 'unmeasured' })).closest('article')!
+    expect(card).toHaveClass('focused')
+    expect(scrollIntoView.mock.contexts).toEqual([card])
+
+    await user.click(screen.getByRole('button', { name: '7日' }))
+    expect(screen.getByRole('heading', { name: 'unmeasured' }).closest('article')).toHaveClass('focused')
   })
 
   it('閲覧userには設定導線と強制計測を表示しない', async () => {
