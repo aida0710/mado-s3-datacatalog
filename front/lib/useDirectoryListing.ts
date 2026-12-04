@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
-import type { z } from 'zod'
 import { api } from './api/client'
-import type { StorageFile } from './api/types'
-
-type StorageFileEntry = z.infer<typeof StorageFile>
+import type { StorageFileEntry } from './api/types'
 
 /** 取得の対象。prefix はディレクトリに絞り込みの文字を足したもの (S3 の前方一致)。 */
 export interface DirectoryListingTarget {
