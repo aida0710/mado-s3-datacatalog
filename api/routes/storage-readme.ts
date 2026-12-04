@@ -9,7 +9,8 @@ import { z } from 'zod'
 import type { Pools } from '../db.js'
 import { getRequestPrincipal } from '../lib/rbac.js'
 import { principalEditor, principalUserId } from '../lib/principal-actor.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
+import { describeStorageLocation } from '../lib/audit-targets.js'
 import type { ResponseCache } from '../lib/storage-cache.js'
 import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
@@ -153,11 +154,14 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     return withReadmeWriteLock(`${connectionId}\0${bucket}\0${Key}`, async () => {
       // S3 I/O中はDB connectionを保持しない。同じobjectへのMado内のPUTだけを
       // 直列化し、本文が同じならS3・履歴・監査をいずれも増やさない。
+      // 監査の詳細に、前と後の大きさ (作成は前が無く、削除は後が無い) を残す。
+      let previousSizeBytes: number | null = null
       try {
         let currentBody: string | null = null
         let exists = true
         try {
           const current = await storage.send(new GetObjectCommand({ Bucket: bucket, Key }))
+          previousSizeBytes = current.ContentLength ?? null
           // 上限を超える今の README は、保存する本文 (上限以内) と同じではありえないので比べずに上書きする。
           currentBody = await readReadmeBody(current)
         } catch (e) {
@@ -179,6 +183,10 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
         })
         return c.json(apiError('storage_request_failed', 'storage request failed'), 500)
       }
+      describeAuditActivity(c, {
+        target: { displayName: await describeStorageLocation(deps.pools.ro, { connectionId, bucket, path: Key }) },
+        changes: [{ field: 'sizeBytes', label: 'サイズ (バイト)', before: previousSizeBytes, after: deleting ? null : buf.byteLength }],
+      })
 
       // README.md が一覧に現れる / 消えるので、S3 PUT直後にcacheを捨てる。
       await deps.cache.invalidateScope(connectionId, bucket, prefix)

@@ -2,7 +2,7 @@ import type { Hono } from 'hono'
 import type { Pools } from '../db.js'
 import type { JobStore } from '../lib/jobs.js'
 import type { CatalogSnapshot, PricingStore } from '../lib/pricing-store.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
 
 // 料金カタログの状態確認と更新 (spec: 2026-08-22-transfer-estimate-design.md)。
 //
@@ -12,6 +12,9 @@ import { markAuditNoChange } from '../lib/audit-activity.js'
 //     (複数人が同時に「更新」を押しても 1 本になる)
 
 export const PRICING_REFRESH_KIND = 'pricing.refresh'
+
+/** 監査の対象に出す名前。単価は AWS の料金表から取る。 */
+export const PRICING_CATALOG_NAME = 'AWS'
 
 /** カタログはこのアプリ全体で 1 つなので、対象を区別する必要がない。 */
 export const PRICING_REFRESH_DEDUP_KEY = 'global'
@@ -96,6 +99,7 @@ export function mountPricingRoutes(app: Hono, deps: PricingRoutesDeps): void {
       PRICING_REFRESH_KIND, PRICING_REFRESH_DEDUP_KEY, {},
     )
     if (!result.created) markAuditNoChange(c)
+    else describeAuditActivity(c, { target: { displayName: PRICING_CATALOG_NAME } })
     return c.json({ jobId: result.id })
   })
 }
