@@ -1,6 +1,7 @@
 import { MEDIA_META_FIXTURE } from '../lib/api/fixtures'
 import { StrictMode } from 'react'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ApiError } from '@mado/design-system/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewAudio } from './PreviewAudio'
 import { api } from '../lib/api/client'
@@ -197,5 +198,33 @@ describe('PreviewAudio', () => {
     expect(screen.getByText(/この接続では再生が無効です/)).toBeInTheDocument()
     expect(container.querySelector('audio')).toBeNull()
     await waitFor(() => expect(container.querySelector('.preview-audio-info')).toHaveTextContent('16 kHz'))
+  })
+
+  it('解析で対象が無いと分かったら、取得の失敗だけを出して onMissing を呼ぶ', async () => {
+    vi.mocked(api.mediaAnalyze).mockRejectedValue(
+      new ApiError({ status: 404, code: 'not_found', message: 'object not found: s3://b/gone.wav' }),
+    )
+    const onMissing = vi.fn()
+    const { container } = render(<PreviewAudio connectionId="c" bucket="b" k="gone.wav" onMissing={onMissing} />)
+    await waitFor(() => expect(screen.getByText('音声を取得できません: object not found: s3://b/gone.wav')).toBeInTheDocument())
+    expect(onMissing).toHaveBeenCalledOnce()
+    expect(container.querySelector('audio')).toBeNull()
+    expect(screen.queryByText(/波形を表示できません/)).not.toBeInTheDocument()
+  })
+
+  it('解析のほかの失敗は対象無しとして扱わない', async () => {
+    vi.mocked(api.mediaAnalyze).mockRejectedValue(new ApiError({ status: 422, message: 'ffmpeg failed to decode audio' }))
+    const onMissing = vi.fn()
+    render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" onMissing={onMissing} />)
+    await waitFor(() => expect(screen.getByText(/波形を表示できません/)).toBeInTheDocument())
+    expect(onMissing).not.toHaveBeenCalled()
+  })
+
+  it('音声を読み込めなかったら、0:00 の再生の部品を残さずに読み込めなかったと書く', async () => {
+    vi.mocked(api.mediaAnalyze).mockReturnValue(new Promise(() => {}))
+    const { container } = render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" />)
+    fireEvent.error(container.querySelector('audio')!)
+    expect(screen.getByText('音声を読み込めませんでした。')).toBeInTheDocument()
+    expect(container.querySelector('audio')).toBeNull()
   })
 })

@@ -564,6 +564,7 @@ export const japaneseMessages = {
   "previewArchive.theByteLimitHasBeenReachedNoMore": "バイト上限に到達しました。これ以降は読み込めません。",
   "previewAudio.analyzing": "解析中…（{value0}秒）",
   "previewAudio.couldNotDisplayWaveform": "波形を表示できません:",
+  "previewAudio.couldNotLoadAudio": "音声を読み込めませんでした。",
   "previewAudio.couldNotFetchAudio": "音声を取得できません:",
   "previewAudio.fetchingAudio": "音声を取得中…",
   "previewAudio.playbackDisabled": "この接続では再生が無効です。Settings → Connections で変更できます。",

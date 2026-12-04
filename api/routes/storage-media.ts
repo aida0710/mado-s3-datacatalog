@@ -44,7 +44,8 @@ export function mountStorageMediaRoutes(app: Hono, deps: StorageMediaDeps): void
         err.name === 'NoSuchKey' ||
         err.$metadata?.httpStatusCode === 404
       ) {
-        return c.json(apiError('not_found', 'not found'), 404)
+        // 共有 URL の先が消えたときに、何が無いのかを画面でそのまま読めるようにする。
+        return c.json(apiError('not_found', `object not found: s3://${bucket}/${key}`), 404)
       }
       throw e
     }

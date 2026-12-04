@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
@@ -45,7 +45,13 @@ export function PreviewDrawer({
   useLocale()
   const { pins, addPin } = usePinnedPreviews()
   const caps = useCapabilities(connectionId)
+  // 中身のプレビューが「対象が無い」と知らせてきたファイル。ファイルを切り替えたら自然に外れるよう、
+  // 真偽ではなく対象を覚える。無いファイルにはピン留めもダウンロードも出さない。
+  const objectId = [connectionId, bucket, k ?? ''].join('|')
+  const [missingObjectId, setMissingObjectId] = useState<string | null>(null)
+  const reportMissing = useCallback(() => setMissingObjectId(objectId), [objectId])
   if (!k) return null
+  const missing = missingObjectId === objectId
   const kind = classify(k)
   const access = previewAccess({ key: k }, caps)
   const viewable = hasViewablePreview(access)
@@ -85,7 +91,7 @@ export function PreviewDrawer({
           )}
           {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。
               見せられるものが無い接続では、留めても理由しか出ないカードになるので出さない。 */}
-          {kind !== 'archive' && viewable && (
+          {kind !== 'archive' && viewable && !missing && (
             <button
               type="button"
               className="icon-button"
@@ -98,7 +104,7 @@ export function PreviewDrawer({
               <Pin size={16} fill={alreadyPinned ? 'currentColor' : 'none'} aria-hidden="true" />
             </button>
           )}
-          {caps.download && (
+          {caps.download && !missing && (
             <a
               className="icon-button"
               href={api.downloadUrl(connectionId, bucket, k)}
@@ -133,7 +139,13 @@ export function PreviewDrawer({
         )}
         {kind === 'image' && access.content && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
         {kind === 'audio' && viewable && (
-          <PreviewAudio key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
+          <PreviewAudio
+            key={`${connectionId}|${bucket}|${k}`}
+            connectionId={connectionId}
+            bucket={bucket}
+            k={k}
+            onMissing={reportMissing}
+          />
         )}
         {kind === 'video' && access.content && (
           <PreviewVideo key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />

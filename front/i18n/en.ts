@@ -566,6 +566,7 @@ export const englishMessages = {
   "previewArchive.theByteLimitHasBeenReachedNoMore": "The byte limit has been reached. No more data can be loaded.",
   "previewAudio.analyzing": "Analyzing… ({value0}s)",
   "previewAudio.couldNotDisplayWaveform": "Could not display waveform:",
+  "previewAudio.couldNotLoadAudio": "Could not load the audio.",
   "previewAudio.couldNotFetchAudio": "Could not fetch audio:",
   "previewAudio.fetchingAudio": "Fetching audio…",
   "previewAudio.playbackDisabled": "Playback is disabled for this connection. Change this in Settings → Connections.",
