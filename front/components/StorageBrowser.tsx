@@ -13,7 +13,8 @@ import { Pager } from './storage/Pager'
 import { SearchBar } from './storage/SearchBar'
 import { TagFilterBar } from './storage/TagFilterBar'
 import { ListingEmptyMessage, type EmptyListingReason } from './storage/ListingEmptyMessage'
-import { isLocationUnavailable, isRetryable, toListingFailure, type ListingFailure } from './storage/listingFailure'
+import { isRetryable, toListingFailure } from './storage/listingFailure'
+import { locationListingOf, type LocationListing } from './storage/locationListing'
 import {
   firstEntryNumber, initialStorageBrowserState, storageBrowserReducer, type Cursor, type ListPage,
 } from './storage/storageBrowserState'
@@ -30,15 +31,15 @@ interface Props {
   onSelectFile?: (key: string) => void
   /** プレビューで開いているファイルのキー。表のその行を選択中にする。 */
   selectedKey?: string | null
-  /** この場所を開けない失敗 (バケットが無い、キーが通らないなど) を親へ知らせる。
-   *  親は README と一覧をまとめて 1 つの案内に置き換える。 */
-  onLocationUnavailable?: (failure: ListingFailure) => void
+  /** この場所の一覧について分かったこと (開けない・読めない・空か) を親へ知らせる。
+   *  親はこれで README を出し分ける (開けなければ一覧ごと 1 つの案内に、読めなければ README を出さない)。 */
+  onLocationListing?: (listing: LocationListing) => void
 }
 
 // 検索 input の debounce 時間。ReadmeSearchPanel と揃える。
 const SEARCH_DEBOUNCE_MS = 250
 
-export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationUnavailable }: Props) {
+export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationListing }: Props) {
   useLocale()
   const tagsEnabled = useTagsEnabled()
   // Storage の画面では StoragePage が接続を context に入れている。無いとき (部品だけを描くテスト) は許可として扱う。
@@ -101,10 +102,6 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
     dispatch({ type: 'identityReset' })
     load(undefined)
   }, [load])
-
-  useEffect(() => {
-    if (failure && isLocationUnavailable(failure)) onLocationUnavailable?.(failure)
-  }, [failure, onLocationUnavailable])
 
   // unmount 時に debounce タイマーを掃除する。
   useEffect(() => {
@@ -255,6 +252,16 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   // 開いてすぐ失敗し、まだ何も入力していないとき。検索・絞り込みの帯は使い道が無く、空の一覧の一部に
   // 見えるので出さず、エラーだけにする。入力した検索語や再帰検索で失敗したときは、戻せるよう帯を残す。
   const showsOnlyFailure = failedWithoutRows && history.length === 1 && q === '' && !recursive && selectedTagIds.size === 0
+  // 絞り込まない 1 ページ目の結果を親へ知らせる (README の出し分け)。読み込み中は前の答えのまま。
+  const showsUnfilteredFirstPage = submittedQ === '' && !recursive && pageIdx === 0
+  const listingPageEntryCount = page === null ? null : pageEntryCount
+  const locationListing = useMemo(
+    () => locationListingOf({ failure, loading, showsUnfilteredFirstPage, pageEntryCount: listingPageEntryCount }),
+    [failure, loading, showsUnfilteredFirstPage, listingPageEntryCount],
+  )
+  useEffect(() => {
+    if (locationListing) onLocationListing?.(locationListing)
+  }, [locationListing, onLocationListing])
   const emptyReason: EmptyListingReason | null = (() => {
     if (loading || page === null || shownEntryCount > 0) return null
     if (pageEntryCount > 0) return { kind: 'filteredByTag', hiddenCount: pageEntryCount }

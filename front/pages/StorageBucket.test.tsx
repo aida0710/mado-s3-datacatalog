@@ -25,7 +25,12 @@ vi.mock('../lib/api/client', () => ({
 vi.mock('../components/Breadcrumb', () => ({
   Breadcrumb: ({ description }: { description?: ReactNode }) => <header>{description}</header>,
 }))
-vi.mock('../components/ReadmeView', () => ({ ReadmeView: () => <section>README の枠</section> }))
+// README は、一覧から渡された「この場所が空か」だけを見せる。
+vi.mock('../components/ReadmeView', () => ({
+  ReadmeView: ({ directoryIsEmpty }: { directoryIsEmpty?: boolean }) => (
+    <section aria-label="README">{`空か: ${String(directoryIsEmpty)}`}</section>
+  ),
+}))
 vi.mock('../components/PreviewDrawer', () => ({ PreviewDrawer: () => null }))
 
 import { api } from '../lib/api/client'
@@ -141,6 +146,50 @@ describe('StorageBucket - S3 が止まっているとき', () => {
     await user.click(retryButton)
     expect(await screen.findByRole('link', { name: /jp\// })).toBeInTheDocument()
     expect(screen.getByRole('searchbox')).toBeInTheDocument()
+  })
+
+  // README も同じ理由で失敗するので、一覧の再試行つきのエラーと同じ文を 2 つ並べない。
+  it('一覧を読めない間は README を出さず、再試行で読めたら出す', async () => {
+    listMock
+      .mockRejectedValueOnce(new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }))
+      .mockResolvedValueOnce({ directories: ['voice/jp/'], files: [], nextCursor: null })
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/b1/voice/')
+
+    const retryButton = await screen.findByRole('button', { name: '再試行' })
+    expect(screen.queryByRole('region', { name: 'README' })).toBeNull()
+    await user.click(retryButton)
+    expect(await screen.findByRole('region', { name: 'README' })).toBeInTheDocument()
+  })
+})
+
+describe('StorageBucket - README に渡す「この場所が空か」', () => {
+  it('オブジェクトが 1 つも無い場所では、空と渡す (README を作らせない)', async () => {
+    listMock.mockResolvedValue({ directories: [], files: [], nextCursor: null })
+    renderBucket('/storage/c1/b1/no-such-dir/')
+    expect(await screen.findByText('空か: true')).toBeInTheDocument()
+  })
+
+  it('一覧を読み終えるまでは分からないと渡し、読めたら空でないと渡す', async () => {
+    listMock.mockResolvedValue({ directories: ['voice/jp/'], files: [], nextCursor: null })
+    renderBucket('/storage/c1/b1/voice/')
+    expect(screen.getByText('空か: undefined')).toBeInTheDocument()
+    expect(await screen.findByText('空か: false')).toBeInTheDocument()
+  })
+
+  it('検索して何も当たらなくても、空とは渡さない', async () => {
+    listMock.mockImplementation(async ({ prefix }: { prefix: string }) => (
+      prefix === 'voice/'
+        ? { directories: ['voice/jp/'], files: [], nextCursor: null }
+        : { directories: [], files: [], nextCursor: null }
+    ))
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/b1/voice/')
+    await screen.findByText('空か: false')
+
+    await user.type(screen.getByRole('searchbox'), 'zz')
+    await waitFor(() => expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: 'voice/zz' })))
+    expect(screen.getByText('空か: false')).toBeInTheDocument()
   })
 })
 

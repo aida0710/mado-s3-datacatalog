@@ -6,7 +6,7 @@ import { StorageBrowser } from '../components/StorageBrowser'
 import { ReadmeView } from '../components/ReadmeView'
 import { PreviewDrawer } from '../components/PreviewDrawer'
 import { StorageLocationUnavailable } from '../components/storage/StorageLocationUnavailable'
-import type { ListingFailure } from '../components/storage/listingFailure'
+import type { LocationListing } from '../components/storage/locationListing'
 import { fileLinkToDirRedirect } from '../lib/route'
 import { useDrawerResize } from '../lib/useDrawerResize'
 import { useLocale } from '../i18n/useLocale'
@@ -23,16 +23,24 @@ export default function StorageBucket({ connectionId }: Props) {
   // 検索語やタグの絞り込みを持ち越すと、移動先に一致する行が無いだけなのに空のディレクトリに見える。
   const locationKey = JSON.stringify([connectionId, bucket, prefix])
 
-  // 一覧がこの場所を開けない失敗 (バケットが無い、キーが通らないなど) を返したら、README・検索・一覧を
-  // まとめて 1 つの案内に置き換える。どれも同じ理由で失敗するので、同じ文を何度も並べない。
-  // 場所ごとに持ち、別の場所へ移ったら案内を捨てる。残すと、元の場所へ戻ったときに取り直さず古い案内を出す。
-  const [unavailable, setUnavailable] = useState<{ locationKey: string; failure: ListingFailure } | null>(null)
-  if (unavailable && unavailable.locationKey !== locationKey) setUnavailable(null)
-  const locationFailure = unavailable?.locationKey === locationKey ? unavailable.failure : null
-  const reportLocationUnavailable = useCallback(
-    (failure: ListingFailure) => setUnavailable({ locationKey, failure }),
+  // 一覧から知らされた、この場所について分かったこと。場所ごとに持ち、別の場所へ移ったら捨てる。
+  // 残すと、元の場所へ戻ったときに取り直さず古い案内を出し、移った先では README の作成を誤って隠す。
+  const [reportedListing, setReportedListing] = useState<{ locationKey: string; listing: LocationListing } | null>(null)
+  if (reportedListing && reportedListing.locationKey !== locationKey) setReportedListing(null)
+  const listing = reportedListing?.locationKey === locationKey ? reportedListing.listing : null
+  const reportLocationListing = useCallback(
+    (next: LocationListing) => setReportedListing({ locationKey, listing: next }),
     [locationKey],
   )
+  // この場所を開けない失敗 (バケットが無い、キーが通らないなど) なら、README・検索・一覧をまとめて
+  // 1 つの案内に置き換える。どれも同じ理由で失敗するので、同じ文を何度も並べない。
+  const locationFailure = listing?.kind === 'unavailable' ? listing.failure : null
+  // 一覧の 1 ページ目を読めない (S3 が止まっているなど) 間は README を出さない。README も同じ理由で
+  // 失敗し、一覧の再試行つきのエラーと同じ文が 2 つ並ぶ。一覧の再試行で読めたら README も読み直す。
+  const listingFailed = listing?.kind === 'failed'
+  // S3 では空のディレクトリと存在しないパスを区別できない。オブジェクトが無い場所では README を作らせない
+  // (打ち間違えた URL に README を作らないため)。一覧を読み終えるまでは分からないので undefined。
+  const directoryIsEmpty = listing?.kind === 'listed' ? listing.isEmpty : undefined
 
   // 選択中ファイルは URL の ?preview=<key> で表現する。tar アーカイブを開いている
   // ときは、その中のどのエントリを開いているかを &entry=<エントリ名> で足す。
@@ -112,12 +120,15 @@ export default function StorageBucket({ connectionId }: Props) {
       ) : (
         <>
           {/* README はリスト幅に依存させない (常に full width)。 */}
-          <ReadmeView
-            key={locationKey}
-            connectionId={connectionId}
-            bucket={bucket}
-            prefix={prefix}
-          />
+          {!listingFailed && (
+            <ReadmeView
+              key={locationKey}
+              connectionId={connectionId}
+              bucket={bucket}
+              prefix={prefix}
+              directoryIsEmpty={directoryIsEmpty}
+            />
+          )}
           {/* リスト + preview drawer を横並び。drawer 幅は drawer 左端のハンドルで
               リサイズでき、広げるとリストを圧縮せず上に重なる (useDrawerResize)。
               ハンドルは drawer 内に置き、その高さに収める。README には影響しない。 */}
@@ -129,7 +140,7 @@ export default function StorageBucket({ connectionId }: Props) {
               prefix={prefix}
               onSelectFile={setSelected}
               selectedKey={selected}
-              onLocationUnavailable={reportLocationUnavailable}
+              onLocationListing={reportLocationListing}
             />
             <PreviewDrawer
               connectionId={connectionId}
