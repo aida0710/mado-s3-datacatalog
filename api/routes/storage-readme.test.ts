@@ -1,5 +1,6 @@
 import { createTestAppWithPrincipal, testPrincipal } from '../lib/test-fixtures/request-principal.js'
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
@@ -104,7 +105,17 @@ describe('GET /storage/:connectionId/readme', () => {
       `/storage/${TEST_CONN_ID}/readme?bucket=b&prefix=missing/`,
     )
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ exists: false })
+    expect(await res.json()).toEqual({ exists: false, has_history: false })
+  })
+
+  it('README を消したあとも、履歴があれば has_history を返す', async () => {
+    await pools.rw.query(
+      `INSERT INTO storage_readme_history (connection_id, bucket, prefix, body, size_bytes, editor)
+       VALUES ($1, 'b', 'gone/', '', 0, 'tanaka')`,
+      [TEST_CONN_ID],
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/readme?bucket=b&prefix=gone/`)
+    expect(await res.json()).toEqual({ exists: false, has_history: true })
   })
 
   it('バケット直下 (空の prefix) でも扱える', async () => {
@@ -273,6 +284,47 @@ describe('PUT /storage/:connectionId/readme', () => {
         `ALTER TABLE storage_readme_meta DROP CONSTRAINT IF EXISTS temp_no_z`
       )
     }
+  })
+})
+
+describe('PUT /storage/:connectionId/readme — 空の本文', () => {
+  const putBody = (body: string, editor = 'sato') => readmeApp(editor).request(`/storage/${TEST_CONN_ID}/readme`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bucket: 'b', prefix: 'p/', body }),
+  })
+
+  it('README が無い場所に空の本文を保存しても、0 バイトの README を作らない', async () => {
+    storageMock.on(PutObjectCommand).resolves({})
+    const res = await putBody('')
+    expect(await res.json()).toEqual({ ok: true, size_bytes: 0 })
+    expect(storageMock.commandCalls(PutObjectCommand)).toHaveLength(0)
+    expect(storageMock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+    const r = await pools.rw.query('SELECT count(*)::text AS count FROM storage_readme_history')
+    expect(r.rows[0].count).toBe('0')
+  })
+
+  it('ある README を空白だけの本文で保存すると、README を消して履歴に空の本文を残す', async () => {
+    storageMock.on(GetObjectCommand, { Bucket: 'b', Key: 'p/README.md' }).resolves({
+      Body: Readable.from(Buffer.from('# old')) as never,
+    })
+    storageMock.on(DeleteObjectCommand).resolves({})
+    await pools.rw.query(
+      `INSERT INTO storage_readme_meta(connection_id, bucket, prefix, last_editor, size_bytes)
+       VALUES($1,'b','p/','tanaka',5)`,
+      [TEST_CONN_ID],
+    )
+
+    const res = await putBody('  \n', 'sato')
+    expect(await res.json()).toEqual({ ok: true, size_bytes: 0 })
+    expect(storageMock.commandCalls(DeleteObjectCommand)).toHaveLength(1)
+    expect(storageMock.commandCalls(DeleteObjectCommand)[0].args[0].input).toEqual({ Bucket: 'b', Key: 'p/README.md' })
+    expect(storageMock.commandCalls(PutObjectCommand)).toHaveLength(0)
+
+    const history = await pools.rw.query(`SELECT body, size_bytes, editor FROM storage_readme_history`)
+    expect(history.rows).toEqual([{ body: '', size_bytes: 0, editor: 'sato' }])
+    // 最終編集は今ある README のものなので、消したら残さない。
+    const meta = await pools.rw.query('SELECT count(*)::text AS count FROM storage_readme_meta')
+    expect(meta.rows[0].count).toBe('0')
   })
 })
 

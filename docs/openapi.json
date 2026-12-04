@@ -12421,10 +12421,14 @@
           "exists": {
             "type": "boolean",
             "const": false
+          },
+          "has_history": {
+            "type": "boolean"
           }
         },
         "required": [
-          "exists"
+          "exists",
+          "has_history"
         ],
         "additionalProperties": false
       },
@@ -12503,6 +12507,9 @@
           },
           "size_bytes": {
             "type": "number"
+          },
+          "has_history": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12510,7 +12517,8 @@
           "body",
           "last_editor",
           "last_edited_at",
-          "size_bytes"
+          "size_bytes",
+          "has_history"
         ],
         "additionalProperties": false
       },

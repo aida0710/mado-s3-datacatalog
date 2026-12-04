@@ -1,13 +1,15 @@
 // ディレクトリごとの README の応答: 本文、保存の結果、編集履歴、全文検索。
 import { z } from 'zod'
 
-export const ReadmeAbsent = z.object({ exists: z.literal(false) })
+// has_history: この接続でこの場所の README の編集履歴があるか。README を消したあとも残る。
+export const ReadmeAbsent = z.object({ exists: z.literal(false), has_history: z.boolean() })
 export const ReadmePresent = z.object({
   exists: z.literal(true),
   body: z.string(),
   last_editor: z.string().nullable(),
   last_edited_at: z.string().nullable(),
   size_bytes: z.number(),
+  has_history: z.boolean(),
 })
 export const Readme = z.union([ReadmeAbsent, ReadmePresent])
 
