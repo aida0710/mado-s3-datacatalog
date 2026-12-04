@@ -48,5 +48,17 @@ describe('TopBar', () => {
     await user.click(screen.getByRole('button', { name: 'ユーザーメニュー' }))
     await user.click(screen.getByRole('menuitem', { name: 'サインアウト' }))
     expect(logout).toHaveBeenCalledOnce()
+    // 次にログインした人が、前の人の見ていた画面へ入らないよう、ホームへ移す。
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/)
+  })
+
+  it('サインアウトに失敗したら、画面を移さずに失敗を伝える', async () => {
+    const user = userEvent.setup()
+    const logout = vi.fn(async () => { throw new Error('could not sign out') })
+    renderTopBar({ ...AUTH_FIXTURE, logout })
+    await user.click(screen.getByRole('button', { name: 'ユーザーメニュー' }))
+    await user.click(screen.getByRole('menuitem', { name: 'サインアウト' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not sign out')
+    expect(screen.getByTestId('path')).toHaveTextContent('/storage')
   })
 })

@@ -443,6 +443,7 @@ describe('AuthGate — サインアウト', () => {
     await user.click(screen.getByRole('button', { name: 'サインアウト' }))
 
     expect(await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('サインアウトしました。')
     expect(localStorage.getItem(CACHED_LIST_KEY)).toBeNull()
     expect(screen.queryByText('ログイン後の画面')).not.toBeInTheDocument()
   })

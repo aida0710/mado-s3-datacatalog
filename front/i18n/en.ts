@@ -551,6 +551,7 @@ export const englishMessages = {
   "loginPage.signInWithTheSameAccountToReturn": "Sign in with the same account to return to your previous screen.",
   "loginPage.updateYourInitialPasswordOnThisScreen": "Update your initial password on this screen.",
   "loginPage.usernameOrEmailAddress": "Username or email address",
+  "loginPage.youHaveSignedOut": "You have signed out.",
   "loginPage.youHaveSignedOutOfMadoButCould": "You have signed out of mado S3 Data Catalog, but could not sign out of {value0}. Close the browser if using a shared computer.",
   "loginPage.yourSessionHasExpiredSignInAgain": "Your session has expired. Sign in again.",
   "mediaMessages.preparingTheTarArchiveIsTakingLongerThan": "Preparing the tar archive is taking longer than expected. Open it again.",

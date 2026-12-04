@@ -549,6 +549,7 @@ export const japaneseMessages = {
   "loginPage.signInWithTheSameAccountToReturn": "同じアカウントでログインすると、開いていた画面に戻ります。",
   "loginPage.updateYourInitialPasswordOnThisScreen": "初回ログイン用パスワードはこの画面で更新してください。",
   "loginPage.usernameOrEmailAddress": "ユーザー名またはメールアドレス",
+  "loginPage.youHaveSignedOut": "サインアウトしました。",
   "loginPage.youHaveSignedOutOfMadoButCould": "mado S3 Data Catalogからはサインアウトしました。{value0}側のサインアウトはできていません。共用のパソコンでは、ブラウザを閉じてください。",
   "loginPage.yourSessionHasExpiredSignInAgain": "セッションが切れました。もう一度ログインしてください。",
   "mediaMessages.preparingTheTarArchiveIsTakingLongerThan": "tarの準備に時間がかかっています。もう一度開いてください。",
