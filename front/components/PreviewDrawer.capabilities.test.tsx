@@ -77,6 +77,21 @@ describe('PreviewDrawer の権限による出し分け', () => {
     expect(screen.getByText(/ファイルのプレビュー/)).toBeInTheDocument()
   })
 
+  it('音声の帯には同期プレイヤーに追加のボタンが出る (テキストには出ない)', () => {
+    renderDrawer({}, 'a/ch1.wav')
+    expect(screen.getByRole('button', { name: '同期プレイヤーに追加' })).toBeInTheDocument()
+  })
+
+  it('テキストの帯には同期プレイヤーに追加のボタンが出ない', () => {
+    renderDrawer({}, 'a/b.json')
+    expect(screen.queryByRole('button', { name: '同期プレイヤーに追加' })).not.toBeInTheDocument()
+  })
+
+  it('再生できない接続の音声には同期プレイヤーに追加のボタンを出さない', () => {
+    renderDrawer({ preview: false }, 'a/ch1.wav')
+    expect(screen.queryByRole('button', { name: '同期プレイヤーに追加' })).not.toBeInTheDocument()
+  })
+
   it('archive が無効なら圧縮ファイルは開けない', () => {
     renderDrawer({ archive: false }, 'a/shard.tar')
     expect(screen.queryByText('archive-preview')).not.toBeInTheDocument()

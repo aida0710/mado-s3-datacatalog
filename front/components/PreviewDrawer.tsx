@@ -4,6 +4,7 @@ import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
+import { previewItemId } from '../lib/previewItemId'
 import { useCapabilities } from '../lib/useCapabilities'
 import { PreviewText } from './PreviewText'
 import { PreviewImage } from './PreviewImage'
@@ -11,6 +12,7 @@ import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
 import { PreviewDisabledNotice } from './PreviewDisabledNotice'
+import { AddToPlayerButton } from './AddToPlayerButton'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -34,8 +36,8 @@ interface Props {
 }
 
 /**
- * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (幅を戻す・ピン留め・
- * ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。
+ * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (幅を戻す・同期プレイヤーに追加・
+ * ピン留め・ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。
  */
 export function PreviewDrawer({
   connectionId, bucket, k, onClose,
@@ -58,9 +60,7 @@ export function PreviewDrawer({
   const filename = k.split('/').pop() ?? 'file'
   // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内エントリは扱わない
   // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしで比較する。
-  const alreadyPinned = pins.some(
-    p => p.connectionId === connectionId && p.bucket === bucket && p.key === k && p.entryPath === undefined,
-  )
+  const alreadyPinned = pins.some(p => p.id === previewItemId({ connectionId, bucket, key: k }))
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
   return (
     <aside className="drawer">
@@ -89,6 +89,10 @@ export function PreviewDrawer({
               <RotateCcw size={16} aria-hidden="true" />
             </button>
           )}
+          {/* 音声は聞いてすぐ比べに回せるよう、同期プレイヤーへ積むボタンを置く。 */}
+          {kind === 'audio' && access.content && !missing && (
+            <AddToPlayerButton target={{ connectionId, bucket, key: k }} />
+          )}
           {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。
               見せられるものが無い接続では、留めても理由しか出ないカードになるので出さない。 */}
           {kind !== 'archive' && viewable && !missing && (
@@ -97,7 +101,7 @@ export function PreviewDrawer({
               className="icon-button"
               onClick={() => addPin({ connectionId, bucket, key: k })}
               disabled={alreadyPinned}
-              data-pinned={alreadyPinned ? 'true' : undefined}
+              data-added={alreadyPinned ? 'true' : undefined}
               aria-label={pinLabel}
               title={pinLabel}
             >

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { previewItemId } from './previewItemId'
 
 export interface PinnedItem {
   id: string          // connectionId|bucket|key|entryPath?? '' (重複ピンは無視)
@@ -22,7 +23,7 @@ const Ctx = createContext<PinnedPreviewsApi | null>(null)
 export function PinnedPreviewsProvider({ children }: { children: ReactNode }) {
   const [pins, setPins] = useState<PinnedItem[]>([])
   const addPin = useCallback((item: Omit<PinnedItem, 'id'>) => {
-    const id = [item.connectionId, item.bucket, item.key, item.entryPath ?? ''].join('|')
+    const id = previewItemId(item)
     setPins(cur => (cur.some(p => p.id === id) ? cur : [...cur, { ...item, id }]))
   }, [])
   const removePin = useCallback((id: string) => {

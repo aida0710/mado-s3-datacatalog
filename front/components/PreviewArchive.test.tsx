@@ -56,19 +56,19 @@ async function openMenuFor(entryName: string) {
 }
 
 describe('PreviewArchive - 行の ⋯ アクションメニュー', () => {
-  it('音声エントリ (mp3) にはデッキに追加・ピン留め・ダウンロードが揃う', async () => {
+  it('音声エントリ (mp3) には同期プレイヤーに追加・ピン留め・ダウンロードが揃う', async () => {
     render(
       <PinnedPreviewsProvider>
         <PreviewArchive connectionId="c" bucket="b" k="a.tar" />
       </PinnedPreviewsProvider>,
     )
     await openMenuFor('track.mp3')
-    expect(screen.getByRole('menuitem', { name: 'デッキに追加' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: '同期プレイヤーに追加' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'ピン留め' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'このエントリをダウンロード' })).toBeInTheDocument()
   })
 
-  it('json エントリにはピン留め・ダウンロードのみ (デッキに追加は出ない)', async () => {
+  it('json エントリにはピン留め・ダウンロードのみ (同期プレイヤーに追加は出ない)', async () => {
     render(
       <PinnedPreviewsProvider>
         <PreviewArchive connectionId="c" bucket="b" k="a.tar" />
@@ -77,10 +77,10 @@ describe('PreviewArchive - 行の ⋯ アクションメニュー', () => {
     await openMenuFor('notes.json')
     expect(screen.getByRole('menuitem', { name: 'ピン留め' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'このエントリをダウンロード' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'デッキに追加' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: '同期プレイヤーに追加' })).not.toBeInTheDocument()
   })
 
-  it('unknown 種別 (bin) にもピン留めが出る (デッキに追加は音声のみ)', async () => {
+  it('unknown 種別 (bin) にもピン留めが出る (同期プレイヤーに追加は音声のみ)', async () => {
     render(
       <PinnedPreviewsProvider>
         <PreviewArchive connectionId="c" bucket="b" k="a.tar" />
@@ -89,7 +89,7 @@ describe('PreviewArchive - 行の ⋯ アクションメニュー', () => {
     await openMenuFor('blob.bin')
     expect(screen.getByRole('menuitem', { name: 'このエントリをダウンロード' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'ピン留め' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'デッキに追加' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: '同期プレイヤーに追加' })).not.toBeInTheDocument()
   })
 
   it('ピン留めを選ぶとピンに積まれる', async () => {
