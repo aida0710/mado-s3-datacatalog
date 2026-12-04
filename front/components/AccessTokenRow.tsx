@@ -3,14 +3,22 @@ import { MoreHorizontal } from 'lucide-react'
 import { fmtDateTimeWithSeconds } from '../lib/format'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
-import { translateInternalPermission } from '../i18n/translateInternalPermission'
+import { summarizeInternalPermissions } from '../i18n/translateInternalPermission'
 import type { AccessToken } from '../types/accessTokens'
 
 const statusLabels = { active: 'accessTokens.active', disabled: 'accessTokens.disabled', expired: 'accessTokens.expired' } as const
 const statusClasses = { active: 'status-success', disabled: 'status-neutral', expired: 'status-attention' }
 
-export function AccessTokenRow({ token, busy, onEdit, onRegenerate, onDelete, onToggle }: {
+/** 許可する接続を名前で並べる。名前の表を読めないあいだは ID を出す。 */
+function connectionLabels(connections: readonly string[], connectionNames: ReadonlyMap<string, string> | null): string {
+  if (connections.includes('*')) return translate('accessTokens.allConnections')
+  if (!connectionNames) return connections.join(', ')
+  return connections.map(id => connectionNames.get(id) ?? translate('accessTokens.connectionNotFound', { value0: id })).join(', ')
+}
+
+export function AccessTokenRow({ token, connectionNames, busy, onEdit, onRegenerate, onDelete, onToggle }: {
   token: AccessToken
+  connectionNames: ReadonlyMap<string, string> | null
   busy: boolean
   onEdit: () => void
   onRegenerate: () => void
@@ -35,10 +43,9 @@ export function AccessTokenRow({ token, busy, onEdit, onRegenerate, onDelete, on
       </div>
       <div className="access-token-grants">
         <div className="access-token-scope-list">
-          {token.permissions.map(permission => <span className="chip" key={permission}>{translateInternalPermission(permission)}</span>)}
+          {summarizeInternalPermissions(token.permissions).map(summary => <span className="chip" key={summary}>{summary}</span>)}
         </div>
-        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {token.connections.includes('*')
-          ? translate('accessTokens.allConnections') : token.connections.join(', ')}</p>}
+        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {connectionLabels(token.connections, connectionNames)}</p>}
         <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTimeWithSeconds(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
         <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTimeWithSeconds(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
       </div>
