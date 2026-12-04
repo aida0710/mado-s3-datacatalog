@@ -129,27 +129,46 @@ tr.selected .storage-meter {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 見出しと「接続を管理…」は常に見せ、間の接続の一覧 (.connection-switcher-list) だけを
+   スクロールさせる。共通の .popover はメニュー全体をスクロールさせるので、ここで打ち消す。 */
 .connection-switcher-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   top: calc(100% + 4px);
   min-width: 260px;
   max-width: 360px;
   box-shadow: var(--shadow-popover);
 }
 .connection-switcher-heading {
+  flex: none;
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--font-size-xs);
+}
+.connection-switcher-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .connection-switcher-note {
   padding: 10px 14px;
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
+/* チェック (今の接続) の右に、接続名とアドレスを 2 行で並べる。 */
 .menu-item.connection-switcher-item {
-  flex-direction: column;
   align-items: flex-start;
-  gap: 0;
+}
+.connection-switcher-check {
+  flex: none;
+  margin-top: 3px;
+}
+.connection-switcher-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .connection-switcher-item-name {
   font-weight: 600;
@@ -162,6 +181,7 @@ tr.selected .storage-meter {
   overflow-wrap: anywhere;
 }
 .connection-switcher-manage {
+  flex: none;
   margin-top: 4px;
   border-top: 1px solid var(--border);
 }

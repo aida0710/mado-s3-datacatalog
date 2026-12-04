@@ -424,6 +424,7 @@ export const englishMessages = {
   "connectionOptions.spectrogramsAreAlsoUnavailableWhenAudioInformationAnd": "Spectrograms are also unavailable when audio information and waveforms are disabled, since no analysis runs.",
   "connectionOptions.storedInASingleAvailabilityZoneSuitableFor": "Stored in a single availability zone. Suitable for data that can be regenerated if lost.",
   "connectionOptions.writesReadmeMdBackToTheBucketRequires": "Writes README.md back to the bucket. Requires README reading to be enabled.",
+  "connectionSwitcher.checkingForBucket": "Checking for {value0}…",
   "connectionSwitcher.connection": "Connection",
   "connectionSwitcher.manageConnections": "Manage connections…",
   "connectionSwitcher.noOtherConnections": "No other connections",

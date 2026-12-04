@@ -422,6 +422,7 @@ export const japaneseMessages = {
   "connectionOptions.spectrogramsAreAlsoUnavailableWhenAudioInformationAnd": "「音声情報・波形」がオフのときは解析自体が走らないので、こちらも表示されません。",
   "connectionOptions.storedInASingleAvailabilityZoneSuitableFor": "1 つの AZ にしか置かない。失っても再生成できるデータ向け。",
   "connectionOptions.writesReadmeMdBackToTheBucketRequires": "README.md をバケットに書き戻します。読み込みがオフだと選べません。",
+  "connectionSwitcher.checkingForBucket": "{value0}があるか確認中…",
   "connectionSwitcher.connection": "Connection",
   "connectionSwitcher.manageConnections": "接続を管理…",
   "connectionSwitcher.noOtherConnections": "他の接続はありません",
