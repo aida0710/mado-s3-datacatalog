@@ -1214,7 +1214,7 @@ tr.est-detail:hover > td {
 .capacity-prefix-table .capacity-col-objects {
   width: 120px;
 }
-/* 長い名前は省略し、ボタンの title で全部を見せる。「開く」は省略せずに残す。 */
+/* 長い名前は省略し、名前の title で全部を見せる。「開く」は省略せずに残す。 */
 .capacity-prefix-name {
   display: flex;
   align-items: center;
