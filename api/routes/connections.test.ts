@@ -1,3 +1,5 @@
+import { ListBucketsCommand, S3Client } from '@aws-sdk/client-s3'
+import { mockClient } from 'aws-sdk-client-mock'
 import { Hono } from 'hono'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPools, closePools } from '../db.js'
@@ -725,5 +727,179 @@ describe('接続設定の保存', () => {
       `SELECT 1 FROM connection_settings WHERE connection_id = $1`, [connection.id],
     )
     expect(r.rowCount).toBe(0)
+  })
+})
+
+async function postConnection(body: Record<string, unknown>): Promise<Response> {
+  return app.request('/connections', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'primary', endpoint: 'https://s3.example.com/', accessKeyId: 'AKIAEXAMPLE12345', secretAccessKey: 'secret',
+      ...body,
+    }),
+  })
+}
+
+describe('POST /connections で走査・計測・見積もりを決める', () => {
+  it('走査を切り一覧キャッシュを600秒にして作ると、その値で保存される', async () => {
+    const response = await postConnection({ scanEnabled: false, listCacheTtlSec: 600 })
+    expect(response.status).toBe(200)
+    const created = await response.json() as MaskedConnection & { scanEnabled: boolean; listCacheTtlSec: number }
+    expect(created.scanEnabled).toBe(false)
+    expect(created.listCacheTtlSec).toBe(600)
+  })
+
+  it('ページサイズ・メトリクス集計・定期計測・見積もりも作成時に保存できる', async () => {
+    const response = await postConnection({
+      scanPageSize: 250,
+      capacityMetricsEnabled: true,
+      capacityTracking: { enabled: true, intervalSeconds: 43200 },
+      pricing: { provider: 'aws', storageClass: 'DEEP_ARCHIVE', readMbps: 120, capacityBytes: 2 ** 40 },
+    })
+    expect(response.status).toBe(200)
+    const created = await response.json() as MaskedConnection & {
+      pricing: { provider: string; providerExplicit: boolean; storageClass: string; readMbps: number; capacityBytes: number }
+    }
+    expect(created.scanPageSize).toBe(250)
+    expect(created.capacityTracking).toEqual({ enabled: true, intervalSeconds: 43200 })
+    expect(created.pricing).toMatchObject({
+      provider: 'aws', providerExplicit: true, storageClass: 'DEEP_ARCHIVE', readMbps: 120, capacityBytes: 2 ** 40,
+    })
+  })
+
+  it('定期計測を止めたまま作ると、計測の設定の行を作らない', async () => {
+    const response = await postConnection({ capacityTracking: { enabled: false, intervalSeconds: 21600 } })
+    const created = await response.json() as MaskedConnection
+    const stored = await pools.ro.query('SELECT 1 FROM storage_capacity_settings WHERE connection_id = $1', [created.id])
+    expect(stored.rows).toEqual([])
+    expect(created.capacityTracking).toEqual({ enabled: false, intervalSeconds: 86400 })
+  })
+
+  it('走査を切ったまま定期計測を有効にして作ると 400 で、接続は作られない', async () => {
+    const response = await postConnection({ scanEnabled: false, capacityTracking: { enabled: true, intervalSeconds: 86400 } })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'scheduled_capacity_requires_scan' })
+    expect((await pools.ro.query('SELECT 1 FROM storage_connections')).rows).toEqual([])
+  })
+
+  it('一覧キャッシュの秒数が 0 なら 400', async () => {
+    const response = await postConnection({ listCacheTtlSec: 0 })
+    expect(response.status).toBe(400)
+    expect((await response.json() as { error: string }).error).toMatch(/^listCacheTtlSec: /)
+  })
+})
+
+describe('エンドポイントの誤りの文', () => {
+  it.each([
+    ['スキームが無い', 's3.example.com'],
+    ['ポートだけ付けてスキームが無い', 's3.example.com:9000'],
+    ['http でも https でもない', 'ftp://s3.example.com/'],
+  ])('%s と、http(s):// で始めるよう伝える文だけを返す', async (_label, endpoint) => {
+    const response = await postConnection({ endpoint })
+    expect(response.status).toBe(400)
+    expect((await response.json() as { error: string }).error)
+      .toBe('endpoint: endpoint must be a URL that starts with http:// or https://')
+  })
+
+  it('URL として読めて loopback を指すときは、アドレスの文を返す', async () => {
+    const response = await postConnection({ endpoint: 'http://127.0.0.1:9000/' })
+    expect((await response.json() as { error: string }).error)
+      .toBe('endpoint: endpoint must not point to loopback, link-local, or unspecified addresses')
+  })
+})
+
+describe('GET /connections の並び', () => {
+  it('名前の大文字・小文字を区別せずに並べる', async () => {
+    for (const name of ['beta', 'Alpha', 'gamma', 'Delta']) {
+      expect((await postConnection({ name })).status).toBe(200)
+    }
+    const list = await (await app.request('/connections')).json() as MaskedConnection[]
+    expect(list.map(connection => connection.name)).toEqual(['Alpha', 'beta', 'Delta', 'gamma'])
+  })
+})
+
+describe('PUT /connections/:id でデフォルトから外す', () => {
+  it('isDefault: false を送るとデフォルトの接続が無くなる', async () => {
+    const created = await createOne({ name: 'connection-a' })
+    await app.request(`/connections/${created.id}/default`, { method: 'PUT' })
+
+    const response = await app.request(`/connections/${created.id}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ isDefault: false }),
+    })
+    expect(response.status).toBe(200)
+    expect((await response.json() as MaskedConnection).isDefault).toBe(false)
+    const list = await (await app.request('/connections')).json() as MaskedConnection[]
+    expect(list.filter(connection => connection.isDefault)).toEqual([])
+  })
+
+  it('デフォルトでない接続へ送っても何も変えない', async () => {
+    const created = await createOne()
+    const response = await app.request(`/connections/${created.id}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ isDefault: false }),
+    })
+    expect(response.status).toBe(200)
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it('isDefault: true は受け付けない (デフォルトにするのは PUT /:id/default)', async () => {
+    const created = await createOne()
+    const response = await app.request(`/connections/${created.id}`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ isDefault: true }),
+    })
+    expect(response.status).toBe(400)
+  })
+})
+
+describe('POST /connections/check', () => {
+  const storageMock = mockClient(S3Client)
+  beforeEach(() => storageMock.reset())
+
+  async function check(body: Record<string, unknown>): Promise<Response> {
+    return app.request('/connections/check', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ endpoint: 'https://s3.example.com/', region: 'auto', forcePathStyle: true, ...body }),
+    })
+  }
+
+  it('入力した鍵で ListBuckets が通れば ok とバケットの数を返し、接続を保存しない', async () => {
+    storageMock.on(ListBucketsCommand).resolves({ Buckets: [{ Name: 'example-bucket' }, { Name: 'archive' }] })
+    const response = await check({ accessKeyId: 'AKIAEXAMPLE12345', secretAccessKey: 'secret' })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ ok: true, bucketCount: 2 })
+    expect((await pools.ro.query('SELECT 1 FROM storage_connections')).rows).toEqual([])
+  })
+
+  it('鍵を拒まれたら、理由 auth_failed と鍵を見直すよう伝える文を返す', async () => {
+    storageMock.on(ListBucketsCommand).rejects(Object.assign(new Error('upstream detail'), {
+      name: 'InvalidAccessKeyId', $metadata: { httpStatusCode: 403 },
+    }))
+    const response = await check({ accessKeyId: 'wrong', secretAccessKey: 'wrong' })
+    const result = await response.json() as { ok: boolean; reason: string; message: string }
+    expect(result).toMatchObject({ ok: false, reason: 'auth_failed' })
+    expect(result.message).toContain('InvalidAccessKeyId')
+    expect(result.message).not.toContain('upstream detail')
+  })
+
+  it('connectionId を渡して鍵を省くと、保存してある鍵で試す', async () => {
+    const created = await createOne({ accessKeyId: 'AKIASTORED000001', secretAccessKey: 'stored-secret' })
+    storageMock.on(ListBucketsCommand).resolves({ Buckets: [] })
+    const response = await check({ connectionId: created.id })
+    expect(await response.json()).toEqual({ ok: true, bucketCount: 0 })
+    const client = storageMock.call(0).thisValue as S3Client
+    expect(await client.config.credentials()).toMatchObject({
+      accessKeyId: 'AKIASTORED000001', secretAccessKey: 'stored-secret',
+    })
+  })
+
+  it('新しい接続で鍵を省くと 400、無い connectionId は 404', async () => {
+    expect((await check({})).status).toBe(400)
+    expect((await check({ connectionId: 'nonexistent1' })).status).toBe(404)
+  })
+
+  it('loopback を指すエンドポイントは試さずに 400', async () => {
+    const response = await check({ endpoint: 'http://127.0.0.1:9000/', accessKeyId: 'a', secretAccessKey: 'b' })
+    expect(response.status).toBe(400)
+    expect(storageMock.calls()).toHaveLength(0)
   })
 })

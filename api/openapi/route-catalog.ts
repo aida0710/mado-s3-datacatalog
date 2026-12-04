@@ -4,7 +4,7 @@ import { AccessTokenCreateBody, AccessTokenPatchBody, ExpectedRevision } from '.
 import { PasswordResetBody, UserCreateBody, UserPatchBody, UserRolesBody } from '../routes/admin-users.js'
 import { AuditEventQuery } from '../routes/audit.js'
 import { ChangePasswordBody, LocalLoginBody, ProfileBody } from '../routes/auth.js'
-import { ConnectionCreateBody, ConnectionUpdateBody } from '../routes/connections.js'
+import { ConnectionCheckBody, ConnectionCreateBody, ConnectionUpdateBody } from '../routes/connections.js'
 import { CapacityPrefixHistoryQuery } from '../routes/storage-capacity.js'
 import { ReadmePutBody } from '../routes/storage-readme.js'
 import { TagAssignmentBody, TagCreateBody, TagUpdateBody } from '../routes/storage-tags.js'
@@ -13,6 +13,7 @@ import { AuditEventPage } from '../shared/schemas/audit.js'
 import { AuthConfig, AuthUserResponse, LogoutResult } from '../shared/schemas/auth.js'
 import { CapacityOverview, CapacityPrefixHistory, CapacityScanResponse } from '../shared/schemas/capacity.js'
 import { Connection, ConnectionAccessUsers, ConnectionList } from '../shared/schemas/connections.js'
+import { ConnectionCheckResult } from '../shared/schemas/connection-check.js'
 import { PricingStatus, TransferEstimate } from '../shared/schemas/estimate.js'
 import { IntegrationAccessToken, IntegrationConnections } from '../shared/schemas/integration.js'
 import { Job, StartJobOk } from '../shared/schemas/jobs.js'
@@ -137,7 +138,16 @@ export const API_ROUTES: readonly ApiRoute[] = [
   {
     method: 'post', path: '/api/internal/connections', tag: 'connections', summary: '接続を登録する',
     access: { kind: 'internal' }, body: ConnectionCreateBody, responses: { 200: Connection },
-    errors: [...routeError(400, 'unknown_allowlist_users', 'readme_read_required'), ...routeError(409, 'already_exists')],
+    errors: [
+      ...routeError(400, 'unknown_allowlist_users', 'readme_read_required', 'scheduled_capacity_requires_scan', 'scheduled_capacity_requires_metrics'),
+      ...routeError(409, 'already_exists'),
+    ],
+  },
+  {
+    method: 'post', path: '/api/internal/connections/check', tag: 'connections',
+    summary: '保存前の値で ListBuckets を 1 回試す (connectionId を渡して鍵を省くと保存済みの鍵を使う)',
+    access: { kind: 'internal' }, body: ConnectionCheckBody, responses: { 200: ConnectionCheckResult },
+    errors: routeError(404, 'not_found'),
   },
   {
     method: 'put', path: '/api/internal/connections/:id/default', tag: 'connections', summary: '既定の接続にする',
