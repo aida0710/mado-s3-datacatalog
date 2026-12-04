@@ -234,6 +234,26 @@
 .readme-search__path .muted {
   font-size: inherit;
 }
+/* 欄の中に常に出す「READMEを検索」。入力すると消えるプレースホルダーだけでは、
+   一覧の上の欄がバケット名の絞り込みに見えるため。 */
+.readme-search__label {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+/* 一致した行の抜粋。README の文をそのまま 1 行で出し、一致した所に印を付ける。 */
+.readme-search__snippet {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+.readme-search__snippet mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+}
 
 /* ── 編集画面 (EditorShell) ──────────────────────────────────────────
    上に見出し、中の枠に挿入用のファイル一覧と Monaco、下に編集者名と
