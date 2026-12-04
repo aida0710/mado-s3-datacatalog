@@ -379,9 +379,14 @@
 .deck-track-name {
   grid-area: name;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   min-width: 0;
+}
+/* 名前と取得中の表示の下に、「接続名 / バケット / フォルダ」を 1 行で置く。 */
+.deck-track-name .preview-item-context {
+  flex-basis: 100%;
 }
 .deck-track-status {
   flex: none;
@@ -469,6 +474,10 @@
   flex: 1 1 auto;
   margin-right: 6px;
 }
+.pinned-card-header + .preview-item-context {
+  margin-top: -8px;
+  padding-right: 6px;
+}
 .pinned-card-body {
   min-width: 0;
   padding-right: 6px;
@@ -477,6 +486,20 @@
 .pinned-text {
   height: 280px;
   max-height: none;
+}
+
+/* ピンのカードと同期プレイヤーのトラックの、ファイル名の下の「接続名 / バケット / フォルダ」。
+   どこが違うかを読めるよう省略せずに折り返す。同じ名前のファイルどうしで違う部分は文字色で強調する。 */
+.preview-item-context {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+.preview-item-context strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* ファイル名。押すとフルパスをコピーする。枠は付けず、hover の下線だけを手掛かりにする。 */

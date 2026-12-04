@@ -8,6 +8,7 @@ import { CODE_LANGUAGE_STORAGE_KEY } from '../lib/codeLanguage'
 import { useSniffedText } from '../lib/useSniffedText'
 import { usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
+import { previewItemTitle, type PreviewItemContext } from '../lib/previewItemContext'
 import { useCapabilities } from '../lib/useCapabilities'
 import { CodeView } from './CodeView'
 import { CopyablePath } from './CopyablePath'
@@ -16,6 +17,7 @@ import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
 import { PreviewDisabledNotice } from './PreviewDisabledNotice'
+import { PreviewItemContextLine } from './PreviewItemContextLine'
 import { UnsupportedPreview } from './UnsupportedPreview'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -88,14 +90,17 @@ function PinnedPreviewBody({ item }: { item: PinnedItem }) {
   return <PinnedTextBody name={key} url={api.textPreviewUrl(connectionId, bucket, key)} />
 }
 
-/** 画面下のドックに並べる、ピン留めしたプレビューのカード。上の帯にファイル名と操作。 */
-export function PinnedPreviewCard({ item }: { item: PinnedItem }) {
+/**
+ * 画面下のドックに並べる、ピン留めしたプレビューのカード。上の帯にファイル名と操作、その下に
+ * 「接続名 / バケット / フォルダ」。context は並んでいるカードどうしを比べて BottomDock が作る。
+ */
+export function PinnedPreviewCard({ item, context }: { item: PinnedItem; context?: PreviewItemContext }) {
   useLocale()
   const { removePin } = usePinnedPreviews()
   const { connectionId, bucket, key, entryPath } = item
   // ピンカードは <Routes> の外 (BottomDock) に居るので connectionId を明示して引く。
   const caps = useCapabilities(connectionId)
-  const fullPath = fullEntryLabel(key, entryPath)
+  const fullPath = fullEntryLabel({ bucket, key, entryPath })
   const filename = basename(entryPath ?? key)
   const downloadUrl = entryPath != null
     ? api.tarEntryUrl({ connectionId, bucket, key, entry: entryPath })
@@ -104,7 +109,7 @@ export function PinnedPreviewCard({ item }: { item: PinnedItem }) {
   return (
     <div className="pinned-card">
       <header className="pinned-card-header">
-        <CopyablePath text={filename} fullPath={fullPath} />
+        <CopyablePath text={filename} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
         {/* tar エントリのダウンロードは archive 権限側 (中身の取り出し) が担当する。 */}
         {(entryPath != null ? caps.archive : caps.download) && (
           <a
@@ -127,6 +132,7 @@ export function PinnedPreviewCard({ item }: { item: PinnedItem }) {
           <X size={16} aria-hidden="true" />
         </button>
       </header>
+      <PreviewItemContextLine context={context} />
       <div className="pinned-card-body">
         <PinnedPreviewBody item={item} />
       </div>

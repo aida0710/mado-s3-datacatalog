@@ -18,6 +18,16 @@ vi.mock('../lib/api/client', () => ({
   },
 }))
 
+// カードとトラックの名前の下に出す接続名は、接続の一覧から引く。
+vi.mock('../lib/api/connections-client', () => ({
+  connectionsClient: {
+    listConnections: vi.fn(async () => [
+      { id: 'c', name: 'Example storage' },
+      { id: 'other', name: 'Other storage' },
+    ]),
+  },
+}))
+
 // jsdom の HTMLMediaElement は play/pause 未実装 (PlayerDeck.test.tsx と同じ対策)
 beforeEach(() => {
   window.HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined)
@@ -35,11 +45,11 @@ function AddTrackButton() {
 
 // key は NUL を返す readHead mock でバイナリ判定に落ち、カード本体が重い
 // プレビューを描画しない (PreviewDrawer.test.tsx の 'file.xyz' と同じ発想)。
-function AddPinButton({ k = 'x.bin' }: { k?: string }) {
+function AddPinButton({ k = 'x.bin', connectionId = 'c' }: { k?: string; connectionId?: string }) {
   const { addPin } = usePinnedPreviews()
   return (
-    <button onClick={() => addPin({ connectionId: 'c', bucket: 'b', key: k })}>
-      addPin:{k}
+    <button onClick={() => addPin({ connectionId, bucket: 'b', key: k })}>
+      addPin:{connectionId}:{k}
     </button>
   )
 }
@@ -74,7 +84,7 @@ describe('BottomDock - 表示分岐', () => {
 
   it('ピンのみ: ピン留めセクションだけが出る', () => {
     setup()
-    fireEvent.click(screen.getByText('addPin:x.bin'))
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
     expect(screen.getByText(/ピン留め \(1\)/)).toBeInTheDocument()
     expect(screen.queryByText(/同期プレイヤー/)).not.toBeInTheDocument()
   })
@@ -82,7 +92,7 @@ describe('BottomDock - 表示分岐', () => {
   it('両方あるときは 2 セクションが単一の fixed コンテナに同居する', () => {
     setup()
     fireEvent.click(screen.getByText('addTrack'))
-    fireEvent.click(screen.getByText('addPin:x.bin'))
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
     expect(screen.getByText(/同期プレイヤー/)).toBeInTheDocument()
     expect(screen.getByText(/ピン留め \(1\)/)).toBeInTheDocument()
     // 画面下に固定する箱 (.bottom-dock) を二重に重ねない
@@ -93,8 +103,8 @@ describe('BottomDock - 表示分岐', () => {
 describe('BottomDock - ピンセクション操作', () => {
   it('カードがグリッドに描画され、「全部外す」で全ピンが消える (デッキ 0 ならドックごと消える)', async () => {
     setup(<AddPinButton k="y.bin" />)
-    fireEvent.click(screen.getByText('addPin:x.bin'))
-    fireEvent.click(screen.getByText('addPin:y.bin'))
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    fireEvent.click(screen.getByText('addPin:c:y.bin'))
     expect(screen.getByText(/ピン留め \(2\)/)).toBeInTheDocument()
     expect(await screen.findAllByText(/プレビュー非対応/)).toHaveLength(2)
     fireEvent.click(screen.getByText('全部外す'))
@@ -103,7 +113,7 @@ describe('BottomDock - ピンセクション操作', () => {
 
   it('折りたたみトグルでカードが隠れる (ヘッダは残る)', async () => {
     setup()
-    fireEvent.click(screen.getByText('addPin:x.bin'))
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
     expect(await screen.findByText(/プレビュー非対応/)).toBeInTheDocument()
     fireEvent.click(screen.getByText(/ピン留め \(1\)/))
     expect(screen.queryByText(/プレビュー非対応/)).not.toBeInTheDocument()
@@ -113,9 +123,20 @@ describe('BottomDock - ピンセクション操作', () => {
     expect(await screen.findByText(/プレビュー非対応/)).toBeInTheDocument()
   })
 
+  it('同じ名前のファイルを別の接続から留めると、カードの名前の下の接続名を強調して見分けられる', async () => {
+    setup(<AddPinButton connectionId="other" />)
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    fireEvent.click(screen.getByText('addPin:other:x.bin'))
+    expect(await screen.findByText('Example storage', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText('Other storage', { selector: 'strong' })).toBeInTheDocument()
+    const paths = screen.getAllByRole('button', { name: 'パスをコピー: s3://b/x.bin' })
+    expect(paths.map(path => path.getAttribute('title')))
+      .toEqual(['Example storage\ns3://b/x.bin', 'Other storage\ns3://b/x.bin'])
+  })
+
   it('カードの ✕ で個別に外れる', () => {
     setup()
-    fireEvent.click(screen.getByText('addPin:x.bin'))
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
     fireEvent.click(screen.getByRole('button', { name: /ピン留めを解除/ }))
     expect(document.querySelector('.bottom-dock')).toBeNull()
   })

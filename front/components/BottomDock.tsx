@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, PinOff } from 'lucide-react'
 import { usePlayerDeck } from '../lib/playerDeck'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { classify } from '../lib/api/mime'
+import { previewItemContexts } from '../lib/previewItemContext'
+import { useConnectionNames } from '../lib/useConnectionNames'
 import { PlayerDeck } from './PlayerDeck'
 import { PinnedPreviewCard } from './PinnedPreviewCard'
 import { useLocale } from '../i18n/useLocale'
@@ -35,12 +37,14 @@ export function BottomDock() {
   const { tracks } = usePlayerDeck()
   const { pins, clearPins } = usePinnedPreviews()
   const [pinsCollapsed, setPinsCollapsed] = useState(false)
+  const connectionNames = useConnectionNames(tracks.length > 0 || pins.length > 0)
+  const pinContexts = useMemo(() => previewItemContexts(pins, connectionNames), [pins, connectionNames])
   if (tracks.length === 0 && pins.length === 0) return null
   return (
     <div ref={publishDockHeight} className="bottom-dock touch-targets">
       {/* ドック全体は最大高さ付きで縦スクロール。ピンを積んでも本文を覆い尽くさない。 */}
       <div className="bottom-dock-scroll">
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
         {pins.length > 0 && (
           <section className="dock-section">
             <div className="dock-section-header">
@@ -72,7 +76,7 @@ export function BottomDock() {
                         : undefined
                     }
                   >
-                    <PinnedPreviewCard item={item} />
+                    <PinnedPreviewCard item={item} context={pinContexts.get(item.id)} />
                   </div>
                 ))}
               </div>

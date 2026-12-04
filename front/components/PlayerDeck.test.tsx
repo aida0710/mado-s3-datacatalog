@@ -49,12 +49,15 @@ function TarLabelButton() {
   )
 }
 
+// トラックの名前の下に出す接続名。BottomDock が接続の一覧から作って渡す。
+const connectionNames: ReadonlyMap<string, string> = new Map([['c', 'Example storage']])
+
 function setup() {
   return render(
     <PlayerDeckProvider>
       <AddButton n={1} />
       <AddButton n={2} />
-      <PlayerDeck />
+      <PlayerDeck connectionNames={connectionNames} />
     </PlayerDeckProvider>,
   )
 }
@@ -130,7 +133,7 @@ describe('PlayerDeck', () => {
     const { container } = render(
       <PlayerDeckProvider>
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('addTar'))
@@ -150,7 +153,7 @@ describe('PlayerDeck', () => {
       <PlayerDeckProvider>
         <AddButton n={1} />
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('add1'))
@@ -187,7 +190,7 @@ describe('PlayerDeck', () => {
       <PlayerDeckProvider>
         <AddButton n={1} />
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     // tar (fetch pending) を先に追加 → tracks の先頭スロットが後着になる並び
@@ -225,7 +228,7 @@ describe('PlayerDeck', () => {
       <PlayerDeckProvider>
         <AddButton n={1} />
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('add1'))
@@ -337,7 +340,7 @@ describe('PlayerDeck', () => {
     expect(screen.getByText('0:01 / 0:03')).toBeInTheDocument()
   })
 
-  it('tar トラックのラベルは basename を出し、title / コピーはフルパス (アーカイブ › エントリ)', async () => {
+  it('tar トラックのラベルは basename を出し、その下に場所、title には接続名とフルパス (s3://バケット/アーカイブ › エントリ) を出す', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       blob: () => Promise.resolve(new Blob(['data'])),
@@ -348,14 +351,16 @@ describe('PlayerDeck', () => {
     render(
       <PlayerDeckProvider>
         <TarLabelButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('addDeepTar'))
     // label = 'audio/mic_01_far.wav' (エントリのフルパス) だが、w-56 の枠で切れて
     // 肝心のファイル名が読めなくなるので basename だけを出す。
     expect(await screen.findByText('mic_01_far.wav')).toBeInTheDocument()
-    expect(screen.getByTitle('rec/session.tar › audio/mic_01_far.wav')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'パスをコピー: s3://b/rec/session.tar › audio/mic_01_far.wav' }))
+      .toHaveAttribute('title', 'Example storage\ns3://b/rec/session.tar › audio/mic_01_far.wav')
+    expect(screen.getByText('Example storage / b / rec/session.tar › audio')).toBeInTheDocument()
   })
 
   it('全トラック終了後に ▶ を押すと頭出し (currentTime=0) してから再生し直す', () => {
@@ -583,7 +588,7 @@ describe('PlayerDeck - L/R チャンネル', () => {
     render(
       <PlayerDeckProvider>
         <AddTarButton />
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
       </PlayerDeckProvider>,
     )
     fireEvent.click(screen.getByText('addTar'))

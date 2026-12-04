@@ -6,8 +6,10 @@ import { translate } from '../i18n/translate'
 interface Props {
   // 画面に出す短い名前 (basename)。幅が足りないので末尾を省略する。
   text: string
-  // ホバーで見せ、クリックでクリップボードに載せる省略しないフルパス。
+  // クリックでクリップボードに載せる省略しないフルパス。
   fullPath: string
+  // ホバーで見せる説明。無ければ fullPath。接続名のように、コピーには混ぜたくない情報を添えるときに渡す。
+  title?: string
   className?: string
 }
 
@@ -19,7 +21,7 @@ interface Props {
 //
 // 枠は付けない — 密なドックの中でファイル名がボタンの箱に見えてしまう。
 // hover の下線だけを手掛かりにする (見た目は preview.css の .copyable-path)。
-export function CopyablePath({ text, fullPath, className }: Props) {
+export function CopyablePath({ text, fullPath, title, className }: Props) {
   useLocale()
   const { copied, copy } = useCopyFeedback()
 
@@ -27,7 +29,7 @@ export function CopyablePath({ text, fullPath, className }: Props) {
     <button
       type="button"
       className={className ? `copyable-path ${className}` : 'copyable-path'}
-      title={fullPath}
+      title={title ?? fullPath}
       aria-label={translate('copyablePath.copyPath', { value0: fullPath })}
       onClick={() => void copy(fullPath)}
     >

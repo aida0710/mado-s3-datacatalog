@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Headphones, Pause, Play, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
@@ -14,9 +14,11 @@ import {
 import { computeDriftAdjustments, masterTimeOf } from '../lib/driftSync'
 import { basename, fullEntryLabel } from '../lib/format'
 import { usePlayerDeck, type DeckTrack } from '../lib/playerDeck'
+import { previewItemContexts, previewItemTitle } from '../lib/previewItemContext'
 import { useAudioSrc } from '../lib/useAudioSrc'
 import { formatPlaybackTime } from '../lib/playbackTime'
 import { CopyablePath } from './CopyablePath'
+import { PreviewItemContextLine } from './PreviewItemContextLine'
 import { SeekSurface } from './SeekSurface'
 import { Waveform } from './Waveform'
 import { api } from '../lib/api/client'
@@ -79,18 +81,20 @@ function DeckAudio({
   )
 }
 
-// マルチチャンネル録音のチャンネル別ファイルを頭出しを揃えて同時再生する
-// セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
-// fixed の外枠は BottomDock が持つ (ピン留めセクションと単一コンテナに同居させる
-// ため、ここでは fixed を張らない)。トラック 0 件では何も描画しない。
 // トラックの波形の高さ。波形を押すとその位置へ全トラックをシークするので、
 // タッチ前提の 900px 未満では指で押せる高さ (--tap-target と同じ 40px) にする。
 const TRACK_WAVEFORM_HEIGHT = 28
 const TRACK_WAVEFORM_TOUCH_HEIGHT = 40
 
-export function PlayerDeck() {
+// マルチチャンネル録音のチャンネル別ファイルを頭出しを揃えて同時再生する
+// セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
+// fixed の外枠は BottomDock が持つ (ピン留めセクションと単一コンテナに同居させる
+// ため、ここでは fixed を張らない)。トラック 0 件では何も描画しない。
+// connectionNames は、トラックの名前の下に出す接続名を引くのに使う (ピンと同じ一覧を BottomDock が読む)。
+export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<string, string> }) {
   useLocale()
   const { tracks, removeTrack, clear } = usePlayerDeck()
+  const trackContexts = useMemo(() => previewItemContexts(tracks, connectionNames), [tracks, connectionNames])
   const touch = useMediaQuery(narrowerThan('md'))
   const audioRefs = useRef(new Map<string, HTMLAudioElement>())
   const [playing, setPlaying] = useState(false)
@@ -419,8 +423,9 @@ export function PlayerDeck() {
               // 表示は basename に揃える。t.label は tar エントリだとフルエントリパス
               // (audio/mic_01.wav)、単体ファイルだと basename と意味が揃っておらず、
               // 幅の狭い枠で truncate すると肝心のファイル名から切れてしまう。
-              // ホバーとコピーには「アーカイブ名 › エントリ名」のフルパスを載せる。
-              const fullPath = fullEntryLabel(t.key, t.entryPath)
+              // ホバーとコピーには「s3://バケット/アーカイブ › エントリ名」のフルパスを載せる。
+              const fullPath = fullEntryLabel(t)
+              const context = trackContexts.get(t.id)
               const mode = channelById[t.id] ?? 'both'
               // <audio> が生えるまではグラフを作れない (tar は blob 取得待ち)。
               // mono は splitter の output 1 が無音なので R を押させない。
@@ -439,12 +444,13 @@ export function PlayerDeck() {
               return (
               <li key={t.id} className="deck-track">
                 <div className="deck-track-name">
-                  <CopyablePath text={basename(t.label)} fullPath={fullPath} />
+                  <CopyablePath text={basename(t.label)} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
                   {/* tar 内エントリは blob 取得が終わるまで再生できない。無表示だと
                       再生を押しても鳴らない理由が見えないので、取得中を明示する。 */}
                   {t.entryPath != null && !readyIds.has(t.id) && (
                     <span className="deck-track-status muted">{translate('playerDeck.fetching2')}</span>
                   )}
+                  <PreviewItemContextLine context={context} />
                 </div>
                 <div className="deck-track-wave">
                   <SeekSurface
