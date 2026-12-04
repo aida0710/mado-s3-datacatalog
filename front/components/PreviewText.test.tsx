@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@mado/design-system/http'
 import { PreviewText } from './PreviewText'
 
 vi.mock('../lib/api/client', () => ({
@@ -91,5 +92,23 @@ describe('PreviewText - 表示形式', () => {
     expect(next).toHaveValue('plaintext')
     await userEvent.selectOptions(next, 'auto')
     expect(JSON.parse(localStorage.getItem('mado.codeLanguage')!)).toEqual({})
+  })
+})
+
+describe('PreviewText - 対象が無いとき', () => {
+  it('対象が無い (404) と分かったら知らせる', async () => {
+    vi.mocked(api.readHead).mockRejectedValue(new ApiError({ status: 404, code: 'not_found', message: 'object not found: x.txt' }))
+    const onMissing = vi.fn()
+    render(<PreviewText connectionId="c" bucket="b" k="x.txt" onMissing={onMissing} />)
+    expect(await screen.findByText('object not found: x.txt')).toBeInTheDocument()
+    expect(onMissing).toHaveBeenCalledTimes(1)
+  })
+
+  it('ほかの失敗では知らせない', async () => {
+    vi.mocked(api.readHead).mockRejectedValue(new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }))
+    const onMissing = vi.fn()
+    render(<PreviewText connectionId="c" bucket="b" k="x.txt" onMissing={onMissing} />)
+    expect(await screen.findByText('storage service error')).toBeInTheDocument()
+    expect(onMissing).not.toHaveBeenCalled()
   })
 })
