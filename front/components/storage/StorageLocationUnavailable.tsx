@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import type { ListingFailure } from './listingFailure'
-import { useAuth } from '../../lib/auth-context'
+import { ConnectionSettingsLink } from './ConnectionSettingsLink'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -16,8 +16,6 @@ interface Props {
 // キーや接続先の問題なら (直せる人にだけ) 接続設定。再試行は置かない (送り直しても直らない)。
 export function StorageLocationUnavailable({ connectionId, failure }: Props) {
   useLocale()
-  const auth = useAuth()
-  const canManageConnections = auth.user?.permissions.includes('connections:manage') ?? false
   return (
     <div className="empty-state storage-location-unavailable" role="alert">
       <p className="storage-location-unavailable-message">
@@ -28,11 +26,7 @@ export function StorageLocationUnavailable({ connectionId, failure }: Props) {
         <Link className="button primary" to={`/storage/${encodeURIComponent(connectionId)}/`}>
           {translate('storageLocationUnavailable.backToBuckets')}
         </Link>
-      ) : canManageConnections && (
-        <Link className="button primary" to={`/settings/connections/${encodeURIComponent(connectionId)}`}>
-          {translate('storageLocationUnavailable.openConnectionSettings')}
-        </Link>
-      )}
+      ) : <ConnectionSettingsLink className="button primary" connectionId={connectionId} />}
     </div>
   )
 }

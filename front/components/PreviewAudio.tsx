@@ -8,6 +8,7 @@ import { previewAccess } from '../lib/previewAccess'
 import { useAudioSrc } from '../lib/useAudioSrc'
 import { useElapsedSeconds } from '../lib/useElapsedSeconds'
 import { AudioTimeline } from './AudioTimeline'
+import { useCanManageConnections } from '../lib/useCanManageConnections'
 import { useCapabilities } from '../lib/useCapabilities'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -127,7 +128,7 @@ export function PreviewAudio({ connectionId, bucket, k, entryPath, onMissing }: 
     <div className="preview-stack preview-audio">
       {access.content
         ? <AudioPlayback connectionId={connectionId} bucket={bucket} k={k} entryPath={entryPath} audioRef={audioRef} />
-        : <p className="muted">{translate('previewAudio.playbackDisabled')}</p>}
+        : <PlaybackDisabledNotice />}
       {/* analyzing は初期値 true のまま据え置く (effect 内の同期 setState は
           react-hooks/set-state-in-effect に引っかかる) ので、権限側で出し分ける。 */}
       {analyzing && access.audioInfo && (
@@ -150,6 +151,16 @@ export function PreviewAudio({ connectionId, bucket, k, entryPath, onMissing }: 
         </div>
       )}
     </div>
+  )
+}
+
+/** 再生が止められている接続で、再生の代わりに出す理由。設定の場所は、変えられる人にだけ書く。 */
+function PlaybackDisabledNotice() {
+  const canManageConnections = useCanManageConnections()
+  return (
+    <p className="muted">
+      {translate(canManageConnections ? 'previewAudio.playbackDisabledChangeInSettings' : 'previewAudio.playbackDisabled')}
+    </p>
   )
 }
 

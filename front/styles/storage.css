@@ -516,6 +516,11 @@ tr.selected .storage-meter {
   cursor: help;
 }
 
+/* 接続で止められている操作の帯 (ConnectionRestrictionsNotice)。一覧の上に 1 回だけ出し、検索の帯との間を詰める。 */
+.connection-restrictions {
+  margin: 0 0 12px;
+}
+
 /* ── ファイルの表 (EntryTable) ─────────────────────────────────────
    1 行 40px 前後。名前の列が残りの幅を取り、長い名前は省略する。 */
 .entry-table table {

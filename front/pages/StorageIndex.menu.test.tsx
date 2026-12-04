@@ -62,14 +62,14 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     expect(link).toHaveAttribute('href', '/?view=capacity')
   })
 
-  it('タグ編集と URL コピーを 1 つのメニューにまとめて出す', async () => {
+  it('タグを付ける操作と URL コピーを 1 つのメニューにまとめて出す', async () => {
     const user = userEvent.setup()
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'アクション' }))
 
-    expect(screen.getByRole('menuitem', { name: 'タグを編集' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'タグを付ける' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
   })
@@ -97,13 +97,13 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/storage/c1/bkt-1/`)
   })
 
-  it('メニューの「タグを編集」から TagPicker を開ける', async () => {
+  it('メニューの「タグを付ける」から TagPicker を開ける', async () => {
     const user = userEvent.setup()
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'アクション' }))
-    await user.click(screen.getByRole('menuitem', { name: 'タグを編集' }))
+    await user.click(screen.getByRole('menuitem', { name: 'タグを付ける' }))
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })

@@ -17,7 +17,7 @@ import { api } from '../../lib/api/client'
 import type { EstimateWarning, TransferCandidate, TransferEstimate } from '../../lib/api/types'
 import { groupTransferWarnings } from '../../lib/transferWarningGroups'
 import { fmtCacheAge, fmtCount, fmtDurationRange, fmtSize, fmtUsd } from '../../lib/format'
-import { useAuth } from '../../lib/auth-context'
+import { useCanManageConnections } from '../../lib/useCanManageConnections'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { TranslatedMessage } from '../../i18n/TranslatedMessage'
 import { pricingNoteMessage, transferWarningMessage } from '../../i18n/noticeMessages'
@@ -195,8 +195,7 @@ function CandidateRow({ c, expanded, onToggle }: {
 
 export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Props) {
   useLocale()
-  const auth = useAuth()
-  const canManageConnections = auth.user?.permissions.includes('connections:manage') ?? false
+  const canManageConnections = useCanManageConnections()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [openId, setOpenId] = useState<string | null>(null)
   /** 候補を絞るプロバイダ。null なら全部。 */

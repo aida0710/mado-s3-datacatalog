@@ -7,6 +7,8 @@ import {ConnectionSwitcher} from '../components/ConnectionSwitcher'
 import {ReadmeSearchPanel} from '../components/ReadmeSearchPanel'
 import {S3PathPanel} from '../components/S3PathPanel'
 import {CacheBanner} from '../components/storage/CacheBanner'
+import {StorageLocationUnavailable} from '../components/storage/StorageLocationUnavailable'
+import {isLocationUnavailable, toListingFailure, type ListingFailure} from '../components/storage/listingFailure'
 import {TagBadge} from '../components/TagBadge'
 import {TagPicker} from '../components/TagPicker'
 import {TagSearchView} from '../components/TagSearchView'
@@ -40,7 +42,7 @@ export default function StorageIndex({connectionId}: Props) {
     const [loadedBucketList, setLoadedBucketList] = useState<ListBuckets | null>(null)
     // 関数形式: そうしないと毎レンダ new Set() が走って即破棄される。
     const [loadedFavorites, setLoadedFavorites] = useState<Set<string>>(() => new Set())
-    const [loadError, setLoadError] = useState<{connectionId: string; message: string} | null>(null)
+    const [loadError, setLoadError] = useState<{connectionId: string; failure: ListingFailure} | null>(null)
     const [loadedConnectionId, setLoadedConnectionId] = useState<string | null>(null)
     const [refreshingBuckets, setRefreshingBuckets] = useState(false)
     // 期限切れキャッシュを表示したまま裏でバケット一覧を再取得中か。
@@ -50,7 +52,7 @@ export default function StorageIndex({connectionId}: Props) {
     const bucketList = loadedConnectionId === connectionId ? loadedBucketList : null
     const buckets = bucketList?.buckets ?? EMPTY_BUCKETS
     const favorites = loadedConnectionId === connectionId ? loadedFavorites : EMPTY_FAVORITES
-    const error = loadError?.connectionId === connectionId ? loadError.message : null
+    const failure = loadError?.connectionId === connectionId ? loadError.failure : null
     // 接続切替直後は effect で同期 setState せず、取得済み identity との差から
     // loading を導出する。旧接続の一覧も新しい接続へ一瞬表示されない。
     const loading = refreshingBuckets || loadedConnectionId !== connectionId
@@ -84,9 +86,9 @@ export default function StorageIndex({connectionId}: Props) {
                 setLoadError(null)
                 setLoadedConnectionId(connectionId)
             })
-            .catch((e: Error) => {
+            .catch((cause: unknown) => {
                 if (!current()) return
-                setLoadError({connectionId, message: e.message})
+                setLoadError({connectionId, failure: toListingFailure(cause)})
                 setLoadedConnectionId(connectionId)
             })
             .finally(() => { if (current()) setRefreshingBuckets(false) })
@@ -150,9 +152,9 @@ export default function StorageIndex({connectionId}: Props) {
         try {
             if (isFav) await api.removeFavorite(connectionId, name)
             else await api.addFavorite(connectionId, name)
-        } catch (e) {
+        } catch (cause) {
             moveBucketBetweenSections(favorites, name)
-            setLoadError({connectionId, message: (e as Error).message})
+            setLoadError({connectionId, failure: toListingFailure(cause)})
         }
     }
 
@@ -231,11 +233,14 @@ export default function StorageIndex({connectionId}: Props) {
                 )}
             </nav>
 
-            {error && <p className="notice error">{localizeMessage(error)}</p>}
+            {/* キーが通らない・接続先が許されないときは、再読み込みでは直らないので、直す場所 (接続設定) を添える。 */}
+            {failure && (isLocationUnavailable(failure)
+                ? <StorageLocationUnavailable connectionId={connectionId} failure={failure}/>
+                : <p className="notice error">{localizeMessage(failure.message)}</p>)}
             {loading && buckets.length === 0 && (
                 <p className="state-message">{translate('common.loading')}</p>
             )}
-            {!loading && !error && buckets.length === 0 && (
+            {!loading && !failure && buckets.length === 0 && (
                 <p className="state-message">{translate('common.noBucketsFound')}</p>
             )}
 
@@ -312,7 +317,7 @@ function BucketTableRow({
     const bucketHref = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket.name)}/`
     const items = useLocalizedMemo<MenuItem[]>(() => [
         ...(tagsEnabled
-            ? [{kind: 'action' as const, label: translate('common.editTags'), onSelect: () => setPickerOpen(true)}]
+            ? [{kind: 'action' as const, label: translate('tagPicker.assignTags'), onSelect: () => setPickerOpen(true)}]
             : []),
         {kind: 'copy', label: translate('common.copyWebUrl'), value: absoluteUrl(bucketHref)},
         {kind: 'copy', label: translate('common.copyS3Url'), value: `s3://${bucket.name}/`},

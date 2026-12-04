@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob } from '../lib/api/types'
-import { useAuth } from '../lib/auth-context'
 import { useConnection } from '../lib/connectionContext'
+import { useCanManageConnections } from '../lib/useCanManageConnections'
 import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
 import { ALL_TIME_DAYS } from '../lib/capacityChart'
@@ -33,9 +33,8 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   /** 「今すぐ全バケットを計測」で始めた計測のバケット数。終わったかどうかは scan.jobs から読む。 */
   const [startedScan, setStartedScan] = useState<{ bucketCount: number } | null>(null)
   const [clock, setClock] = useState(() => Date.now())
-  const auth = useAuth()
   const connection = useConnection()
-  const canManage = auth.user?.permissions.includes('connections:manage') ?? false
+  const canManage = useCanManageConnections()
 
   const refresh = useCallback(async () => {
     setLoading(true)

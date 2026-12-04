@@ -8,6 +8,7 @@ import { EntryTable } from './storage/EntryTable'
 import { CacheBanner } from './storage/CacheBanner'
 import { ScanModal } from './storage/ScanModal'
 import { ScanSummary } from './storage/ScanSummary'
+import { ConnectionRestrictionsNotice } from './storage/ConnectionRestrictionsNotice'
 import { Pager } from './storage/Pager'
 import { SearchBar } from './storage/SearchBar'
 import { TagFilterBar } from './storage/TagFilterBar'
@@ -286,6 +287,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
 
   return (
     <div className="storage-browser">
+      {!showsOnlyFailure && <ConnectionRestrictionsNotice connectionId={connectionId} />}
       {/* 一覧の上の帯: 検索 (前方一致)・再帰検索・タグの絞り込み。 */}
       {!showsOnlyFailure && <div className="toolbar">
         <SearchBar

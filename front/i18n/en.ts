@@ -659,11 +659,13 @@ export const englishMessages = {
   "previewAudio.couldNotLoadAudio": "Could not load the audio.",
   "previewAudio.couldNotFetchAudio": "Could not fetch audio:",
   "previewAudio.fetchingAudio": "Fetching audio…",
-  "previewAudio.playbackDisabled": "Playback is disabled for this connection. Change this in Settings → Connections.",
+  "previewAudio.playbackDisabled": "Playback is disabled for this connection.",
+  "previewAudio.playbackDisabledChangeInSettings": "Playback is disabled for this connection. Change this in Settings → Connections.",
   "previewAudio.spectrogram": "Spectrogram",
   "previewDisabledNotice.filePreviews": "file previews",
   "previewDisabledNotice.openingArchives": "opening archives",
-  "previewDisabledNotice.operationDisabled": "This connection does not allow {value0}. Change this in Settings → Connections.",
+  "previewDisabledNotice.operationDisabled": "This connection does not allow {value0}.",
+  "previewDisabledNotice.operationDisabledChangeInSettings": "This connection does not allow {value0}. Change this in Settings → Connections.",
   "previewDrawer.backToList": "Back to list",
   "previewDrawer.closePreview": "Close preview",
   "previewDrawer.pinned": "Pinned",
@@ -750,7 +752,6 @@ export const englishMessages = {
   "signatureSettings.signingOut": "Signing out…",
   "storageBrowser.loading": "Loading",
   "storageLocationUnavailable.backToBuckets": "Back to buckets",
-  "storageLocationUnavailable.openConnectionSettings": "Open connection settings",
   "storageBucket.viewBucketCapacityMetrics": "View bucket capacity metrics",
   "storageIndex.addToBucketsInUse": "Add to buckets in use",
   "storageIndex.buckets": "Buckets",
@@ -879,6 +880,8 @@ export const englishMessages = {
   "accountProfileValidation.userIdDoesNotMatchTheRule": "Start with a letter or digit, and use only letters, digits, “_”, “.”, and “-”, up to 64 characters",
   "accountProfileValidation.enterASignature": "Enter a signature",
   "accountProfileForm.userIdRule": "Starts with a letter or digit; letters, digits, “_”, “.”, and “-”, up to 64 characters.",
+  "connectionRestrictionsNotice.downloads": "downloads",
+  "connectionSettingsLink.openConnectionSettings": "Open connection settings",
 } satisfies Record<keyof typeof japaneseMessages, string>
 
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。
