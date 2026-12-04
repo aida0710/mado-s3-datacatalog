@@ -5,7 +5,7 @@ import { api } from '../lib/api/client'
 import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob } from '../lib/api/types'
 import { useAuth } from '../lib/auth-context'
 import { useConnection } from '../lib/connectionContext'
-import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTimeWithSeconds } from '../lib/format'
+import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
 import { ViewBreadcrumb } from '../components/ViewBreadcrumb'
 import { BucketPrefixCapacity } from '../components/storage/BucketPrefixCapacity'
@@ -15,6 +15,8 @@ import { translate } from '../i18n/translate'
 
 const CapacityHistoryChart = lazy(() => import('../components/storage/CapacityHistoryChart'))
 const DAYS = [7, 30, 90, 400] as const
+
+type CapacityTracking = CapacityOverview['tracking']
 
 export default function CapacityMetricsPage({ connectionId }: { connectionId: string }) {
   useLocale()
@@ -150,9 +152,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
           {/* 一覧を取れないとき (鍵の誤りなど) こそ直す場所が要るので、接続設定へのリンクは失敗しても出す。 */}
           {(overview || canManage) && (
             <p className="muted">
-              {overview && (overview.tracking.enabled
-                ? translate('capacityMetricsPage.measureAllBucketsEveryHours', { value0: Math.round(overview.tracking.intervalSeconds / 3600) })
-                : translate('capacityMetricsPage.periodicMeasurementsStopped'))}
+              {overview && trackingScheduleText(overview.tracking)}
               {overview && canManage && ' · '}
               {canManage && <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link>}
             </p>
@@ -181,6 +181,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         </div>
       </div>
 
+      {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
       {notice && <p className="notice">{localizeMessage(notice)}</p>}
       {error && <p className="notice error">{localizeMessage(error)}</p>}
       {loading && !overview && <p className="state-message">{translate('common.loading')}</p>}
@@ -201,6 +202,28 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         </div>
       )}
     </section>
+  )
+}
+
+/** 定期計測の予定。2 回目の計測 (グラフが出る) をいつまで待てばよいかが分かるよう、次回と前回の時刻を添える。 */
+function trackingScheduleText(tracking: CapacityTracking): string {
+  if (!tracking.enabled) return translate('capacityMetricsPage.periodicMeasurementsStopped')
+  const parts = [translate('capacityMetricsPage.measureAllBucketsEveryHours', { value0: Math.round(tracking.intervalSeconds / 3600) })]
+  if (tracking.nextRunAt) parts.push(translate('capacityMetricsPage.nextRun', { value0: fmtDateTime(tracking.nextRunAt) }))
+  if (tracking.lastAttemptAt) parts.push(translate('capacityMetricsPage.lastAttempt', { value0: fmtDateTime(tracking.lastAttemptAt) }))
+  return parts.join(' · ')
+}
+
+/** 定期計測が失敗し続けていること。理由は API の文をそのまま出す。 */
+function TrackingFailure({ tracking }: { tracking: CapacityTracking }) {
+  useLocale()
+  return (
+    <p className="notice error">
+      <span>
+        {translate('capacityMetricsPage.scheduledMeasurementFailing', { value0: fmtCount(tracking.consecutiveFailures) })}
+        {tracking.lastError && <span className="notice-detail">{localizeMessage(tracking.lastError)}</span>}
+      </span>
+    </p>
   )
 }
 

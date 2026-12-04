@@ -145,6 +145,24 @@ describe('CapacityMetricsPage', () => {
     expect(screen.getByRole('button', { name: '今すぐ全バケットを計測' })).toBeDisabled()
   })
 
+  it('定期計測が有効なら、周期に次回と前回の計測の時刻を添える', async () => {
+    mount({ overview: { tracking: {
+      enabled: true, intervalSeconds: 21600, nextRunAt: '2026-09-11T00:00:00Z',
+      lastAttemptAt: '2026-09-10T18:00:00Z', lastStatus: 'waiting', lastError: null, consecutiveFailures: 0,
+    } } })
+    expect(await screen.findByText(/^6時間ごとに全バケットを計測 · 次回 2026\/09\/1\d \d\d:00 · 前回 2026\/09\/1\d \d\d:00/)).toBeInTheDocument()
+  })
+
+  it('定期計測が失敗し続けていれば、回数と API の理由を出す', async () => {
+    mount({ overview: { tracking: {
+      enabled: true, intervalSeconds: 21600, nextRunAt: '2026-09-11T00:00:00Z',
+      lastAttemptAt: '2026-09-10T18:00:00Z', lastStatus: 'error', lastError: 'could not list buckets', consecutiveFailures: 3,
+    } } })
+    const failure = (await screen.findByText('定期計測が3回続けて失敗しています。')).closest('.notice')!
+    expect(failure).toHaveClass('error')
+    expect(failure).toHaveTextContent('could not list buckets')
+  })
+
   it('閲覧userには設定導線と強制計測を表示しない', async () => {
     mount({ permissions: ['storage:read'] })
     await screen.findByRole('heading', { name: 'archive' })
