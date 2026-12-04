@@ -200,7 +200,9 @@ describe('StorageBucket - README に渡す「この場所が空か」', () => {
     await screen.findByText('空か: false')
 
     await user.type(screen.getByRole('searchbox'), 'zz')
-    await waitFor(() => expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: 'voice/zz' })))
+    await screen.findByText(/「zz」で始まる名前はありません/)
+    // 一覧が親へ知らせる effect を流し終えてから確かめる。
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(screen.getByText('空か: false')).toBeInTheDocument()
   })
 })

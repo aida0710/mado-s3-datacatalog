@@ -516,8 +516,9 @@ describe('一覧の取得の失敗', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText('storage service error')).toBeInTheDocument()
-    expect(onLocationListing).toHaveBeenLastCalledWith({
+    // 親へ知らせるのは描いたあとの effect なので、届くまで待つ。
+    await waitFor(() => expect(onLocationListing).toHaveBeenLastCalledWith({
       kind: 'failed', failure: { message: 'storage service error', code: 'storage_unavailable', status: 502 },
-    })
+    }))
   })
 })
