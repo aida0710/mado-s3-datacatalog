@@ -59,6 +59,38 @@ describe('監査ログ route', () => {
     expect(query).not.toHaveBeenCalled()
   })
 
+  it('操作の種類・操作者・対象・期間で絞り込み、打った % と _ は文字のまま比べる', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] })
+    const app = appWith(query)
+    const params = new URLSearchParams({
+      category: 'accessTokens', actor: 'access_viewer', target: '50%',
+      from: '2026-12-04T00:00:00+09:00', to: '2026-12-05T00:00:00+09:00',
+    })
+    expect((await app.request(`/audit-events?${params}`)).status).toBe(200)
+
+    const [sql, values] = query.mock.calls[0] as [string, unknown[]]
+    expect(sql).toContain('e.action LIKE ANY($2::text[])')
+    expect(sql).toContain('ILIKE $3 OR u.username ILIKE $3')
+    expect(sql).toContain("e.resource_id ILIKE $4 OR e.details->'target'->>'displayName' ILIKE $4")
+    expect(sql).toContain('e.occurred_at >= $5')
+    expect(sql).toContain('e.occurred_at < $6')
+    expect(values.slice(1)).toEqual([
+      ['access\\_token.%', 'service\\_account.%'], '%access\\_viewer%', '%50\\%%',
+      '2026-12-04T00:00:00+09:00', '2026-12-05T00:00:00+09:00', 51,
+    ])
+  })
+
+  it('知らない種類や読めない日時は、項目と理由を返して断る', async () => {
+    const query = vi.fn()
+    const app = appWith(query)
+    const unknownCategory = await app.request('/audit-events?category=everything')
+    expect(unknownCategory.status).toBe(400)
+    expect(await unknownCategory.json()).toMatchObject({ code: 'invalid_request', error: expect.stringContaining('category') })
+    const invalidDate = await app.request('/audit-events?from=yesterday')
+    expect(await invalidDate.json()).toMatchObject({ code: 'invalid_request', error: expect.stringContaining('from') })
+    expect(query).not.toHaveBeenCalled()
+  })
+
   it('成功以外のoutcome filterを受け付けない', async () => {
     const query = vi.fn()
     const app = appWith(query)

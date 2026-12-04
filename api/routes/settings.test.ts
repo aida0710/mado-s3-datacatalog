@@ -1,6 +1,9 @@
 import { Hono } from 'hono'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPools, closePools } from '../db.js'
+import type { AuditWriter } from '../lib/audit.js'
+import { auditActivity } from '../lib/audit-activity.js'
+import { setSessionPrincipal } from '../lib/rbac.js'
 import { mountSettingsRoutes } from './settings.js'
 
 const RW = process.env.MDC_TEST_DATABASE_URL
@@ -53,6 +56,29 @@ describe('アプリ設定', () => {
     expect(r.rows[0].n).toBe(1)
     expect(await (await app.request('/settings')).json())
       .toEqual({ tags_enabled: 'true' })
+  })
+
+  it('変えたときは、監査の記録に機能の名前と前後の値を残す', async () => {
+    const finish = vi.fn().mockResolvedValue(undefined)
+    const audited = new Hono()
+    audited.use('*', async (c, next) => {
+      setSessionPrincipal(c, { kind: 'user', sessionId: 's', user: {
+        id: '00000000-0000-4000-8000-000000000001', username: 'admin', email: null, displayName: 'Admin',
+        signatureName: 'Admin', status: 'active', roles: ['admin'], permissions: ['settings:manage'],
+        mustChangePassword: false, authMethods: ['local'],
+      } })
+      await next()
+    })
+    audited.use('*', auditActivity({ start: vi.fn().mockResolvedValue(7), finish, discard: vi.fn(), write: vi.fn() } as unknown as AuditWriter))
+    mountSettingsRoutes(audited, { pools })
+
+    await audited.request('/settings/tags_enabled', {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: 'false' }),
+    })
+    expect(finish).toHaveBeenCalledWith(7, 'success', expect.objectContaining({
+      target: { displayName: 'Tags' },
+      changes: [{ field: 'tags_enabled', label: 'Tags', before: 'true', after: 'false' }],
+    }))
   })
 
   // 未知のキーを弾く。UI のタイプミスや古いクライアントが設定表を汚さないように。

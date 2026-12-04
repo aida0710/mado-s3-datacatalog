@@ -77,7 +77,10 @@ export const API_ROUTES: readonly ApiRoute[] = [
   {
     method: 'post', path: '/api/auth/local/login', tag: 'auth', summary: 'Local User でログインし、session cookie を受け取る',
     access: { kind: 'public' }, body: LocalLoginBody, responses: { 200: AuthUserResponse },
-    errors: [...routeError(401, 'invalid_credentials'), ...routeError(404, 'local_login_disabled'), ...routeError(429, 'rate_limited', 'authentication_busy')],
+    errors: [
+      ...routeError(401, 'invalid_credentials'), ...routeError(403, 'account_disabled'), ...routeError(404, 'local_login_disabled'),
+      ...routeError(429, 'rate_limited', 'authentication_busy'),
+    ],
   },
   {
     method: 'get', path: '/api/auth/oidc/start', tag: 'auth', summary: 'SSO のログインを始め、IdP へリダイレクトする',
@@ -404,7 +407,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     access: { kind: 'internal' }, body: UserPatchBody, responses: { 200: UserResponse },
     errors: [
       ...routeError(403, 'unrestricted_admin_required'), ...routeError(404, 'not_found'),
-      ...routeError(409, 'already_exists', 'last_active_admin'),
+      ...routeError(409, 'already_exists', 'last_active_admin', 'cannot_change_own_status', 'sso_email_managed'),
     ],
   },
   {
@@ -412,7 +415,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     access: { kind: 'internal' }, body: UserRolesBody, responses: { 200: UserResponse },
     errors: [
       ...routeError(400, 'unknown_role'), ...routeError(403, 'unrestricted_admin_required'), ...routeError(404, 'not_found'),
-      ...routeError(409, 'last_active_admin'),
+      ...routeError(409, 'last_active_admin', 'cannot_change_own_roles'),
     ],
   },
   {

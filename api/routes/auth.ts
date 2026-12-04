@@ -334,7 +334,8 @@ export function mountAuthRoutes(app: Hono, deps: AuthRouteDeps): void {
       actor: { type: 'user', userId: principal.user.id },
       action: 'auth.profile.update', outcome: 'success',
       resourceType: 'user', resourceId: principal.user.id,
-      details: { changes }, ...requestMetadata(c),
+      details: { target: { displayName: result.before.displayName, username: result.before.username }, changes },
+      ...requestMetadata(c),
     })
     return c.json({ user: publicUser(result.user) })
   })
@@ -400,7 +401,12 @@ export function mountAuthRoutes(app: Hono, deps: AuthRouteDeps): void {
     setSessionCookie(c, session.token, deps.config.session)
     await writeDedicatedAudit(c, deps.audit, {
       actor: { type: 'user', userId }, action: 'auth.password.change', outcome: 'success',
-      resourceType: 'user', resourceId: userId, ...metadata,
+      resourceType: 'user', resourceId: userId,
+      details: {
+        target: { displayName: principal.user.displayName, username: principal.user.username },
+        changes: [{ field: 'password', label: 'パスワード', before: null, after: '変更' }],
+      },
+      ...metadata,
     })
     return c.json({ ok: true })
   })

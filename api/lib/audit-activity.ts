@@ -16,10 +16,38 @@ interface Activity {
 const AUDIT_CHANGED_KEY = 'madoAuditChanged'
 const AUDIT_COMMITTED_KEY = 'madoAuditCommitted'
 const DEDICATED_AUDIT_WRITTEN_KEY = 'madoDedicatedAuditWritten'
+const AUDIT_DESCRIPTION_KEY = 'madoAuditDescription'
+
+/** 監査の一覧の「対象」の列に出す名前。ID しか残さないと、消した接続などがあとから何だったか分からない。 */
+export interface AuditTarget {
+  displayName: string
+  username?: string | null
+}
+
+/** 詳細に「項目: 前 → 後」で出す、変わった値。 */
+export interface AuditChange {
+  field: string
+  label?: string
+  before: unknown
+  after: unknown
+}
+
+export interface AuditDescription {
+  target: AuditTarget
+  changes?: AuditChange[]
+}
 
 /** 成功応答でも永続状態が変わらなかったことを共通監査へ伝える。 */
 export function markAuditNoChange(c: Context): void {
   c.set(AUDIT_CHANGED_KEY, false)
+}
+
+/**
+ * 共通の監査（auditActivity）が成功として残す記録に、対象の名前と変わった値を添える。
+ * 変更の前に始めた記録は ID しか知らないので、route が分かった時点で呼ぶ。削除では消す前の名前を渡す。
+ */
+export function describeAuditActivity(c: Context, description: AuditDescription): void {
+  c.set(AUDIT_DESCRIPTION_KEY, description)
 }
 
 /** 専用監査routeでdomain変更がcommit済みであることを示す。後続処理が失敗しても
@@ -129,14 +157,19 @@ export function auditActivity(audit: AuditWriter): MiddlewareHandler {
     // 変更は commit 済みなのに、それを詳しく書いた専用の監査が無い状態。intent を成功として残す。
     const committedWithoutDedicatedAudit = () =>
       c.get(AUDIT_COMMITTED_KEY) === true && c.get(DEDICATED_AUDIT_WRITTEN_KEY) !== true
+    // 成功として残すときに、route が添えた対象の名前と変わった値を足す。
+    const withDescription = (details: Record<string, unknown>) => {
+      const description = c.get(AUDIT_DESCRIPTION_KEY) as AuditDescription | undefined
+      return description ? { ...details, ...description } : details
+    }
 
     try {
       await next()
     } catch (error) {
       if (committedWithoutDedicatedAudit()) {
-        await audit.finish(intentId, 'success', {
+        await audit.finish(intentId, 'success', withDescription({
           method: c.req.method, state: 'committed', completionInterrupted: true,
-        }).catch(auditError => console.error('committed audit intent completion failed', auditError))
+        })).catch(auditError => console.error('committed audit intent completion failed', auditError))
       } else {
         await audit.discard(intentId).catch(auditError => console.error('audit intent discard failed', auditError))
       }
@@ -148,16 +181,16 @@ export function auditActivity(audit: AuditWriter): MiddlewareHandler {
       : status === 401 || status === 403 ? 'denied' : 'failure'
     const changed = c.get(AUDIT_CHANGED_KEY) !== false
     if (committedWithoutDedicatedAudit()) {
-      await audit.finish(intentId, 'success', {
+      await audit.finish(intentId, 'success', withDescription({
         method: c.req.method, status, state: 'committed',
         ...(outcome === 'success' ? { dedicatedAuditMissing: true } : { completionInterrupted: true }),
-      }).catch(error => console.error('committed audit intent completion failed', error))
+      })).catch(error => console.error('committed audit intent completion failed', error))
     } else if (outcome !== 'success' || !changed || activity.dedicatedSuccessAudit) {
       await audit.discard(intentId).catch(error => console.error('audit intent discard failed', error))
     } else {
-      await audit.finish(intentId, outcome, {
+      await audit.finish(intentId, outcome, withDescription({
         method: c.req.method, status, state: 'completed',
-      }).catch(error => console.error('audit intent completion failed', error))
+      })).catch(error => console.error('audit intent completion failed', error))
     }
   }
 }
