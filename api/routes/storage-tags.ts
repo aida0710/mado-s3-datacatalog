@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid'
 import type { Pools } from '../db.js'
 import { markAuditNoChange } from '../lib/audit-activity.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
+import { TAG_NAME_MAX_LENGTH } from '../shared/schemas/tag-settings.js'
 
 // 認証と操作権限は internal-app.ts の共通ガードで検証する。
 
@@ -13,15 +14,24 @@ export interface StorageTagsDeps {
 
 const ColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be #RRGGBB')
 
+// 画面にそのまま出る文なので、zod の既定の文 (Too big: expected string to have <=32 characters) ではなく上限を書く。
+const TAG_NAME_LENGTH_MESSAGE = `tag name must be 1-${TAG_NAME_MAX_LENGTH} characters`
+const NameSchema = z.string().min(1, TAG_NAME_LENGTH_MESSAGE).max(TAG_NAME_MAX_LENGTH, TAG_NAME_LENGTH_MESSAGE)
+
 export const TagCreateBody = z.object({
-  name: z.string().min(1).max(32),
+  name: NameSchema,
   color: ColorSchema,
 })
 
 export const TagUpdateBody = z.object({
-  name: z.string().min(1).max(32).optional(),
+  name: NameSchema.optional(),
   color: ColorSchema.optional(),
 })
+
+/** 名前が重なったときの文。どのタグと重なったかを書く。 */
+function duplicateNameError(name: string) {
+  return apiError('already_exists', `a tag named "${name}" already exists`)
+}
 
 const TargetKindSchema = z.enum(['bucket', 'prefix', 'file'])
 
@@ -47,8 +57,12 @@ interface TagRow {
 
 export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
   app.get('/tags', async c => {
-    const r = await deps.pools.ro.query<TagRow>(
-      `SELECT id, name, color FROM storage_tags ORDER BY name`,
+    const r = await deps.pools.ro.query<TagRow & { assignment_count: number }>(
+      `SELECT t.id, t.name, t.color, count(a.tag_id)::int AS assignment_count
+         FROM storage_tags t
+         LEFT JOIN storage_tag_assignments a ON a.tag_id = t.id
+         GROUP BY t.id
+         ORDER BY t.name`,
     )
     return c.json(r.rows)
   })
@@ -68,7 +82,7 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
     } catch (e) {
       const msg = (e as Error).message
       if (msg.includes('storage_tags_name_key') || msg.includes('duplicate key')) {
-        return c.json(apiError('already_exists', 'name already exists'), 409)
+        return c.json(duplicateNameError(name), 409)
       }
       throw e
     }
@@ -114,7 +128,8 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
     } catch (e) {
       const msg = (e as Error).message
       if (msg.includes('storage_tags_name_key') || msg.includes('duplicate key')) {
-        return c.json(apiError('already_exists', 'name already exists'), 409)
+        // 名前を変えたときだけ重なる (色だけの変更では起きない)。
+        return c.json(duplicateNameError(u.name ?? ''), 409)
       }
       throw e
     }
