@@ -729,6 +729,12 @@ export const englishMessages = {
   "previewArchive.connecting": "Connecting",
   "previewArchive.entriesOnPage": "{value0} / page {value1}",
   "previewArchive.requests": " · {value0} requests",
+  "formField.required": "Required",
+  "accountProfileValidation.enterADisplayName": "Enter a display name",
+  "accountProfileValidation.enterAUserId": "Enter a user ID",
+  "accountProfileValidation.userIdDoesNotMatchTheRule": "Start with a letter or digit, and use only letters, digits, “_”, “.”, and “-”, up to 64 characters",
+  "accountProfileValidation.enterASignature": "Enter a signature",
+  "accountProfileForm.userIdRule": "Starts with a letter or digit; letters, digits, “_”, “.”, and “-”, up to 64 characters.",
 } satisfies Record<keyof typeof japaneseMessages, string>
 
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。
@@ -753,5 +759,5 @@ export const singularEnglishMessages: Partial<Record<keyof typeof japaneseMessag
   "previewArchive.items": " item · ",
   "previewArchive.requests": " · {value0} request",
   "tarEntryModal.rows": "{value0} row",
-  "transferWarnings.minDuration": "Minimum retention: {value0} day. Deleting within {value0} day still incurs charges for {value0} day."
+  "transferWarnings.minDuration": "Minimum retention: {value0} day. Deleting within {value0} day still incurs charges for {value0} day.",
 }

@@ -728,4 +728,10 @@ export const japaneseMessages = {
   "previewArchive.connecting": "接続中",
   "previewArchive.entriesOnPage": "{value0} / ページ {value1}",
   "previewArchive.requests": " · リクエスト{value0}回",
+  "formField.required": "必須",
+  "accountProfileValidation.enterADisplayName": "表示名を入力してください",
+  "accountProfileValidation.enterAUserId": "ユーザーIDを入力してください",
+  "accountProfileValidation.userIdDoesNotMatchTheRule": "英数字で始め、英数字と「_」「.」「-」だけを使って64文字以内で入力してください",
+  "accountProfileValidation.enterASignature": "署名を入力してください",
+  "accountProfileForm.userIdRule": "英数字で始め、英数字と「_」「.」「-」を使って64文字以内。",
 } as const
