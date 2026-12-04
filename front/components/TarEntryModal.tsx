@@ -125,28 +125,28 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
         {/* 画像 / 音声 / 動画以外はすべてテキストとして開こうとする。
             中身がバイナリなら EntryText が「プレビュー非対応」を出す。 */}
         {kind === 'image' && <ImageView src={url} name={entry.name} actions={actions} />}
-        {kind === 'audio' && (
+        {(kind === 'audio' || kind === 'video') && (
           <>
             <EntryToolbar>{actions}</EntryToolbar>
-            <PreviewAudio
-              key={`${connectionId}|${bucket}|${archiveKey}|${entry.name}`}
-              connectionId={connectionId}
-              bucket={bucket}
-              k={archiveKey}
-              entryPath={entry.name}
-            />
-          </>
-        )}
-        {kind === 'video' && (
-          <>
-            <EntryToolbar>{actions}</EntryToolbar>
-            <PreviewVideo
-              key={`${connectionId}|${bucket}|${archiveKey}|${entry.name}`}
-              connectionId={connectionId}
-              bucket={bucket}
-              k={archiveKey}
-              entryPath={entry.name}
-            />
+            {kind === 'audio'
+              ? (
+                <PreviewAudio
+                  key={`${connectionId}|${bucket}|${archiveKey}|${entry.name}`}
+                  connectionId={connectionId}
+                  bucket={bucket}
+                  k={archiveKey}
+                  entryPath={entry.name}
+                />
+              )
+              : (
+                <PreviewVideo
+                  key={`${connectionId}|${bucket}|${archiveKey}|${entry.name}`}
+                  connectionId={connectionId}
+                  bucket={bucket}
+                  k={archiveKey}
+                  entryPath={entry.name}
+                />
+              )}
           </>
         )}
         {kind !== 'image' && kind !== 'audio' && kind !== 'video' && (
