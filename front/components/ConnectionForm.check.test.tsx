@@ -86,7 +86,7 @@ describe('ConnectionForm の接続の確認', () => {
     await fillNewConnection()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
 
-    expect(await screen.findByText(/保存の前に接続を確かめましたが、つながりませんでした。/)).toBeInTheDocument()
+    expect(await screen.findByText(/保存の前に接続を確認しましたが、接続できませんでした。/)).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
 
     await userEvent.click(screen.getByRole('button', { name: 'このまま保存' }))

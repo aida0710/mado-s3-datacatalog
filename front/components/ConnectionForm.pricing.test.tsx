@@ -62,7 +62,7 @@ describe('ConnectionForm の見積もり設定', () => {
     expect(screen.getByLabelText('プロバイダ')).toHaveValue('')
     await userEvent.selectOptions(screen.getByLabelText('プロバイダ'), 'aws')
     await userEvent.selectOptions(screen.getByLabelText('ストレージクラス'), 'DEEP_ARCHIVE')
-    expect(screen.getByText('この設定で計算する単価は、保存したあとに編集画面で確かめられます。')).toBeInTheDocument()
+    expect(screen.getByText('この設定で計算する単価は、保存したあとに編集画面で確認できます。')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
