@@ -207,7 +207,12 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
   const [reloadKey, setReloadKey] = useState(0)
 
   const alive = useRef(true)
-  useEffect(() => () => { alive.current = false }, [])
+  // StrictMode はマウント直後に後始末と再実行を 1 回ずつ挟むので、再実行で true に戻す。
+  // 戻さないと開発中は更新の待ちがすぐ打ち切られ、「更新中…」のまま止まる。
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
 
   useEffect(() => {
     let cancelled = false

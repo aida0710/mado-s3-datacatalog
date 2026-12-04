@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -355,6 +356,16 @@ describe('EstimatePanel', () => {
 
     expect(await screen.findByText(/could not connect to calculator\.aws/, {}, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.getByText('単価が古くなっています。')).toBeInTheDocument()
+  })
+
+  it('StrictMode でも、単価の更新が終わるまで待って結果を出す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
+    vi.mocked(api.refreshPricing).mockResolvedValue({ jobId: 7 })
+    vi.mocked(api.getJob).mockResolvedValue({ id: 7, status: 'error', result: null, error: 'pricing failed' })
+    render(<StrictMode><EstimatePanel connectionId="src" bucket="b" prefix="d/" onStartScan={vi.fn()} /></StrictMode>)
+    fireEvent.click(await screen.findByRole('button', { name: '単価を更新' }))
+    expect(await screen.findByText('pricing failed', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '単価を更新' })).toBeEnabled()
   })
 
   it('平均オブジェクトサイズを出す (所要時間の律速が読めるように)', async () => {
