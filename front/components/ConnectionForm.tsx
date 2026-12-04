@@ -109,7 +109,7 @@ export function ConnectionForm({ mode, onClose, presentation = 'modal', onDirtyC
   const fields = (
     <>
       <ConnectionBasicFields {...sectionProps} current={current} />
-      <ConnectionCompatibilityFields state={state} dispatch={dispatch} />
+      <ConnectionCompatibilityFields {...sectionProps} />
       <ConnectionCheckPanel
         check={check}
         inputKey={checkInputKey}

@@ -4,9 +4,11 @@ import { Choice } from './Choice'
 import type { FormSectionProps } from './formSectionProps'
 
 /** S3 互換の実装の違いに合わせる設定 (Path-style URL と ListObjects のバージョン)。 */
-export function ConnectionCompatibilityFields({ state, dispatch }: Omit<FormSectionProps, 'idPrefix'>) {
+export function ConnectionCompatibilityFields({ state, dispatch, idPrefix }: FormSectionProps) {
   useLocale()
   const { forcePathStyle, listObjectsVersion } = state
+  // ラジオの組はフォームごとに名前を分ける。同じ画面に接続のフォームが 2 つあると、選択がぶつかるため。
+  const listObjectsVersionName = `${idPrefix}-listObjectsVersion`
   return (
     <>
       <h3 className="form-section-heading">{translate('connectionForm.compatibility')}</h3>
@@ -38,7 +40,7 @@ export function ConnectionCompatibilityFields({ state, dispatch }: Omit<FormSect
             control={
               <input
                 type="radio"
-                name="listObjectsVersion"
+                name={listObjectsVersionName}
                 value="v2"
                 aria-label="ListObjects v2"
                 checked={listObjectsVersion === 'v2'}
@@ -52,7 +54,7 @@ export function ConnectionCompatibilityFields({ state, dispatch }: Omit<FormSect
             control={
               <input
                 type="radio"
-                name="listObjectsVersion"
+                name={listObjectsVersionName}
                 value="v1"
                 aria-label="ListObjects v1"
                 checked={listObjectsVersion === 'v1'}
