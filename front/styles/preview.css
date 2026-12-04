@@ -152,6 +152,23 @@
 .preview-code {
   max-height: 70vh;
 }
+/* 帯の「折り返す」(CodeView の wrap)。長い 1 行の JSON やログを、横にスクロールせずに読む。 */
+.code-view[data-wrap='true'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 帯の切り替え (折り返す・Markdown をプレビュー)。押している間は --accent の枠と淡い塗りで示す。 */
+.preview-toolbar .button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+/* Markdown のプレビュー。テキストと同じ高さまでにして、中をスクロールする。 */
+.preview-markdown {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+}
 
 .preview-image {
   display: block;
@@ -160,6 +177,35 @@
   margin: 0 auto;
   border: 1px solid var(--border);
   background: var(--surface);
+}
+/* 押すと原寸のダイアログを開く。ボタンの枠は出さず、拡大できることはカーソルで示す。 */
+.preview-image-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+/* 原寸のダイアログ。ほかのダイアログと同じ余白を残して画面いっぱいに広げ、画像は縮めずに
+   枠の中で縦横にスクロールする (ダイアログごとスクロールすると、横のスクロールバーが
+   画像の下端まで行かないと出ない)。 */
+.dialog.image-actual-size-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 48px);
+  overflow: hidden;
+}
+.image-actual-size {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+.image-actual-size img {
+  display: block;
+  max-width: none;
 }
 .preview-video {
   display: block;
@@ -216,7 +262,9 @@
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
-.preview-select select {
+/* tar の一覧の絞り込みの欄も、表示件数・並び順の選択と同じ高さにそろえる。 */
+.preview-select select,
+.preview-archive-filter {
   width: auto;
   min-height: 29px;
   padding: 2px 8px;
@@ -227,6 +275,21 @@
 }
 .preview-archive-table tbody tr {
   cursor: pointer;
+}
+/* ディレクトリの行 ("./" など) は開けないので、押せる見た目にしない。 */
+.preview-archive-table tbody tr.preview-archive-directory {
+  cursor: default;
+  color: var(--muted);
+}
+.preview-archive-directory-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 今のページのエントリ名の絞り込み。帯の残りの幅を使う。 */
+.preview-archive-filter {
+  flex: 1 1 12rem;
+  font-size: var(--font-size-sm);
 }
 .preview-archive-table tbody tr:focus-visible {
   outline-offset: -2px;
@@ -474,6 +537,7 @@
     display: none;
   }
   .preview-select select,
+  .preview-archive-filter,
   .dock-toggle,
   .copyable-path {
     min-height: var(--tap-target);
@@ -490,5 +554,13 @@
     grid-template-areas:
       'name controls'
       'wave wave';
+  }
+}
+/* 原寸のダイアログも、スマホ幅ではほかのダイアログ (fullscreen-on-narrow) と同じく画面いっぱいにする。
+   上の幅と高さの指定のほうが詳細度が高いので、ここで同じ値に戻す。 */
+@media (width < 640px) {
+  .dialog.image-actual-size-dialog[open] {
+    width: 100vw;
+    height: 100dvh;
   }
 }

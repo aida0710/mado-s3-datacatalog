@@ -7,12 +7,18 @@ import { translate } from '../i18n/translate'
 
 /**
  * 形式に合わせて色を付けたテキスト (@mado/design-system の code.css)。どちらのテーマでも
- * 暗い面に置く。className でプレビューごとの高さを足す。
+ * 暗い面に置く。className でプレビューごとの高さを足す。wrap のときは長い行を折り返す
+ * (既定は折り返さず横にスクロールする)。
  */
-export function CodeView({ text, language, className }: { text: string; language: CodeLanguage; className?: string }) {
+export function CodeView({ text, language, className, wrap = false }: {
+  text: string
+  language: CodeLanguage
+  className?: string
+  wrap?: boolean
+}) {
   const html = useMemo(() => highlightCode(text, language), [text, language])
   return (
-    <pre className={className ? `code-view ${className}` : 'code-view'}>
+    <pre className={className ? `code-view ${className}` : 'code-view'} data-wrap={wrap ? 'true' : undefined}>
       {/* highlightCode は文字を逃がしてあり、足すのは色のための span だけ。 */}
       <code dangerouslySetInnerHTML={{ __html: html }} />
     </pre>

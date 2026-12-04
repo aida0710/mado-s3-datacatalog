@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@mado/design-system/http'
 import { TarEntryModal } from './TarEntryModal'
 import { PinnedPreviewsProvider, usePinnedPreviews } from '../lib/pinnedPreviews'
+import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
 
 vi.mock('../lib/api/client', () => ({
   api: {
@@ -17,6 +19,15 @@ vi.mock('@mado/design-system/clipboard', () => ({
 vi.mock('./PreviewVideo', () => ({
   PreviewVideo: ({ entryPath }: { entryPath?: string }) => (
     <div data-testid="preview-video">video:{entryPath}</div>
+  ),
+}))
+// 画像の本文は ImageView が自分で取得する。
+vi.mock('../lib/api/http', () => ({
+  fetchApiResponse: vi.fn(async () => ({ blob: async () => new Blob([new Uint8Array(2048)], { type: 'image/png' }) })),
+}))
+vi.mock('./PreviewAudio', () => ({
+  PreviewAudio: ({ entryPath }: { entryPath?: string }) => (
+    <div data-testid="preview-audio">audio:{entryPath}</div>
   ),
 }))
 
@@ -66,7 +77,7 @@ describe('TarEntryModal - 表示形式', () => {
     renderEntry('meta/x.json')
     expect(await screen.findByLabelText('表示形式')).toHaveValue('auto')
     expect(screen.getByRole('option', { name: '自動（JSON）' })).toBeInTheDocument()
-    expect(screen.getByText('3 行')).toBeInTheDocument()
+    expect(screen.getByText('3行')).toBeInTheDocument()
     const attribute = document.querySelector('pre.code-view .hljs-attr')
     expect(attribute?.textContent).toBe('"a"')
   })
@@ -167,5 +178,84 @@ describe('TarEntryModal - 📌 ピン留め', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'ピン留め' }))
     expect(screen.getByTestId('count').textContent).toBe('1')
+  })
+
+  it('留めたあとは「ピン留め済み」になり、もう一度は押せない', () => {
+    render(
+      <PinnedPreviewsProvider>
+        <TarEntryModal connectionId="c" bucket="b" archiveKey="a.tar" entry={{ name: 'file.bin', size: 7, type: '' }} onClose={() => {}} />
+        <PinsSpy />
+      </PinnedPreviewsProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'ピン留め' }))
+    const pinned = screen.getByRole('button', { name: 'ピン留め済み' })
+    expect(pinned).toBeDisabled()
+    expect(screen.getByTestId('count').textContent).toBe('1')
+  })
+})
+
+describe('TarEntryModal - 同期プレイヤー', () => {
+  function TracksSpy() {
+    const { tracks } = usePlayerDeck()
+    return <output data-testid="tracks">{tracks.map(track => `${track.key}:${track.entryPath}`).join(',')}</output>
+  }
+
+  function renderAudioEntry() {
+    render(
+      <PlayerDeckProvider>
+        <TarEntryModal connectionId="c" bucket="b" archiveKey="a.tar" entry={{ name: './take-01.wav', size: 7, type: 'file' }} onClose={() => {}} />
+        <TracksSpy />
+      </PlayerDeckProvider>,
+    )
+  }
+
+  it('音声のエントリは帯のボタンから同期プレイヤーに追加でき、追加したあとは押せない', () => {
+    renderAudioEntry()
+    fireEvent.click(screen.getByRole('button', { name: 'デッキに追加' }))
+    expect(screen.getByTestId('tracks').textContent).toBe('a.tar:./take-01.wav')
+    expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toBeDisabled()
+  })
+
+  it('音声でないエントリには同期プレイヤーのボタンを出さない', async () => {
+    vi.mocked(api.readHead).mockResolvedValue(utf8('hello'))
+    renderEntry('notes.txt')
+    await screen.findByText('hello')
+    expect(screen.queryByRole('button', { name: 'デッキに追加' })).not.toBeInTheDocument()
+  })
+})
+
+describe('TarEntryModal - 無いエントリ', () => {
+  it('エントリが無いときは API の文を出し、ピン留め・URL・ダウンロードを出さない', async () => {
+    vi.mocked(api.readHead).mockRejectedValue(new ApiError({
+      status: 404,
+      code: 'not_found',
+      message: 'entry not found: ./missing.txt',
+    }))
+    renderEntry('./missing.txt')
+    expect(await screen.findByText('entry not found: ./missing.txt')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ピン留め' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'URL をコピー' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /ダウンロード/ })).not.toBeInTheDocument()
+  })
+
+  it('404 以外の失敗では、操作の帯を残す', async () => {
+    vi.mocked(api.readHead).mockRejectedValue(new Error('サーバーに接続できませんでした。'))
+    renderEntry('./notes.txt')
+    expect(await screen.findByText('サーバーに接続できませんでした。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
+  })
+})
+
+describe('TarEntryModal - 画像', () => {
+  it('画像のエントリは帯に大きさを出し、押すとエントリのダイアログの上に原寸のダイアログを重ねる', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:entry-image')
+    URL.revokeObjectURL = vi.fn()
+    renderEntry('figures/plot.png')
+    expect(await screen.findByText('2.0 KiB')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'plot.pngを原寸で見る' }))
+    const dialogs = screen.getAllByRole('dialog')
+    expect(dialogs).toHaveLength(2)
+    expect(within(dialogs[1]!).getByRole('heading', { name: 'plot.png' })).toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@ import {
   GetObjectCommand,
   NoSuchKey,
 } from '@aws-sdk/client-s3'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import {
   detectArchive,
   listTarEntries,
@@ -13,7 +13,7 @@ import { TarScanPendingError } from '../lib/tar-scan-budget.js'
 import { AUDIO_MIME, VIDEO_MIME, IMAGE_MIME, ext } from '../lib/preview-mime.js'
 import { openObject, streamObject } from './_storageResponse.js'
 import { mountStorageTarEntryRoute } from './storage-tar-entry.js'
-import { resolveObjectOrFail, type GetStorage } from './_storageRequest.js'
+import { resolveObjectOrFail, type GetStorage, type ObjectRequest } from './_storageRequest.js'
 import { apiError } from '../lib/api-error.js'
 
 export interface PreviewEnv {
@@ -47,6 +47,24 @@ async function readN(
   return Buffer.concat(chunks).subarray(0, n)
 }
 
+function isMissingObject(error: unknown): boolean {
+  return error instanceof NoSuchKey || (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404
+}
+
+// 共有 URL の先が消えたとき、「not found」だけでは何が無いのか分からないので、対象の場所を文に入れる。
+function objectNotFoundMessage({ bucket, key }: ObjectRequest): string {
+  return `object not found: s3://${bucket}/${key}`
+}
+
+/** openObject と同じだが、オブジェクトが無いときの 404 の文に対象の場所を入れる。 */
+async function openPreviewObject(c: Context, object: ObjectRequest, options: { range?: string } = {}) {
+  const opened = await openObject(c, object, options)
+  if (opened instanceof Response && opened.status === 404) {
+    return c.json(apiError('not_found', objectNotFoundMessage(object)), 404)
+  }
+  return opened
+}
+
 /** 音声・動画は途中から再生できるよう、ブラウザの Range をそのまま S3 へ渡す。 */
 function mountRangeStreamRoute({ app, deps, path, mimeByExt }: {
   app: Hono
@@ -57,7 +75,7 @@ function mountRangeStreamRoute({ app, deps, path, mimeByExt }: {
   app.get(path, async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openObject(c, object, { range: c.req.header('Range') })
+    const opened = await openPreviewObject(c, object, { range: c.req.header('Range') })
     if (opened instanceof Response) return opened
     return streamObject(opened, {
       'Content-Type': mimeByExt[ext(object.key)] ?? 'application/octet-stream',
@@ -71,16 +89,22 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
   app.get('/storage/:connectionId/preview/text', async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openObject(c, object)
+    const opened = await openPreviewObject(c, object)
     if (opened instanceof Response) return opened
-    const buf = await readN(opened.body, deps.env.MDC_PREVIEW_TEXT_LIMIT)
+    const limit = deps.env.MDC_PREVIEW_TEXT_LIMIT
+    // 1 バイト多く読んで、上限で打ち切ったかを確かめる (ContentLength を返さないストレージもある)。
+    const head = await readN(opened.body, limit + 1)
+    const truncated = head.byteLength > limit
     // TS の strict 型 (ArrayBufferView<ArrayBuffer>) で BodyInit を満たすため
     // 新しい ArrayBuffer バックの Uint8Array にコピーする。
-    const body = new Uint8Array(buf.byteLength)
-    body.set(buf)
-    return new Response(body, {
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
-    })
+    const body = new Uint8Array(Math.min(head.byteLength, limit))
+    body.set(head.subarray(0, body.byteLength))
+    // 打ち切ったことと全体の大きさを画面に伝え、全体を見たと思い込ませない。
+    // tar-entry の先頭だけを返すときと同じヘッダー名にする。
+    const headers: Record<string, string> = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' }
+    if (truncated) headers['X-Preview-Truncated'] = '1'
+    if (opened.contentLength != null) headers['X-Preview-Total-Bytes'] = String(opened.contentLength)
+    return new Response(body, { headers })
   })
 
   // 任意のキーをそのままダウンロードする (UI のダウンロードボタン用)。
@@ -91,7 +115,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
   app.get('/storage/:connectionId/preview/raw', async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openObject(c, object)
+    const opened = await openPreviewObject(c, object)
     if (opened instanceof Response) return opened
     const filename = object.key.split('/').pop() ?? 'file'
     // RFC 5987: ASCII fallback + UTF-8 真値で日本語ファイル名にも対応。
@@ -107,7 +131,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
   app.get('/storage/:connectionId/preview/image', async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openObject(c, object)
+    const opened = await openPreviewObject(c, object)
     if (opened instanceof Response) return opened
     return streamObject(opened, {
       'Content-Type': IMAGE_MIME[ext(object.key)] ?? 'application/octet-stream',
@@ -142,7 +166,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
     // NDJSON をストリーミングする。各行は以下のいずれか:
     //   {"mode":"range"|"stream"}              — 最初の行、戦略を示す
     //   {"entry":{name,size,type}}             — 発見したエントリごと
-    //   {"progress":{bytes,requests?}}         — 定期的な進捗
+    //   {"progress":{bytes,requests?,totalBytes?}} — 定期的な進捗。totalBytes は圧縮の tar だけ
     //   {"done":{truncated,hasMore,offset,limit}}
     //   {"error":"…"}
     const enc = new TextEncoder()
@@ -152,6 +176,8 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
     const rangeController = new AbortController()
     let closed = false
     let objStream: NodeJS.ReadableStream | undefined
+    // 圧縮の tar は全体を先頭から読むので、オブジェクトの大きさを進み具合の分母にできる。
+    let totalBytes: number | undefined
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
         const write = (obj: unknown): void => {
@@ -202,6 +228,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
                 new GetObjectCommand({ Bucket: bucket, Key: key }),
               )
               objStream = r.Body as unknown as NodeJS.ReadableStream
+              totalBytes = r.ContentLength
               // cancel() が storage.send の await 中 (objStream 未代入) に発火した
               // 場合、cancel() 側の destroy は届かない。代入直後に再チェックして
               // ダウンロードを確実に止める (この競合窓はタイミング依存のため
@@ -210,9 +237,11 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
                 ;(objStream as { destroy?: () => void }).destroy?.()
                 return
               }
+              // 最初の 4 MB を読む前から分母を出す。
+              write({ progress: { bytes: 0, totalBytes } })
             } catch (e) {
-              if (e instanceof NoSuchKey) {
-                write(apiError('not_found', 'not found'))
+              if (isMissingObject(e)) {
+                write(apiError('not_found', objectNotFoundMessage(object)))
               } else {
                 console.error('storage archive read failed', {
                   name: e instanceof Error ? e.name : 'unknown',
@@ -231,7 +260,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
               bytes += chunk.byteLength
               if (bytes - lastReported >= PROGRESS_STEP) {
                 lastReported = bytes
-                write({ progress: { bytes } })
+                write({ progress: { bytes, totalBytes } })
               }
             })
 
@@ -241,7 +270,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
               { entryLimit: limit, byteLimit, offset },
               entry => write({ entry }),
             )
-            write({ progress: { bytes } })
+            write({ progress: { bytes, totalBytes } })
             write({
               done: {
                 truncated: result.truncated,
@@ -254,6 +283,8 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
         } catch (e) {
           if (closed) return
           if (e instanceof TarScanPendingError) { write({ pending: true }); return }
+          // 無圧縮の tar は最初の HeadObject で無いことが分かる。
+          if (isMissingObject(e)) { write(apiError('not_found', objectNotFoundMessage(object))); return }
           console.error('storage archive preview failed', {
             name: e instanceof Error ? e.name : 'unknown',
           })

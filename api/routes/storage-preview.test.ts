@@ -65,13 +65,44 @@ describe('GET /storage/:connectionId/preview/text', () => {
     expect(res.status).toBe(400)
   })
 
-  it('storage が NoSuchKey なら 404', async () => {
+  it('上限より長いときは、打ち切ったことと全体のバイト数をヘッダーで知らせる', async () => {
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(Buffer.from('hello world!! more content')) as never,
+      ContentLength: 26,
+    })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(await res.text()).toBe('hello wo')
+    expect(res.headers.get('x-preview-truncated')).toBe('1')
+    expect(res.headers.get('x-preview-total-bytes')).toBe('26')
+  })
+
+  it('ちょうど上限の長さなら打ち切りのヘッダーは付けない', async () => {
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(Buffer.from('12345678')) as never,
+      ContentLength: 8,
+    })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(await res.text()).toBe('12345678')
+    expect(res.headers.get('x-preview-truncated')).toBeNull()
+    expect(res.headers.get('x-preview-total-bytes')).toBe('8')
+  })
+
+  it('ContentLength が無くても、上限を超えたことは読んだバイト数で分かる', async () => {
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(Buffer.from('hello world!! more content')) as never,
+    })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(res.headers.get('x-preview-truncated')).toBe('1')
+    expect(res.headers.get('x-preview-total-bytes')).toBeNull()
+  })
+
+  it('storage が NoSuchKey なら、無いオブジェクトの場所を文に入れて 404', async () => {
     storageMock.on(GetObjectCommand).rejects(
       new NoSuchKey({ message: 'no', $metadata: {} })
     )
-    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=missing.txt`)
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=example-bucket&key=samples/missing.txt`)
     expect(res.status).toBe(404)
-    expect(await res.json()).toEqual({ error: 'not found', code: 'not_found' })
+    expect(await res.json()).toEqual({ error: 'object not found: s3://example-bucket/samples/missing.txt', code: 'not_found' })
   })
 })
 
@@ -175,6 +206,7 @@ describe('GET /storage/:connectionId/preview/image', () => {
     )
     const res = await app.request(`/storage/${TEST_CONN_ID}/preview/image?bucket=b&key=missing.jpg`)
     expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'object not found: s3://b/missing.jpg', code: 'not_found' })
   })
 })
 
@@ -244,6 +276,7 @@ describe('GET /storage/:connectionId/preview/audio', () => {
     )
     const res = await app.request(`/storage/${TEST_CONN_ID}/preview/audio?bucket=b&key=missing.mp3`)
     expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'object not found: s3://b/missing.mp3', code: 'not_found' })
   })
 })
 
@@ -297,7 +330,8 @@ interface NdjsonDoneLine {
   done: { truncated: boolean; hasMore: boolean; offset: number; limit: number }
 }
 interface NdjsonErrorLine { error: string; code: string }
-type NdjsonLine = NdjsonEntryLine | NdjsonDoneLine | NdjsonErrorLine
+interface NdjsonProgressLine { progress: { bytes: number; requests?: number; totalBytes?: number } }
+type NdjsonLine = NdjsonEntryLine | NdjsonDoneLine | NdjsonErrorLine | NdjsonProgressLine
 
 async function readNdjson(res: Response): Promise<NdjsonLine[]> {
   const text = await res.text()
@@ -438,7 +472,32 @@ describe('GET /storage/:connectionId/preview/tar', () => {
     expect(res.status).toBe(200)
     const lines = await readNdjson(res)
     const errLine = lines.find((l): l is NdjsonErrorLine => 'error' in l)
-    expect(errLine).toEqual({ error: 'not found', code: 'not_found' })
+    expect(errLine).toEqual({ error: 'object not found: s3://b/foo.tar.gz', code: 'not_found' })
+  })
+
+  it('無圧縮の tar が無いときも、無いオブジェクトの場所を {error} 行で出す', async () => {
+    storageMock.on(HeadObjectCommand).rejects(
+      Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } }),
+    )
+    const res = await app.request(
+      `/storage/${TEST_CONN_ID}/preview/tar?bucket=example-bucket&key=samples/missing.tar`,
+    )
+    const errLine = (await readNdjson(res)).find((l): l is NdjsonErrorLine => 'error' in l)
+    expect(errLine).toEqual({ error: 'object not found: s3://example-bucket/samples/missing.tar', code: 'not_found' })
+  })
+
+  it('圧縮の tar では、進み具合の行にオブジェクト全体のバイト数を添える', async () => {
+    const archive = readFileSync(fixture('sample.tar.gz'))
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(archive) as never,
+      ContentLength: archive.length,
+    })
+    const res = await app.request(
+      `/storage/${TEST_CONN_ID}/preview/tar?bucket=b&key=foo/sample.tar.gz`,
+    )
+    const progress = (await readNdjson(res)).flatMap(l => ('progress' in l ? [l.progress] : []))
+    expect(progress[0]).toEqual({ bytes: 0, totalBytes: archive.length })
+    expect(progress.at(-1)).toEqual({ bytes: archive.length, totalBytes: archive.length })
   })
 
   it('クライアントが reader.cancel() した後も S3 ストリームにデータが流れてプロセスが落ちない (stream mode)', async () => {

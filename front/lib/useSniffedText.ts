@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isNotFoundError } from '@mado/design-system/http'
 import { api } from './api/client'
 import { looksBinary, TEXT_HEAD_BYTES } from './textSniff'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -6,9 +7,11 @@ import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 
 export type SniffedText =
   | { status: 'loading' }
-  | { status: 'text'; text: string }
+  // truncated: 読める上限 (TEXT_HEAD_BYTES) まで読んだ。続きがあるかもしれないので、全体を見たと思わせない。
+  | { status: 'text'; text: string; truncated: boolean }
   | { status: 'binary' }
-  | { status: 'error'; message: string }
+  // notFound: 対象が無い (404)。ピン留めやダウンロードのような、対象がある前提の操作を出さないために使う。
+  | { status: 'error'; message: string; notFound: boolean }
 
 // loading は毎回同じ参照を返す。新しいオブジェクトを返すと、消費側がこの戻り値を
 // 依存配列に入れたときに無関係な再描画のたびに再発火する踏み台になる。
@@ -34,11 +37,12 @@ export function useSniffedText(url: string): SniffedText {
           url,
           value: looksBinary(head)
             ? { status: 'binary' }
-            : { status: 'text', text: new TextDecoder().decode(head) },
+            // サーバーも同じ上限で切って返すので、上限ちょうど届いたら続きは読んでいない。
+            : { status: 'text', text: new TextDecoder().decode(head), truncated: head.length >= TEXT_HEAD_BYTES },
         })
       })
       .catch((e: unknown) => {
-        if (!cancelled) setResult({ url, value: { status: 'error', message: (e as Error).message } })
+        if (!cancelled) setResult({ url, value: { status: 'error', message: (e as Error).message, notFound: isNotFoundError(e) } })
       })
     return () => { cancelled = true }
   }, [url])
