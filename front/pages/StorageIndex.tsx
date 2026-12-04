@@ -190,9 +190,11 @@ export default function StorageIndex({connectionId}: Props) {
                 </div>
                 {/* 右側の操作をひとまとめにして右寄せする。狭い画面では見出しの下へ回る。 */}
                 <div className="page-actions">
+                    {/* 再読み込みの最中も、表示中の一覧を残したまま「更新中」を出す。出さないと押しても
+                        何も変わらず、効いたか分からないまま連打されてしまう。 */}
                     <CacheBanner
                         fetchedAt={bucketList?.cache ? new Date(bucketList.cache.fetchedAt) : null}
-                        revalidating={revalidating}
+                        revalidating={revalidating || refreshingBuckets}
                         onRefresh={forceRefresh}
                         compact
                     />
