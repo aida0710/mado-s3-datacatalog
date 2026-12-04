@@ -768,6 +768,28 @@ describe('POST /connections で走査・計測・見積もりを決める', () =
     })
   })
 
+  it('エクスポートのファイルと同じ形 (自動判定や未設定の見積もりは null) で作れる', async () => {
+    const response = await postConnection({
+      forcePathStyle: true,
+      listObjectsVersion: 'v2',
+      visibility: { mode: 'public', allowedUserIds: [] },
+      scanEnabled: true,
+      scanPageSize: 1000,
+      capacityMetricsEnabled: true,
+      listCacheTtlSec: 86400,
+      capacityTracking: { enabled: false, intervalSeconds: 86400 },
+      pricing: {
+        provider: null, storageClass: null, readMbps: 300, writeMbps: 300, instability: 0.5,
+        capacityBytes: null, storagePerGbMonth: null,
+      },
+    })
+    expect(response.status).toBe(200)
+    const created = await response.json() as MaskedConnection & {
+      pricing: { providerExplicit: boolean; readMbps: number; capacityBytes: number | null; storagePerGbMonth: number | null }
+    }
+    expect(created.pricing).toMatchObject({ providerExplicit: false, readMbps: 300, capacityBytes: null, storagePerGbMonth: null })
+  })
+
   it('定期計測を止めたまま作ると、計測の設定の行を作らない', async () => {
     const response = await postConnection({ capacityTracking: { enabled: false, intervalSeconds: 21600 } })
     const created = await response.json() as MaskedConnection
