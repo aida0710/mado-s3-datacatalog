@@ -25,6 +25,8 @@ export function ConnectionAccessFields({ state, dispatch, idPrefix }: FormSectio
   }, [])
 
   const headingId = `${idPrefix}-access`
+  // ラジオの組はフォームごとに名前を分ける。同じ画面に接続のフォームが 2 つあると、選択がぶつかるため。
+  const visibilityModeName = `${idPrefix}-visibilityMode`
   return (
     <>
       <h3 id={headingId} className="form-section-heading">{translate('connectionForm.userAccess')}</h3>
@@ -35,7 +37,7 @@ export function ConnectionAccessFields({ state, dispatch, idPrefix }: FormSectio
             control={
               <input
                 type="radio"
-                name="visibilityMode"
+                name={visibilityModeName}
                 aria-label={translate('connectionForm.everyone')}
                 checked={visibilityMode === 'public'}
                 onChange={() => dispatch({ type: 'setField', field: 'visibilityMode', value: 'public' })}
@@ -48,7 +50,7 @@ export function ConnectionAccessFields({ state, dispatch, idPrefix }: FormSectio
             control={
               <input
                 type="radio"
-                name="visibilityMode"
+                name={visibilityModeName}
                 aria-label={translate('connectionForm.allowlist')}
                 checked={visibilityMode === 'whitelist'}
                 onChange={() => dispatch({ type: 'setField', field: 'visibilityMode', value: 'whitelist' })}

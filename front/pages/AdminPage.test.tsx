@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../lib/auth-context'
 import AdminPage from './AdminPage'
+import { SignedInAs } from '../tests/SignedInAs'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -280,5 +281,23 @@ describe('AdminPage', () => {
     expect(screen.getByText('aida')).toBeInTheDocument()
     expect(screen.getByText('masaki')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '詳細を閉じる' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('Access の項目をどれも開けないユーザーは Account へ移し、理由を渡す', () => {
+    function AccountStub() {
+      return <output aria-label="account state">{JSON.stringify(useLocation().state)}</output>
+    }
+    render(
+      <SignedInAs role="curator">
+        <MemoryRouter initialEntries={['/settings/access/users']}>
+          <Routes>
+            <Route path="/settings/access/*" element={<AdminPage />} />
+            <Route path="/settings/account" element={<AccountStub />} />
+          </Routes>
+        </MemoryRouter>
+      </SignedInAs>,
+    )
+
+    expect(screen.getByRole('status', { name: 'account state' })).toHaveTextContent('{"redirectedFrom":"access"}')
   })
 })

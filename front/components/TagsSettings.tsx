@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { Plus } from 'lucide-react'
 import type { z } from 'zod'
 import { api } from '../lib/api/client'
@@ -8,20 +8,16 @@ import { DeleteConfirmDialog } from './DeleteConfirmDialog'
 import { TagBadge } from './TagBadge'
 import { TagForm } from './TagForm'
 import { ImportExportButtons } from './ImportExportButtons'
+import { ImportResultNotice } from './ImportResultNotice'
+import { ViewOnlyNote } from './PermissionNotice'
 import { SettingsSectionHeader } from './SettingsSectionHeader'
-import { describeImportFailure, downloadJson, type ImportMode, type ImportSummary } from '../lib/jsonFile'
+import { downloadJson, type ImportMode, type ImportResult } from '../lib/jsonFile'
+import { buildTagsExport, planTagsImport, previewTagsImport, readTagsExportEntries, runTagsImport } from '../lib/tagsImport'
+import { useHasPermission } from '../lib/useHasPermission'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { getIntlLocale } from '../i18n/locale'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
-
-// エクスポート形式。id は書き出さない — インポート先で採番するため
-// (id は nanoid で、環境をまたいで意味を持たない)。同一性は name で見る。
-interface TagsExport {
-  mado: 'tags'
-  version: 1
-  tags: Array<{ name: string; color: string }>
-}
 
 type Tag = z.infer<typeof TagWithUsage>
 
@@ -79,6 +75,10 @@ export function TagsSettings() {
   useLocale()
   const [state, dispatch] = useReducer(reducer, initial)
   const { tags, loading, error, adding, editing, deleting } = state
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  // 追加・変更と取り込みは tags:write、削除は tags:delete (API の検査と同じ)。書き出しは読めれば出せる。
+  const canWrite = useHasPermission('tags:write')
+  const canDelete = useHasPermission('tags:delete')
 
   const refresh = () => {
     tagSettingsClient.tagsWithUsage()
@@ -87,57 +87,10 @@ export function TagsSettings() {
   }
   useEffect(() => { refresh() }, [])
 
-  const handleExport = () => {
-    const body: TagsExport = {
-      mado: 'tags',
-      version: 1,
-      tags: tags.map(t => ({ name: t.name, color: t.color })),
-    }
-    downloadJson('mado-tags.json', body)
-  }
+  const handleExport = () => downloadJson('mado-tags.json', buildTagsExport(tags))
 
-  // 同名のタグは作り直さずスキップする (名前が UNIQUE で、色だけ違う場合に
-  // 上書きすると既存の割り当ての見た目が黙って変わるため)。
-  const handleImport = async (data: unknown, mode: ImportMode): Promise<ImportSummary> => {
-    const d = data as Partial<TagsExport>
-    if (d?.mado !== 'tags' || !Array.isArray(d.tags)) {
-      throw new Error(translate('tagsSettings.thisIsNotAMadoTagExportFile'))
-    }
-    const existing = new Set(tags.map(t => t.name))
-    const summary: ImportSummary = { added: 0, skipped: 0, removed: 0, failed: [] }
-
-    // 置き換え = 同期。ファイルに無いタグを消す。
-    // タグを消すと storage_tag_assignments の CASCADE でそのタグの割り当ても
-    // 一緒に消える (呼び出し側で警告を出している)。
-    if (mode === 'replace') {
-      const wanted = new Set(d.tags.map(t => t?.name).filter((n): n is string => typeof n === 'string'))
-      for (const t of tags) {
-        if (wanted.has(t.name)) continue
-        try {
-          await api.deleteTag(t.id)
-          summary.removed = (summary.removed ?? 0) + 1
-          existing.delete(t.name)
-        } catch (e) {
-          summary.failed.push(describeImportFailure(t.name, e))
-        }
-      }
-    }
-    for (const t of d.tags) {
-      if (typeof t?.name !== 'string' || typeof t?.color !== 'string') {
-        summary.failed.push(translate('tagsSettings.someItemsHaveNonStringNameOrColor'))
-        continue
-      }
-      if (existing.has(t.name)) { summary.skipped++; continue }
-      try {
-        await api.createTag({ name: t.name, color: t.color })
-        existing.add(t.name)
-        summary.added++
-      } catch (e) {
-        summary.failed.push(describeImportFailure(t.name, e))
-      }
-    }
-    return summary
-  }
+  const handleImport = (data: unknown, mode: ImportMode) =>
+    runTagsImport(planTagsImport({ entries: readTagsExportEntries(data), existing: tags, mode }))
 
   return (
     <section className="settings-column">
@@ -149,21 +102,27 @@ export function TagsSettings() {
               what={translate('tagsSettings.tags')}
               replaceWarning={translate('tagsSettings.assignmentsToDeletedTagsAreRemovedAutomaticallyCascading')}
               onExport={handleExport}
-              onImport={handleImport}
+              onImport={canWrite ? handleImport : undefined}
+              inspectFile={data => previewTagsImport(readTagsExportEntries(data), tags)}
+              onResult={setImportResult}
               onDone={refresh}
             />
-            <button type="button" className="button primary small" onClick={() => dispatch({ type: 'openAdd' })}>
-              <Plus size={14} aria-hidden="true" />
-              {translate('common.add')}</button>
+            {canWrite && (
+              <button type="button" className="button primary small" onClick={() => dispatch({ type: 'openAdd' })}>
+                <Plus size={14} aria-hidden="true" />
+                {translate('common.add')}</button>
+            )}
           </>
         }
       />
+      {!canWrite && <ViewOnlyNote permission="tags:write" />}
+      {importResult && <ImportResultNotice result={importResult} onDismiss={() => setImportResult(null)} />}
 
       {loading && <p className="muted">{translate('common.loading')}</p>}
       {error && <p className="notice error">{localizeMessage(error)}</p>}
 
       {!loading && tags.length === 0 && (
-        <p className="state-message">{translate('tagsSettings.noTagsYet')}</p>
+        <p className="state-message">{translate('common.noTagsYet')}</p>
       )}
 
       {tags.length > 0 && (
@@ -173,7 +132,9 @@ export function TagsSettings() {
               <tr>
                 <th scope="col">{translate('tagsSettings.tags')}</th>
                 <th scope="col" className="tags-table__count">{translate('tagsSettings.assignments')}</th>
-                <th scope="col" className="row-actions"><span className="sr-only">{translate('common.actions')}</span></th>
+                {(canWrite || canDelete) && (
+                  <th scope="col" className="row-actions"><span className="sr-only">{translate('common.actions')}</span></th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -181,19 +142,25 @@ export function TagsSettings() {
                 <tr key={tag.id}>
                   <td><TagBadge tag={tag} /></td>
                   <td className="tags-table__count">{tag.assignment_count.toLocaleString(getIntlLocale())}</td>
-                  <td className="row-actions">
-                    <span className="row-actions__buttons">
-                      <button type="button" className="button small" onClick={() => dispatch({ type: 'openEdit', tag })}>
-                        {translate('common.edit')}</button>
-                      <button
-                        type="button"
-                        className="button small danger"
-                        aria-label={translate('tagsSettings.delete', { value0: tag.name })}
-                        onClick={() => dispatch({ type: 'openDelete', tag })}
-                      >
-                        {translate('common.delete')}</button>
-                    </span>
-                  </td>
+                  {(canWrite || canDelete) && (
+                    <td className="row-actions">
+                      <span className="row-actions__buttons">
+                        {canWrite && (
+                          <button type="button" className="button small" onClick={() => dispatch({ type: 'openEdit', tag })}>
+                            {translate('common.edit')}</button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="button small danger"
+                            aria-label={translate('tagsSettings.delete', { value0: tag.name })}
+                            onClick={() => dispatch({ type: 'openDelete', tag })}
+                          >
+                            {translate('common.delete')}</button>
+                        )}
+                      </span>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

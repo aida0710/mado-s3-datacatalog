@@ -1,15 +1,15 @@
 import { useId, useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import {
-  readJsonFile, summaryText, type ImportMode, type ImportPreview, type ImportPreviews, type ImportResult, type ImportSummary,
+  readJsonFile, type ImportMode, type ImportPreview, type ImportPreviews, type ImportResult, type ImportSummary,
 } from '../lib/jsonFile'
 import { Dialog } from '@mado/design-system/react'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
-// 結果の一行に並べる失敗の理由の数。失敗の総数は要約の文に出す。
-const MAX_IMPORT_FAILURE_MESSAGES = 3
+// 取り込み方法のダイアログに並べる、取り込めない項目の理由の数。総数は文に出す。
+const MAX_REJECTED_MESSAGES = 3
 
 interface Props {
   /** 対象名 (例: 接続 / タグ)。隠し input の aria-label に使う。
@@ -17,19 +17,23 @@ interface Props {
   what: string
   /** エクスポート押下時。ファイルの組み立てと保存は呼び出し側。 */
   onExport: () => void
-  /** インポート。読み込んだ JSON と取り込み方法を受け取り、件数のまとめを返す。 */
-  onImport: (data: unknown, mode: ImportMode) => Promise<ImportSummary>
+  /**
+   * インポート。読み込んだ JSON と取り込み方法を受け取り、件数のまとめを返す。
+   * 渡さなければ取り込みのボタンを出さない (取り込む権限が無いときなど)。
+   */
+  onImport?: (data: unknown, mode: ImportMode) => Promise<ImportSummary>
   /**
    * ファイルを読んだ直後に呼ぶ。違う種類のファイルなら Error を投げる (取り込み方法を選ぶ前に知らせる)。
    * 取り込み方法ごとの行き先を返すと、ダイアログに件数と名前を出し、置き換えで消えるものがあれば
    * 消す前にもう一度確かめる。null なら行き先は出さない。
    */
-  inspectFile?: (data: unknown) => ImportPreviews | null
+  inspectFile: (data: unknown) => ImportPreviews | null
   /**
-   * 取り込みの結果を呼び出し側で出すとき。渡すとボタンの下には何も出さない (見出しの下に置く通知など)。
+   * 取り込みの結果 (件数のまとめか、取り込めなかった理由) を出してもらう。見出しの帯の中に出すと
+   * 帯が折れるので、呼び出し側が見出しの下に ImportResultNotice で出す。
    * 新しく取り込み始めたときは null で、前の結果を消してもらう。
    */
-  onResult?: (result: ImportResult | null) => void
+  onResult: (result: ImportResult | null) => void
   /** 置き換えを選んだときに追加で伝えたい影響 (連鎖削除など)。 */
   replaceWarning?: string
   /** 完了後に一覧を取り直す。 */
@@ -59,7 +63,7 @@ function PreviewCounts({ preview }: { preview: ImportPreview }) {
       {preview.rejected.length > 0 && (
         <span className="import-export__rejected">
           {translate('importExportButtons.notImported', { value0: preview.rejected.length })}
-          {preview.rejected.slice(0, MAX_IMPORT_FAILURE_MESSAGES).map(message => localizeMessage(message)).join(' / ')}
+          {preview.rejected.slice(0, MAX_REJECTED_MESSAGES).map(message => localizeMessage(message)).join(' / ')}
         </span>
       )}
     </>
@@ -68,7 +72,6 @@ function PreviewCounts({ preview }: { preview: ImportPreview }) {
 
 // 接続 / タグ / タグ割り当てで共通のインポート・エクスポート導線。
 // <input type="file"> は見た目を揃えにくいので隠し、ボタンから click() で開く。
-// 結果は onResult が無ければボタンの下に一行で出す (見出しの右に置かれるので、重い通知の枠は使わない)。
 export function ImportExportButtons({
   what, onExport, onImport, inspectFile, onResult, onDone, replaceWarning,
   exportLabel = translate('importExportButtons.export'), importLabel = translate('importExportButtons.import'),
@@ -77,38 +80,34 @@ export function ImportExportButtons({
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  // onResult が無いときだけ使う、ボタンの下の結果。
-  const [inlineResult, setInlineResult] = useState<ImportResult | null>(null)
-  const showResult = (result: ImportResult | null) => (onResult ? onResult(result) : setInlineResult(result))
 
   // ファイルを読んだ時点では実行せず、取り込み方法を選んでもらう。
   // 置き換えは既存を消すので、黙って走らせない。
   const [picked, setPicked] = useState<PickedFile | null>(null)
 
   const handleFile = async (file: File) => {
-    showResult(null)
+    onResult(null)
     try {
       const data = await readJsonFile(file)
-      const previews = inspectFile ? inspectFile(data) : null
-      setPicked({ data, previews, confirmingReplace: false })
+      setPicked({ data, previews: inspectFile(data), confirmingReplace: false })
     } catch (e) {
-      showResult({ kind: 'error', message: (e as Error).message })
+      onResult({ kind: 'error', message: (e as Error).message })
     } finally {
       if (inputRef.current) inputRef.current.value = ''
     }
   }
 
   const run = async (mode: ImportMode) => {
-    if (!picked) return
+    if (!picked || !onImport) return
     const { data } = picked
     setPicked(null)
     setBusy(true)
-    showResult(null)
+    onResult(null)
     try {
-      showResult({ kind: 'summary', summary: await onImport(data, mode) })
+      onResult({ kind: 'summary', summary: await onImport(data, mode) })
       onDone?.()
     } catch (e) {
-      showResult({ kind: 'error', message: (e as Error).message })
+      onResult({ kind: 'error', message: (e as Error).message })
     } finally {
       setBusy(false)
     }
@@ -122,8 +121,6 @@ export function ImportExportButtons({
     void run('replace')
   }
 
-  const inlineError = inlineResult?.kind === 'error' ? localizeMessage(inlineResult.message)
-    : inlineResult?.summary.failed.slice(0, MAX_IMPORT_FAILURE_MESSAGES).map(message => localizeMessage(message)).join(' / ')
   const removedNames = picked?.previews?.replace.removed ?? []
 
   return (
@@ -132,32 +129,30 @@ export function ImportExportButtons({
         <Download size={14} aria-hidden="true" />
         {exportLabel}
       </button>
-      <button
-        type="button"
-        className="button small"
-        onClick={() => inputRef.current?.click()}
-        disabled={busy}
-      >
-        <Upload size={14} aria-hidden="true" />
-        {busy ? translate('importExportButtons.importing') : importLabel}
-      </button>
-      <input
-        ref={inputRef}
-        id={inputId}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        aria-label={translate('importExportButtons.import2', { value0: what })}
-        onChange={e => {
-          const f = e.target.files?.[0]
-          if (f) void handleFile(f)
-        }}
-      />
-      {inlineResult && (
-        <p className="import-export__result">
-          {inlineResult.kind === 'summary' && <span className="muted">{summaryText(inlineResult.summary)}</span>}
-          {inlineError && <span className="import-export__error" role="alert">{inlineError}</span>}
-        </p>
+      {onImport && (
+        <>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+          >
+            <Upload size={14} aria-hidden="true" />
+            {busy ? translate('importExportButtons.importing') : importLabel}
+          </button>
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            aria-label={translate('importExportButtons.import2', { value0: what })}
+            onChange={e => {
+              const f = e.target.files?.[0]
+              if (f) void handleFile(f)
+            }}
+          />
+        </>
       )}
 
       {picked !== null && !picked.confirmingReplace && (

@@ -1,11 +1,13 @@
 import { useEffect, useReducer, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConnectionForm } from '../components/ConnectionForm'
+import { PermissionRequiredNotice } from '../components/PermissionNotice'
 import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
 import type { ConnectionSavedNotice } from '../lib/connectionSavedNotice'
 import { invalidateCapabilitiesCache } from '../lib/useCapabilities'
 import { useUnsavedChangesGuard } from '../lib/useUnsavedChangesGuard'
+import { useHasPermission } from '../lib/useHasPermission'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -30,6 +32,8 @@ export default function ConnectionEditorPage() {
   const { connectionId } = useParams<{ connectionId: string }>()
   const navigate = useNavigate()
   const creating = connectionId === undefined
+  // 作成も更新も connections:manage (API の検査と同じ)。無ければフォームを出さない。
+  const canManage = useHasPermission('connections:manage')
   const [state, dispatch] = useReducer(reducer, {
     loading: !creating,
     connection: null,
@@ -37,7 +41,7 @@ export default function ConnectionEditorPage() {
   })
 
   useEffect(() => {
-    if (creating) return
+    if (creating || !canManage) return
     let current = true
     api.listConnections()
       .then(connections => {
@@ -50,7 +54,7 @@ export default function ConnectionEditorPage() {
         if (current) dispatch({ type: 'failed', error: cause.message })
       })
     return () => { current = false }
-  }, [connectionId, creating])
+  }, [connectionId, creating, canManage])
 
   const [dirty, setDirty] = useState(false)
   const { allowNextNavigation } = useUnsavedChangesGuard(dirty, translate('connectionEditorPage.discardUnsavedChanges'))
@@ -63,6 +67,13 @@ export default function ConnectionEditorPage() {
     navigate('/settings/connections', { state: notice })
   }
 
+  // 一覧では編集の導線を出していないが、URL を直に開かれた場合の受け皿。
+  if (!canManage) return (
+    <div>
+      <PermissionRequiredNotice permission="connections:manage" />
+      <Link className="button" to="/settings/connections">{translate('connectionEditorPage.backToConnections')}</Link>
+    </div>
+  )
   if (state.loading) return <p className="state-message">{translate('common.loading')}</p>
   if (state.error) return (
     <div>

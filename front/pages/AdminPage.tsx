@@ -3,20 +3,20 @@ import NotFoundPage from './NotFoundPage'
 import AccessTokensPage from './AccessTokensPage'
 import AuditPage from './AuditPage'
 import UsersPage from './UsersPage'
-import { useAuth } from '../lib/auth-context'
+import { useAccessSections } from '../lib/useAccessSections'
+import type { SettingsRedirectNotice } from '../lib/settingsRedirectNotice'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 export default function AdminPage() {
   useLocale()
-  const { user } = useAuth()
-  const canUsers = user?.permissions.includes('users:manage') ?? false
-  const canTokens = user?.permissions.includes('service_accounts:manage') ?? false
-  const canAudit = user?.permissions.includes('audit:read') ?? false
+  const { users: canUsers, tokens: canTokens, audit: canAudit, hasAny } = useAccessSections()
   const defaultPath = canUsers ? 'users' : canTokens ? 'tokens' : 'audit'
 
-  if (!canUsers && !canTokens && !canAudit) {
-    return <Navigate to="/settings/account" replace />
+  // URL を直に開かれたときは Account へ移し、移した理由を Account で知らせる。
+  if (!hasAny) {
+    const notice: SettingsRedirectNotice = { redirectedFrom: 'access' }
+    return <Navigate to="/settings/account" replace state={notice} />
   }
 
   return (

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SignatureSettings } from '../components/SignatureSettings'
 import ReadmeEditPage from '../pages/ReadmeEditPage'
@@ -20,7 +20,8 @@ vi.mock('../components/MonacoMarkdownEditor', () => ({
 
 const signedInUser: AuthUser = {
   id: '6f0f7b52-3c1e-4a0e-9d5b-2b7c1f0e8a11', username: 'aida', email: null, displayName: '相田',
-  signatureName: '相田', roles: ['admin'], permissions: [], mustChangePassword: false, authMethods: ['local'],
+  // README の編集画面を開けるよう、README を編集できるロールにする。
+  signatureName: '相田', roles: ['curator'], permissions: ['storage:read', 'content:write'], mustChangePassword: false, authMethods: ['local'],
 }
 
 const otherUser: AuthUser = {
@@ -59,12 +60,15 @@ function stubServer(routes: Record<string, Route>) {
   }
 }
 
+// Account の画面 (SignatureSettings) は、サインアウトのあとに画面を移すので router の中に置く。
 function renderGate() {
   return render(
-    <AuthGate>
-      <p>ログイン後の画面</p>
-      <SignatureSettings />
-    </AuthGate>,
+    <MemoryRouter>
+      <AuthGate>
+        <p>ログイン後の画面</p>
+        <SignatureSettings />
+      </AuthGate>
+    </MemoryRouter>,
   )
 }
 

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { api } from '../lib/api/client'
 import { TagPicker } from './TagPicker'
+import { SignedInAs } from '../tests/SignedInAs'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -14,13 +16,13 @@ const TAGS = [
 describe('TagPicker', () => {
   it('割り当て済みタグがチェック済みで表示される', () => {
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={TAGS} assignedTagIds={['t1']}
           onChange={() => {}} onClose={() => {}}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
     expect(screen.getByRole('checkbox', { name: '重要' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: '未整理' })).not.toBeChecked()
@@ -32,13 +34,13 @@ describe('TagPicker', () => {
     const assignSpy = vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
     const onChange = vi.fn()
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={TAGS} assignedTagIds={[]}
           onChange={onChange} onClose={() => {}}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
     fireEvent.click(screen.getByRole('checkbox', { name: '重要' }))
     await Promise.resolve()
@@ -51,13 +53,13 @@ describe('TagPicker', () => {
     const unassignSpy = vi.spyOn(api, 'unassignTag').mockResolvedValue(undefined)
     const onChange = vi.fn()
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={TAGS} assignedTagIds={['t1']}
           onChange={onChange} onClose={() => {}}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
     fireEvent.click(screen.getByRole('checkbox', { name: '重要' }))
     await Promise.resolve()
@@ -69,13 +71,13 @@ describe('TagPicker', () => {
   it('API が失敗したらチェック状態を戻しエラーを表示する', async () => {
     vi.spyOn(api, 'assignTag').mockRejectedValue(new Error('boom'))
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={TAGS} assignedTagIds={[]}
           onChange={() => {}} onClose={() => {}}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
     fireEvent.click(screen.getByRole('checkbox', { name: '重要' }))
     expect(await screen.findByText('boom')).toBeInTheDocument()
@@ -90,13 +92,13 @@ describe('TagPicker', () => {
     vi.spyOn(api, 'assignTag').mockReturnValue(assignPromise)
     vi.spyOn(api, 'unassignTag').mockResolvedValue(undefined)
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={TAGS} assignedTagIds={['t1']}
           onChange={() => {}} onClose={() => {}}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
 
     // t2 をチェック → assignTag が呼ばれるが未解決のまま止まる (busyId は t2 のみ)
@@ -119,13 +121,13 @@ describe('TagPicker', () => {
 
   it('タグが 0 件なら案内メッセージを出す', () => {
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={[]} assignedTagIds={[]}
           onChange={() => {}} onClose={() => {}}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
     expect(screen.getByText(/タグがまだありません/)).toBeInTheDocument()
   })
@@ -133,15 +135,48 @@ describe('TagPicker', () => {
   it('閉じるボタンで onClose が呼ばれる', () => {
     const onClose = vi.fn()
     render(
-      <MemoryRouter>
+      <SignedInAs role="curator"><MemoryRouter>
         <TagPicker
           connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
           allTags={TAGS} assignedTagIds={[]}
           onChange={() => {}} onClose={onClose}
         />
-      </MemoryRouter>,
+      </MemoryRouter></SignedInAs>,
     )
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('タグを付け外しできないユーザーには、今のタグを見せるだけにして変えさせない', async () => {
+    const assignSpy = vi.spyOn(api, 'assignTag')
+    render(
+      <SignedInAs role="viewer"><MemoryRouter>
+        <TagPicker
+          connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
+          allTags={TAGS} assignedTagIds={['t1']}
+          onChange={() => {}} onClose={() => {}}
+        />
+      </MemoryRouter></SignedInAs>,
+    )
+    expect(screen.getByText('表示のみです。変更には「Tags: 編集」の権限が必要です。')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '重要' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '重要' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: '未整理' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: '未整理' }))
+    expect(assignSpy).not.toHaveBeenCalled()
+  })
+
+  it('タグが 0 件でも、タグを作れないユーザーには Settings へ誘導しない', () => {
+    render(
+      <SignedInAs role="operator"><MemoryRouter>
+        <TagPicker
+          connectionId="c1" bucket="bkt" kind="file" path="a.txt" label="a.txt"
+          allTags={[]} assignedTagIds={[]}
+          onChange={() => {}} onClose={() => {}}
+        />
+      </MemoryRouter></SignedInAs>,
+    )
+    expect(screen.getByText('タグがまだありません。')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
 })

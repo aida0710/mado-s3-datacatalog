@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import ConnectionsPage from './ConnectionsPage'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
+import { SignedInAs } from '../tests/SignedInAs'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -48,7 +49,7 @@ describe('ConnectionsPage の一覧の表', () => {
   it('広い画面では名前・エンドポイント・リージョン・操作を一行に並べる', async () => {
     setScreenWidth('wide')
     vi.mocked(api.listConnections).mockResolvedValue([connection])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 
     const row = (await screen.findByText('cloudflare r2')).closest('tr') as HTMLElement
     expect(within(row).getByText(LONG_ENDPOINT)).toBeInTheDocument()
@@ -64,7 +65,7 @@ describe('ConnectionsPage の一覧の表', () => {
   it('長い endpoint を語中で折り返せるようにしている', async () => {
     setScreenWidth('wide')
     vi.mocked(api.listConnections).mockResolvedValue([connection])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 
     // 空白を含まない endpoint は、語中で折り返せないと表の幅を押し広げる。
     expect(await screen.findByText(LONG_ENDPOINT)).toHaveClass('break-word')
@@ -73,7 +74,7 @@ describe('ConnectionsPage の一覧の表', () => {
   it('狭い画面では名前だけを行に残し、エンドポイントと操作は行の下に開く', async () => {
     setScreenWidth('narrow')
     vi.mocked(api.listConnections).mockResolvedValue([connection])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 
     await screen.findByText('cloudflare r2')
     expect(screen.queryByText(LONG_ENDPOINT)).not.toBeInTheDocument()
@@ -109,7 +110,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
 
   it('mado のファイルでなければ、取り込み方法を聞かずに知らせる', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
     chooseFile({ mado: 'tags', tags: [] })
@@ -119,7 +120,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
 
   it('ファイルを読んだ時点で、追記と置き換えのそれぞれで何件どうなるかを出す', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([named('kept'), named('old-a'), named('old-b')])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByText('kept')
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS), exportEntry('new', WITH_KEYS)] })
@@ -132,7 +133,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
   it('置き換えで消える接続があれば、名前を並べてもう一度確かめてから消す', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([named('kept'), named('old-a')])
     vi.mocked(api.deleteConnection).mockResolvedValue({ ok: true })
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByText('kept')
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS)] })
@@ -150,7 +151,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
   // (API の min(1) エラーをそのまま見せない)。
   it('鍵が空の項目は、取り込む前と結果の両方で理由を出す', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('r2', { accessKeyId: '', secretAccessKey: '' })] })
@@ -165,7 +166,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
   it('鍵を書き足した項目は createConnection で作る', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
     vi.mocked(api.createConnection).mockResolvedValue(connection)
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('r2', WITH_KEYS)] })
@@ -184,7 +185,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
 
   it('結果は閉じられる通知で出し、失敗が多いときは4件目から「ほか n 件」に畳む', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
     const missingKeys = { accessKeyId: '', secretAccessKey: '' }
@@ -204,12 +205,14 @@ describe('ConnectionsPage の保存のあと', () => {
   it('編集から戻ったら、保存した接続を知らせてその行を目立たせる', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([connection])
     render(
-      <MemoryRouter initialEntries={[{
-        pathname: '/settings/connections',
-        state: { kind: 'created', connectionId: 'r2', name: 'cloudflare r2' },
-      }]}>
-        <ConnectionsPage />
-      </MemoryRouter>,
+      <SignedInAs role="admin">
+        <MemoryRouter initialEntries={[{
+          pathname: '/settings/connections',
+          state: { kind: 'created', connectionId: 'r2', name: 'cloudflare r2' },
+        }]}>
+          <ConnectionsPage />
+        </MemoryRouter>
+      </SignedInAs>,
     )
 
     expect(await screen.findByText('接続「cloudflare r2」を追加しました。')).toBeInTheDocument()
@@ -221,7 +224,7 @@ describe('ConnectionsPage の保存のあと', () => {
     setScreenWidth('wide')
     vi.mocked(api.listConnections).mockResolvedValue([{ ...connection, isDefault: true }])
     vi.mocked(api.deleteConnection).mockResolvedValue({ ok: true })
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     fireEvent.click(await screen.findByRole('button', { name: '削除' }))
 
     const dialog = await screen.findByRole('dialog')

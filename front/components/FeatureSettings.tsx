@@ -1,6 +1,8 @@
 import { useEffect, useReducer } from 'react'
 import { api } from '../lib/api/client'
 import { announceTagsEnabled } from '../lib/useFeatureEnabled'
+import { useHasPermission } from '../lib/useHasPermission'
+import { ViewOnlyNote } from './PermissionNotice'
 import { SettingsSectionHeader } from './SettingsSectionHeader'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -60,6 +62,8 @@ export function FeatureSettings() {
   const [state, dispatch] = useReducer(reducer, {
     enabled: ALL_ENABLED, loading: true, error: null,
   })
+  // 切り替えの保存は settings:manage (API の検査と同じ)。無ければ今の値を見せるだけにする。
+  const canChange = useHasPermission('settings:manage')
 
   useEffect(() => {
     let cancelled = false
@@ -94,6 +98,7 @@ export function FeatureSettings() {
   return (
     <section className="settings-column">
       <SettingsSectionHeader title={translate('section.features')} />
+      {!canChange && <ViewOnlyNote permission="settings:manage" />}
 
       {state.error && <p className="notice error">{localizeMessage(state.error)}</p>}
 
@@ -105,7 +110,7 @@ export function FeatureSettings() {
               aria-label={feature.label}
               aria-describedby={`feature-${feature.key}-help`}
               checked={state.enabled[feature.key]}
-              disabled={state.loading}
+              disabled={state.loading || !canChange}
               onChange={e => void toggle(feature, e.target.checked)}
             />
             <span>

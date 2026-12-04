@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { ApiError } from '@mado/design-system/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReadmeView } from './ReadmeView'
 
@@ -13,6 +14,8 @@ vi.mock('../lib/api/client', () => ({
 }))
 
 import { api } from '../lib/api/client'
+import { SignedInAs } from '../tests/SignedInAs'
+import { type BuiltInRole } from '../tests/authAsRole'
 
 const readmeMock = api.readme as ReturnType<typeof vi.fn>
 
@@ -38,11 +41,13 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function renderView() {
+function renderView(role: BuiltInRole = 'curator') {
   return render(
-    <MemoryRouter>
-      <ReadmeView connectionId="c" bucket="b" prefix="p/" />
-    </MemoryRouter>,
+    <SignedInAs role={role}>
+      <MemoryRouter>
+        <ReadmeView connectionId="c" bucket="b" prefix="p/" />
+      </MemoryRouter>
+    </SignedInAs>,
   )
 }
 
@@ -92,6 +97,40 @@ describe('ReadmeView - 取得の失敗', () => {
     expect(screen.getByRole('link', { name: /編集/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  it('送り直しても直らない失敗 (4xx) には、再試行を出さない', async () => {
+    readmeMock.mockRejectedValue(new ApiError({ status: 403, code: 'capability_disabled', message: '"README" is disabled for this connection' }))
+    renderView()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('"README" is disabled for this connection')
+    expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
+  })
+
+  it('キーが通らないなど接続の設定を直すまで直らない失敗には、5xx でも再試行を出さない', async () => {
+    readmeMock.mockRejectedValue(new ApiError({ status: 502, code: 'storage_access_denied', message: 'access denied by storage' }))
+    renderView()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('access denied by storage')
+    expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ReadmeView - 権限', () => {
+  it('README を編集できないユーザーには、作成と編集の導線を出さない', async () => {
+    readmeMock.mockResolvedValue({ exists: false, has_history: false })
+    renderView('viewer')
+
+    expect(await screen.findByText('READMEはありません。')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'READMEを作成' })).not.toBeInTheDocument()
+  })
+
+  it('README があっても、編集できないユーザーには編集の導線を出さない', async () => {
+    readmeMock.mockResolvedValue({ exists: true, body: '# docs', has_history: false })
+    renderView('operator')
+
+    expect(await screen.findByRole('heading', { name: 'docs' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /編集/ })).not.toBeInTheDocument()
+  })
 })
 
 describe('ReadmeView - README が無いとき・空のとき', () => {
@@ -128,9 +167,11 @@ describe('ReadmeView - README が無いとき・空のとき', () => {
   it('オブジェクトの無いパスでは、README も履歴も無ければ欄ごと出さない (打ち間違えた URL に README を作らせない)', async () => {
     readmeMock.mockResolvedValue({ exists: false, has_history: false })
     const { container } = render(
-      <MemoryRouter>
-        <ReadmeView connectionId="c" bucket="b" prefix="typo/" directoryIsEmpty />
-      </MemoryRouter>,
+      <SignedInAs role="curator">
+        <MemoryRouter>
+          <ReadmeView connectionId="c" bucket="b" prefix="typo/" directoryIsEmpty />
+        </MemoryRouter>
+      </SignedInAs>,
     )
     await waitFor(() => expect(readmeMock).toHaveBeenCalled())
     // 読み込み中も欄は出ないので、応答を受け取り終えてから確かめる。
@@ -142,9 +183,11 @@ describe('ReadmeView - README が無いとき・空のとき', () => {
   it('空のバケットの直下では README を作れる', async () => {
     readmeMock.mockResolvedValue({ exists: false, has_history: false })
     render(
-      <MemoryRouter>
-        <ReadmeView connectionId="c" bucket="b" prefix="" directoryIsEmpty />
-      </MemoryRouter>,
+      <SignedInAs role="curator">
+        <MemoryRouter>
+          <ReadmeView connectionId="c" bucket="b" prefix="" directoryIsEmpty />
+        </MemoryRouter>
+      </SignedInAs>,
     )
     expect(await screen.findByRole('link', { name: 'READMEを作成' })).toBeInTheDocument()
   })

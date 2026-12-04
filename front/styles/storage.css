@@ -1088,10 +1088,14 @@ tr.est-detail:hover > td {
   flex: 1 1 auto;
   min-width: 0;
 }
-/* 割り当ての入出力も同じく縮める。取り込みの結果 (失敗の理由) が長いと、1 行のまま画面の外へ伸びていた。 */
-.tag-search .storage-toolbar-end {
-  flex-shrink: 1;
-  min-width: 0;
+/* 結果をある場所の配下に絞っているときの一行と、接続全体に戻すボタン。 */
+.tag-search-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
 }
 .tag-search-tags {
