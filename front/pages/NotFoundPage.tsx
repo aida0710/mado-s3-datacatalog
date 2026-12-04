@@ -7,7 +7,8 @@ import '../styles/notFound.css'
 
 /**
  * 存在しない URL を開いたときの画面。古いリンクや打ち間違いで来た人が次に進めるよう、
- * 開こうとしたパスと、戻る先のボタンを出す。存在しない接続の画面 (StoragePage) と同じ形にする。
+ * 開こうとしたパスと、戻る先のボタンを出す。案内の枠 (.empty-state の見出しとボタン) は、
+ * 存在しない接続の画面 (StoragePage) にそろえる。
  *
  * Settings の中 (SettingsPage・AdminPage の Routes) でも使う。そのときは Settings の見出しとタブの
  * 下に出るので、戻る先も Settings のトップにする。呼び出し側は場所を渡さないので、URL で見分ける。
