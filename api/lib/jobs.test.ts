@@ -150,14 +150,14 @@ describe('requeueStale', () => {
     expect((await store.get(id))!.status).toBe('running')
   })
 
-  it('attempts が上限に達したら error にする', async () => {
+  it('attempts が上限に達したら、英語の理由をつけて error にする', async () => {
     const id = await store.enqueue('k', 'd', {})
     await pools.rw.query(
       `UPDATE jobs SET status='running', attempts=3, heartbeat_at=now() - interval '10 minutes' WHERE id=$1`, [id])
     expect(await store.requeueStale(120, 3)).toBe(1)
     const job = await store.get(id)
     expect(job!.status).toBe('error')
-    expect(job!.error).toContain('繰り返し')
+    expect(job!.error).toBe('the worker stopped repeatedly while running this job')
   })
 })
 
