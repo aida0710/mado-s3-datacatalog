@@ -1,0 +1,109 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@mado/design-system/http'
+import StorageBucket from './StorageBucket'
+import { AuthContext } from '../lib/auth-context'
+import { AUTH_FIXTURE } from '../lib/auth-fixture'
+
+vi.mock('../lib/api/client', () => ({
+  api: {
+    list: vi.fn(),
+    invalidateList: vi.fn(),
+    downloadUrl: vi.fn(() => 'http://x/dl'),
+    tags: vi.fn(() => Promise.resolve([])),
+    tagAssignments: vi.fn(() => Promise.resolve({})),
+    settings: vi.fn(() => Promise.resolve({})),
+    listConnections: vi.fn(() => Promise.resolve([])),
+    lastFetched: { list: vi.fn(() => null) },
+    latestScan: vi.fn(() => Promise.resolve(null)),
+  },
+}))
+// 見出し・README・プレビューはこのテストの対象外。見出しは補足 (容量メトリクスへの導線) だけを描く。
+vi.mock('../components/Breadcrumb', () => ({
+  Breadcrumb: ({ description }: { description?: ReactNode }) => <header>{description}</header>,
+}))
+vi.mock('../components/ReadmeView', () => ({ ReadmeView: () => <section>README の枠</section> }))
+vi.mock('../components/PreviewDrawer', () => ({ PreviewDrawer: () => null }))
+
+import { api } from '../lib/api/client'
+
+const listMock = api.list as ReturnType<typeof vi.fn>
+
+afterEach(() => {
+  listMock.mockReset()
+  vi.clearAllMocks()
+})
+
+function renderBucket(path: string, { canManageConnections = true } = {}) {
+  const auth = canManageConnections ? AUTH_FIXTURE : { ...AUTH_FIXTURE, user: { ...AUTH_FIXTURE.user!, permissions: [] } }
+  return render(
+    <AuthContext.Provider value={auth}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/storage/c1/:bucket/*" element={<StorageBucket connectionId="c1" />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  )
+}
+
+describe('StorageBucket - 場所を移ったとき', () => {
+  it('サブディレクトリへ移ると、検索語と再帰検索を消して移動先を全部並べる', async () => {
+    listMock.mockImplementation(async ({ prefix }: { prefix: string }) => (
+      prefix.startsWith('voice/jp/')
+        ? { directories: [], files: [{ key: 'voice/jp/a.wav', size: 1, lastModified: null }], nextCursor: null }
+        : { directories: ['voice/jp/'], files: [], nextCursor: null }
+    ))
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/b1/voice/')
+    await screen.findByRole('link', { name: /jp\// })
+
+    await user.click(screen.getByRole('checkbox', { name: '再帰検索' }))
+    await user.type(screen.getByRole('searchbox'), 'j')
+    await waitFor(() => expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: 'voice/j', recursive: true })))
+    await user.click(await screen.findByRole('link', { name: /jp\// }))
+
+    expect(await screen.findByText('a.wav')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('checkbox', { name: '再帰検索' })).not.toBeChecked()
+    expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: 'voice/jp/', recursive: false }))
+  })
+})
+
+describe('StorageBucket - 場所を開けないとき', () => {
+  it('バケットが無いと、README・検索・一覧の代わりに API の文とバケット一覧へのリンクだけを出す', async () => {
+    listMock.mockRejectedValue(new ApiError({ status: 404, code: 'bucket_not_found', message: 'bucket not found' }))
+    renderBucket('/storage/c1/no-such-bucket/')
+
+    expect(await screen.findByRole('link', { name: 'バケット一覧へ' })).toHaveAttribute('href', '/storage/c1/')
+    expect(screen.getByRole('alert')).toHaveTextContent('bucket not found')
+    expect(screen.queryByText('README の枠')).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'バケットの容量メトリクスを見る' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '再試行' })).toBeNull()
+  })
+
+  it('ストレージがキーを受け付けないと、接続を管理できるユーザーには接続設定へのリンクを出す', async () => {
+    const message = "the storage does not recognize this connection's access key ID (InvalidAccessKeyId); check the access key ID in the connection settings"
+    listMock.mockRejectedValue(new ApiError({ status: 502, code: 'storage_access_denied', message }))
+    renderBucket('/storage/c1/b1/voice/')
+
+    expect(await screen.findByRole('link', { name: '接続設定を開く' })).toHaveAttribute('href', '/settings/connections/c1')
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByText('README の枠')).toBeNull()
+  })
+
+  it('接続を管理できないユーザーには、接続設定へのリンクを出さない', async () => {
+    listMock.mockRejectedValue(new ApiError({ status: 502, code: 'storage_access_denied', message: 'the storage denied this request (AccessDenied)' }))
+    renderBucket('/storage/c1/b1/', { canManageConnections: false })
+
+    // 案内に置き換わると README の枠が消える。
+    await waitFor(() => expect(screen.queryByText('README の枠')).toBeNull())
+    expect(screen.getByRole('alert')).toHaveTextContent('the storage denied this request (AccessDenied)')
+    expect(screen.queryByRole('link', { name: '接続設定を開く' })).toBeNull()
+  })
+})

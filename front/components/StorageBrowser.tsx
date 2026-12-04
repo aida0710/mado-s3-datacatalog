@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import type { z } from 'zod'
+import { ErrorNotice } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
-import { StorageList, ScanResult as ScanResultSchema } from '../lib/api/types'
+import { ScanResult as ScanResultSchema } from '../lib/api/types'
 import type { ScanResult } from '../lib/api/types'
 import type { Tag } from '../lib/api/types'
 import { EntryTable } from './storage/EntryTable'
@@ -11,6 +11,11 @@ import { ScanSummary } from './storage/ScanSummary'
 import { Pager } from './storage/Pager'
 import { SearchBar } from './storage/SearchBar'
 import { TagFilterBar } from './storage/TagFilterBar'
+import { ListingEmptyMessage, type EmptyListingReason } from './storage/ListingEmptyMessage'
+import { isLocationUnavailable, isRetryable, toListingFailure, type ListingFailure } from './storage/listingFailure'
+import {
+  firstEntryNumber, initialStorageBrowserState, storageBrowserReducer, type Cursor, type ListPage,
+} from './storage/storageBrowserState'
 import { useTagsEnabled } from '../lib/useFeatureEnabled'
 import { createRevalidationReceiver } from '../lib/revalidationReceiver'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -24,87 +29,19 @@ interface Props {
   onSelectFile?: (key: string) => void
   /** プレビューで開いているファイルのキー。表のその行を選択中にする。 */
   selectedKey?: string | null
+  /** この場所を開けない失敗 (バケットが無い、キーが通らないなど) を親へ知らせる。
+   *  親は README と一覧をまとめて 1 つの案内に置き換える。 */
+  onLocationUnavailable?: (failure: ListingFailure) => void
 }
-
-type ListResp = z.infer<typeof StorageList>
-// 各ページを読むときに渡した cursor。最初のページは undefined。
-type Cursor = string | undefined
 
 // 検索 input の debounce 時間。ReadmeSearchPanel と揃える。
 const SEARCH_DEBOUNCE_MS = 250
 
-interface State {
-  q: string
-  submittedQ: string
-  recursive: boolean
-  page: ListResp | null
-  history: Cursor[]
-  pageIdx: number
-  loading: boolean
-  error: string | null
-  // 期限切れキャッシュを表示したまま裏で再取得中 (stale-while-revalidate)。
-  // loading とは別軸: 画面には既にデータが出ているので操作は止めない。
-  revalidating: boolean
-}
-
-type Action =
-  | { type: 'setQ'; q: string }
-  | { type: 'submitQuery'; q: string }
-  | { type: 'setRecursive'; r: boolean }
-  | { type: 'identityReset' }
-  | { type: 'startGoto'; idx: number }
-  | { type: 'startNext'; cursor: Cursor }
-  | { type: 'loadOk'; page: ListResp }
-  | { type: 'loadErr'; error: string }
-  | { type: 'revalidateStart' }
-  | { type: 'revalidateEnd' }
-
-const initial: State = {
-  q: '',
-  submittedQ: '',
-  recursive: false,
-  page: null,
-  history: [undefined],
-  pageIdx: 0,
-  loading: true,
-  error: null,
-  revalidating: false,
-}
-
-// prefix/cursorを切り替えたらpageも消す。旧pageを残すと、新しいscopeのcache時刻と
-// 古いディレクトリ内容が同時に表示され、親の状態を引き継いだように見えるため。
-function reducer(s: State, a: Action): State {
-  switch (a.type) {
-    case 'setQ':
-      return { ...s, q: a.q }
-    case 'submitQuery':
-      return { ...s, submittedQ: a.q }
-    case 'setRecursive':
-      return { ...s, recursive: a.r }
-    case 'identityReset':
-      return { ...s, page: null, history: [undefined], pageIdx: 0, loading: true, error: null, revalidating: false }
-    case 'startGoto':
-      return { ...s, page: null, pageIdx: a.idx, loading: true, error: null, revalidating: false }
-    case 'startNext':
-      return { ...s, page: null, history: [...s.history, a.cursor], pageIdx: s.pageIdx + 1, loading: true, error: null, revalidating: false }
-    case 'loadOk':
-      // stale の可能性があるので revalidating はここでは触らない
-      return { ...s, page: a.page, loading: false }
-    case 'loadErr':
-      return { ...s, error: a.error, loading: false, revalidating: false }
-    case 'revalidateStart':
-      return { ...s, revalidating: true }
-    // 成否にかかわらず表示中の内容は残し、再取得中の表示だけ終了する。
-    case 'revalidateEnd':
-      return { ...s, revalidating: false }
-  }
-}
-
-export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null }: Props) {
+export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationUnavailable }: Props) {
   useLocale()
   const tagsEnabled = useTagsEnabled()
-  const [state, dispatch] = useReducer(reducer, initial)
-  const { q, submittedQ, recursive, page, history, pageIdx, loading, error, revalidating } = state
+  const [state, dispatch] = useReducer(storageBrowserReducer, initialStorageBrowserState)
+  const { q, submittedQ, recursive, page, history, pageIdx, loading, failure, revalidating, refreshing } = state
 
   // 並行 fetch (素早い prefix 切替 / 検索キー入力 / ページャ連打) で stale 応答を
   // 反映しないように「セッション ID」で gate する。bump → 以前の Promise は捨てる。
@@ -120,7 +57,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   //  cache key 衝突で前ページのデータが返ってしまう問題への防衛)。
   const load = useCallback((cursor: Cursor, opts: { force?: boolean; refresh?: boolean } = {}) => {
     const sid = ++sessionRef.current
-    const receiver = createRevalidationReceiver<ListResp>(value => {
+    const receiver = createRevalidationReceiver<ListPage>(value => {
       if (sessionRef.current === sid) dispatch({ type: 'loadOk', page: value })
     })
     api.list({
@@ -149,9 +86,9 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
         if (sessionRef.current !== sid) return
         receiver.receiveInitial(r)
       })
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
         if (sessionRef.current !== sid) return
-        dispatch({ type: 'loadErr', error: e.message })
+        dispatch({ type: 'loadErr', failure: toListingFailure(e) })
       })
   }, [connectionId, bucket, effectivePrefix, recursive])
 
@@ -161,6 +98,10 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
     dispatch({ type: 'identityReset' })
     load(undefined)
   }, [load])
+
+  useEffect(() => {
+    if (failure && isLocationUnavailable(failure)) onLocationUnavailable?.(failure)
+  }, [failure, onLocationUnavailable])
 
   // unmount 時に debounce タイマーを掃除する。
   useEffect(() => {
@@ -210,13 +151,21 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
 
   const prev = (): void => goto(pageIdx - 1)
 
+  // 失敗したページを同じ cursor で読み直す。
+  const retryPage = (): void => {
+    dispatch({ type: 'startGoto', idx: pageIdx })
+    load(history[pageIdx])
+  }
+
   // 当該ディレクトリ全体のキャッシュを破棄して 1 ページ目から再 fetch。
   // refresh:true でサーバー側キャッシュも貫通する。これが無いとユーザーは
   // 最大 24 時間 古いデータから逃げられない。ページ送りの force とは別物で、
   // あちらを貫通させると dataset では 1 ページ送るのに 35 秒かかる。
+  // その 35 秒のあいだ一覧が消えると空のディレクトリに見えるので、表示中のページは
+  // 取得時刻ごと残し、期限切れキャッシュの再取得と同じ「更新しています」を出す。
   const forceRefresh = (): void => {
     api.invalidateList(connectionId, bucket, prefix)
-    dispatch({ type: 'identityReset' })
+    dispatch({ type: 'refreshStart' })
     load(undefined, { refresh: true })
   }
 
@@ -287,11 +236,12 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
 
   const tagsByPath = useMemo(() => ({ ...dirTags, ...fileTags }), [dirTags, fileTags])
 
-  // 絞り込みチップの候補: 今表示中の行に実際に出現するタグのみ。
+  // 絞り込みチップの候補: 今表示中の行に実際に出現するタグと、選択中のタグ。
+  // 選択中のタグはページを送って行が無くなっても残す。消えると、何で絞っているのか見えないまま一覧が空になる。
   const visibleTagIds = useMemo(() => new Set(Object.values(tagsByPath).flat()), [tagsByPath])
   const filterCandidates = useMemo(
-    () => allTags.filter(t => visibleTagIds.has(t.id)),
-    [allTags, visibleTagIds],
+    () => allTags.filter(t => visibleTagIds.has(t.id) || selectedTagIds.has(t.id)),
+    [allTags, visibleTagIds, selectedTagIds],
   )
 
   const matchesSelectedTags = useCallback((path: string): boolean => {
@@ -317,12 +267,19 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   // 末尾扱いにして disable する。
   const hasNext = !!page?.nextCursor && page.nextCursor !== history[pageIdx]
   const cursorStuck = !!page?.nextCursor && !hasNext
-  const isEmpty = !loading && visibleDirs.length === 0 && visibleFiles.length === 0
   const isSearching = submittedQ.length > 0
-  const isTrailingPage = pageIdx === history.length - 1
-  const totalLabel = isTrailingPage && hasNext
-    ? `${pageIdx + 1} / ${history.length}+`
-    : `${pageIdx + 1} / ${history.length}`
+  const pageEntryCount = dirs.length + files.length
+  const shownEntryCount = visibleDirs.length + visibleFiles.length
+  // 1 ページ目から失敗して行が 1 つも無いとき。空の表と「1〜0 件目」は空のディレクトリに見えるので出さない。
+  const failedWithoutRows = failure !== null && page === null
+  const emptyReason: EmptyListingReason | null = (() => {
+    if (loading || page === null || shownEntryCount > 0) return null
+    if (pageEntryCount > 0) return { kind: 'filteredByTag', hiddenCount: pageEntryCount }
+    if (isSearching) return recursive ? { kind: 'noRecursivePathMatch', query: submittedQ } : { kind: 'noPrefixMatch', query: submittedQ }
+    if (recursive) return { kind: 'nothingUnderDirectory' }
+    // S3 には空のディレクトリという物が無く、存在しないパスとも区別できない。バケットの直下だけは空と言い切れる。
+    return prefix === '' ? { kind: 'emptyBucket' } : { kind: 'noObjectsAtPath' }
+  })()
 
   return (
     <div className="storage-browser">
@@ -346,12 +303,19 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
         )}
       </div>
 
-      {/* 進捗バー領域: 高さ 2px を常時確保しレイアウトシフトを避ける。 */}
+      {/* 進捗バー領域: 高さ 2px を常時確保しレイアウトシフトを避ける。
+          再読み込み中は表示中の一覧の帯 (CacheBanner) が進み具合を出すので、ここでは出さない。 */}
       <div className="storage-busy-track storage-progress">
-        {loading && <div role="progressbar" aria-label={translate('storageBrowser.loading')} className="storage-busy-bar" />}
+        {loading && !refreshing && <div role="progressbar" aria-label={translate('storageBrowser.loading')} className="storage-busy-bar" />}
       </div>
 
-      {error && <p className="notice error">{localizeMessage(error)}</p>}
+      {failure && (
+        <ErrorNotice
+          message={localizeMessage(failure.message)}
+          retry={failedWithoutRows && isRetryable(failure) ? retryPage : undefined}
+          retryLabel={translate('common.retry')}
+        />
+      )}
 
       {/* 読み込み中も操作は塞がない。再読み込みはサーバーキャッシュを貫通するので
           dataset では 35 秒かかり、その間ずっと触れないのは実用に耐えない。
@@ -361,55 +325,56 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
       <div aria-busy={loading} className="entry-listing">
         {/* 「いつのデータか」は表の見出しの真上に置く。ページャの隅では
             視線が届かず、古いキャッシュを最新だと思って見てしまうため。 */}
-        <CacheBanner
-          fetchedAt={page?.cache ? new Date(page.cache.fetchedAt) : null}
-          revalidating={revalidating}
-          onRefresh={forceRefresh}
-          trailing={
-            <ScanSummary
-              result={scanResult}
-              running={scanRunning}
-              onOpen={() => setScanOpen(true)}
+        {!failedWithoutRows && (
+          <>
+            <CacheBanner
+              fetchedAt={page?.cache ? new Date(page.cache.fetchedAt) : null}
+              revalidating={revalidating || refreshing}
+              onRefresh={forceRefresh}
+              trailing={
+                <ScanSummary
+                  result={scanResult}
+                  running={scanRunning}
+                  onOpen={() => setScanOpen(true)}
+                />
+              }
             />
-          }
-        />
-        <EntryTable
-          dirs={visibleDirs}
-          files={visibleFiles}
-          prefix={prefix}
-          connectionId={connectionId}
-          bucket={bucket}
-          onSelectFile={onSelectFile}
-          selectedKey={selectedKey}
-          allTags={allTags}
-          tagsByPath={tagsByPath}
-          onTagsChange={handleTagsChange}
-          tagsEnabled={tagsEnabled}
-        />
-
-        {isEmpty && !error && (
-          <p className="state-message entry-empty">
-            {isSearching
-              ? translate('storageBrowser.noEntriesMatch', { value0: submittedQ, value1: recursive ? translate('storageBrowser.recursive') : '' })
-              : recursive
-              ? translate('storageBrowser.noEntriesUnderThisDirectory')
-              : translate('storageBrowser.thisDirectoryIsEmpty')}
-          </p>
+            <EntryTable
+              dirs={visibleDirs}
+              files={visibleFiles}
+              prefix={prefix}
+              connectionId={connectionId}
+              bucket={bucket}
+              onSelectFile={onSelectFile}
+              selectedKey={selectedKey}
+              allTags={allTags}
+              tagsByPath={tagsByPath}
+              onTagsChange={handleTagsChange}
+              tagsEnabled={tagsEnabled}
+            />
+          </>
         )}
 
-        <Pager
-          pageIdx={pageIdx}
-          history={history}
-          hasNext={hasNext}
-          cursorStuck={cursorStuck}
-          loading={loading}
-          isEmpty={isEmpty}
-          totalLabel={totalLabel}
-          entryCount={dirs.length + files.length}
-          onPrev={prev}
-          onNext={next}
-          onGoto={goto}
-        />
+        {emptyReason && (
+          <ListingEmptyMessage reason={emptyReason} onClearTagFilter={() => setSelectedTagIds(new Set())} />
+        )}
+
+        {/* 2 ページ目以降で失敗したときは、前のページへ戻れるようページャを残す。 */}
+        {!(failedWithoutRows && history.length === 1) && (
+          <Pager
+            pageIdx={pageIdx}
+            history={history}
+            hasNext={hasNext}
+            cursorStuck={cursorStuck}
+            loading={loading}
+            firstEntryNumber={firstEntryNumber(state)}
+            pageEntryCount={pageEntryCount}
+            shownEntryCount={shownEntryCount}
+            onPrev={prev}
+            onNext={next}
+            onGoto={goto}
+          />
+        )}
       </div>
 
       {/* 一覧の外に置く。読み込み中の一覧は薄くするので、中に置くとダイアログまで薄くなる。 */}

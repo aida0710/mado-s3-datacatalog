@@ -529,9 +529,26 @@ tr.selected .storage-meter {
   font-variant-numeric: tabular-nums;
 }
 .state-message.entry-empty {
+  flex-wrap: wrap;
   min-height: 72px;
   margin: 0;
   background: var(--surface);
+  text-align: center;
+}
+
+/* バケット・ディレクトリを開けないときに README と一覧の代わりに出す案内 (StorageLocationUnavailable)。
+   API の文は直し方まで書いた長い文なので、見出しにせず本文の大きさで出す。 */
+.storage-location-unavailable-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  text-align: left;
+}
+.storage-location-unavailable-message > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--error);
 }
 
 /* 表の下の帯 (Pager)。 */
