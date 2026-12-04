@@ -1041,6 +1041,15 @@ tr.est-detail:hover > td {
   background: var(--accent-tint);
   font-weight: 600;
 }
+/* 計測中の帯。.notice の子の span を横に伸ばす指定 (.notice > span) に負けて、点滅する丸が
+   帯の幅いっぱいの棒になっていた。丸は 7px に保ち、伸ばすのは文の側にする。 */
+.capacity-activity > .storage-pulse-dot {
+  flex: none;
+}
+.capacity-activity > div {
+  flex: 1;
+  min-width: 0;
+}
 .capacity-activity > div > p {
   margin: 0;
 }
