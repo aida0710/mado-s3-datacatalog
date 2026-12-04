@@ -5,10 +5,10 @@ import type { z } from 'zod'
 import { api } from '../lib/api/client'
 import type { ReadmeSearchHit, ReadmeSearchSnippet } from '../lib/api/types'
 import { encPath } from '../lib/route'
+import { fmtDateTime } from '../lib/format'
 import { SEARCH_INPUT_DEBOUNCE_MS } from '../lib/searchInputDebounce'
 import { useCapabilities } from '../lib/useCapabilities'
 import { localizeMessage } from '../i18n/localizeMessage'
-import { getIntlLocale } from '../i18n/locale'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -53,12 +53,6 @@ function reducer(s: State, a: Action): State {
     case 'searchErr':
       return { ...s, error: a.error, loading: false }
   }
-}
-
-function fmtTime(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString(getIntlLocale())
 }
 
 /** 一致した行の抜粋。一致した所を <mark> で示す。 */
@@ -165,7 +159,7 @@ export function ReadmeSearchPanel({ connectionId }: Props) {
                 </Link>
                 <SearchSnippet snippet={h.snippet} />
                 <span className="muted">
-                  {translate('common.lastBy')}{' '}{h.editor} · {fmtTime(h.edited_at)}
+                  {translate('common.lastBy')}{' '}{h.editor} · <time dateTime={h.edited_at}>{fmtDateTime(h.edited_at)}</time>
                 </span>
               </li>
             )

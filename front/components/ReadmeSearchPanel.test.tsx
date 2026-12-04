@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fmtDateTime } from '../lib/format'
 import { ReadmeSearchPanel } from './ReadmeSearchPanel'
 
 vi.mock('../lib/api/client', () => ({
@@ -53,6 +54,20 @@ describe('ReadmeSearchPanel', () => {
     expect(mark.closest('p')).toHaveTextContent('import soundfile as sf')
     // バケット直下は (root) ではなく日本語で出す。
     expect(screen.getByRole('link', { name: /example-bucket\/\(バケット直下\)/ })).toHaveAttribute('href', '/storage/c/example-bucket/')
+  })
+
+  it('最終編集の日時は、README の欄と同じ書式 (年月日と時刻) で出す', async () => {
+    searchMock.mockResolvedValue({
+      hits: [{
+        bucket: 'example-bucket', prefix: 'a/', editor: 'tanaka', edited_at: '2026-09-29T01:00:00Z', size_bytes: 60,
+        snippet: { text: 'audio', match_start: 0, match_length: 5 },
+      }],
+    })
+    renderPanel()
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: 'READMEを検索' }), 'audio')
+
+    const editedAt = await screen.findByText(fmtDateTime('2026-09-29T01:00:00Z'), { selector: 'time' })
+    expect(editedAt).toHaveAttribute('dateTime', '2026-09-29T01:00:00Z')
   })
 
   it('ヒットが無ければ、探した語を添えて無いと出す', async () => {
