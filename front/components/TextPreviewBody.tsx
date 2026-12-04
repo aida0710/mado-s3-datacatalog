@@ -1,0 +1,120 @@
+import { useMemo, type ReactNode } from 'react'
+import { Eye, WrapText } from 'lucide-react'
+import { useCodeLanguage } from '@mado/design-system/react'
+import { CODE_LANGUAGE_STORAGE_KEY } from '../lib/codeLanguage'
+import { fmtSize, prettyPrintJson } from '../lib/format'
+import { TEXT_HEAD_BYTES } from '../lib/textSniff'
+import { useExtensionToggle } from '../lib/useExtensionToggle'
+import { CodeFormatSelect, CodeView } from './CodeView'
+import { CopyButton } from './CopyButton'
+import { MarkdownView } from './MarkdownView'
+import { useLocale } from '../i18n/useLocale'
+import { translate } from '../i18n/translate'
+
+// 折り返しと Markdown のプレビューは、選んだ値を拡張子ごとに覚える。
+const WRAP_STORAGE_KEY = 'mado.preview.wrapLines'
+const MARKDOWN_PREVIEW_STORAGE_KEY = 'mado.preview.renderMarkdown'
+
+interface Props {
+  /** 拡張子で形式を推測し、選んだ見え方を拡張子ごとに覚えるためのファイル名。 */
+  name: string
+  /** 読み込んだ先頭 (useSniffedText)。 */
+  text: string
+  truncated: boolean
+  /** ファイル全体のバイト数。分かるとき (一覧に載っている tar のエントリ) だけ渡す。 */
+  totalBytes?: number
+  /** 帯の右端に足す操作 (tar のエントリのピン留めなど)。 */
+  actions?: ReactNode
+}
+
+/**
+ * 読み込んだテキストのプレビュー。ドロワーと tar のエントリのモーダルで同じ作りにする。
+ * 帯の左に行数・表示形式・折り返し、右にコピーと呼び出し側の操作を置き、その下に本文を出す。
+ */
+export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: Props) {
+  useLocale()
+  if (text.length === 0) {
+    return (
+      <>
+        {actions != null && (
+          <div className="preview-toolbar">
+            <div className="preview-actions">{actions}</div>
+          </div>
+        )}
+        {/* 黒い空の枠だけでは、空なのか読み込みに失敗したのかが分からない。 */}
+        <p className="muted">{translate('textPreview.emptyFile', { value0: fmtSize(0) })}</p>
+      </>
+    )
+  }
+  return <LoadedText name={name} text={text} truncated={truncated} totalBytes={totalBytes} actions={actions} />
+}
+
+function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: Props) {
+  useLocale()
+  // 同じ JSON は、開いた場所によらず同じ見え方にする。
+  const text = useMemo(() => prettyPrintJson(name, loadedText), [name, loadedText])
+  const code = useCodeLanguage({ storageKey: CODE_LANGUAGE_STORAGE_KEY, fileName: name, text })
+  const wrap = useExtensionToggle({ storageKey: WRAP_STORAGE_KEY, fileName: name })
+  const markdownPreview = useExtensionToggle({ storageKey: MARKDOWN_PREVIEW_STORAGE_KEY, fileName: name })
+  const isMarkdown = code.language === 'markdown'
+  const rendersMarkdown = isMarkdown && markdownPreview.on
+  const shownSize = fmtSize(TEXT_HEAD_BYTES)
+
+  return (
+    <>
+      <div className="preview-toolbar">
+        <div className="preview-info">
+          <span className="muted mono">{translate('textPreview.lines', { value0: countLines(text) })}</span>
+          <CodeFormatSelect code={code} />
+          {isMarkdown && (
+            <ToggleButton pressed={markdownPreview.on} onToggle={markdownPreview.toggle} icon={<Eye size={14} aria-hidden="true" />}>
+              {translate('textPreview.renderMarkdown')}
+            </ToggleButton>
+          )}
+          {!rendersMarkdown && (
+            <ToggleButton pressed={wrap.on} onToggle={wrap.toggle} icon={<WrapText size={14} aria-hidden="true" />}>
+              {translate('textPreview.wrapLines')}
+            </ToggleButton>
+          )}
+        </div>
+        <div className="preview-actions">
+          <CopyButton
+            value={text}
+            label={truncated ? translate('textPreview.copyShownPart', { value0: shownSize }) : translate('previewText.copyContent')}
+          />
+          {actions}
+        </div>
+      </div>
+      {truncated && (
+        <p className="notice warning">
+          {totalBytes != null
+            ? translate('textPreview.truncatedOf', { value0: shownSize, value1: fmtSize(totalBytes) })
+            : translate('textPreview.truncated', { value0: shownSize })}
+        </p>
+      )}
+      {rendersMarkdown
+        ? <MarkdownView source={text} className="preview-markdown" />
+        : <CodeView text={text} language={code.language} className="preview-code" wrap={wrap.on} />}
+    </>
+  )
+}
+
+function ToggleButton({ pressed, onToggle, icon, children }: {
+  pressed: boolean
+  onToggle: () => void
+  icon: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <button type="button" className="button small" aria-pressed={pressed} onClick={onToggle}>
+      {icon}
+      {children}
+    </button>
+  )
+}
+
+/** 行数。末尾の改行で 1 行余分に数えない。 */
+function countLines(text: string): number {
+  const trimmed = text.endsWith('\n') ? text.slice(0, -1) : text
+  return trimmed.length === 0 ? 0 : trimmed.split('\n').length
+}

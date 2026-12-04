@@ -152,6 +152,23 @@
 .preview-code {
   max-height: 70vh;
 }
+/* 帯の「折り返す」(CodeView の wrap)。長い 1 行の JSON やログを、横にスクロールせずに読む。 */
+.code-view[data-wrap='true'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 帯の切り替え (折り返す・Markdown をプレビュー)。押している間は --accent の枠と淡い塗りで示す。 */
+.preview-toolbar .button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+/* Markdown のプレビュー。テキストと同じ高さまでにして、中をスクロールする。 */
+.preview-markdown {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+}
 
 .preview-image {
   display: block;

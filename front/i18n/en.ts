@@ -693,6 +693,13 @@ export const englishMessages = {
   "tarEntryModal.closeEntry": "Close entry",
   "tarEntryModal.copyUrl": "Copy URL",
   "tarEntryModal.rows": "{value0} rows",
+  "textPreview.copyShownPart": "Copy the shown {value0}",
+  "textPreview.emptyFile": "This file is empty ({value0}).",
+  "textPreview.lines": "{value0} lines",
+  "textPreview.renderMarkdown": "Render Markdown",
+  "textPreview.truncated": "Showing only the first {value0}.",
+  "textPreview.truncatedOf": "Showing only the first {value0} of {value1}.",
+  "textPreview.wrapLines": "Wrap lines",
   "topBar.goToTop": "Go to the {value0} top page",
   "topBar.skipToContent": "Skip to content",
   "topBar.switchToDarkTheme": "Switch to dark theme",
@@ -753,5 +760,6 @@ export const singularEnglishMessages: Partial<Record<keyof typeof japaneseMessag
   "previewArchive.items": " item · ",
   "previewArchive.requests": " · {value0} request",
   "tarEntryModal.rows": "{value0} row",
+  "textPreview.lines": "{value0} line",
   "transferWarnings.minDuration": "Minimum retention: {value0} day. Deleting within {value0} day still incurs charges for {value0} day."
 }
