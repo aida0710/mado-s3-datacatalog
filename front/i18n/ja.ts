@@ -519,7 +519,6 @@ export const japaneseMessages = {
   "estimatePanel.initialCost": "初期費用",
   "estimatePanel.insufficientCapacity": "容量不足",
   "estimatePanel.listingFailedInLatestMeasurement": "直近の定期計測でバケットの一覧を取れませんでした。鍵などの接続の設定を確かめてください。",
-  "estimatePanel.manualPricesVerifiedOn": "一部の値は料金 API から取れないため手入力です（{value0} 確認）",
   "estimatePanel.monthlyCost": "月額",
   "estimatePanel.nothingToEstimate": "配下にオブジェクトが無いため、見積もるものがありません。",
   "estimatePanel.pricingIsOutOfDate": "単価が古くなっています。",
@@ -527,6 +526,7 @@ export const japaneseMessages = {
   "estimatePanel.putRequests": "PUT リクエスト",
   "estimatePanel.requests": "{value0} 回",
   "estimatePanel.retrieval": "取り出し",
+  "estimatePanel.manualPricesVerifiedOn": "一部の値は料金 API から取れないため手入力です（{value0} 確認）",
   "estimatePanel.source": "移動元",
   "estimatePanel.source2": "出典:",
   "estimatePanel.sourceEgress": "移動元から出す (egress)",
@@ -727,6 +727,7 @@ export const japaneseMessages = {
   "searchBar.searchDirectory": "ディレクトリ内検索",
   "searchBar.searchThisDirectoryPrefixMatch": "このディレクトリ内を検索 (前方一致)",
   "searchBar.searchThisDirectoryRecursivelyPrefixMatch": "配下をパスの前方一致で検索（例: dir/name）",
+  // 画面・区分の名前。もとから英語の名前で、日本語の画面でも英語のまま出す。
   "section.about": "About",
   "section.access": "Access",
   "section.accessTokens": "Access Tokens",
@@ -877,5 +878,4 @@ export const japaneseMessages = {
   "accountProfileValidation.userIdDoesNotMatchTheRule": "英数字で始め、英数字と「_」「.」「-」だけを使って64文字以内で入力してください",
   "accountProfileValidation.enterASignature": "署名を入力してください",
   "accountProfileForm.userIdRule": "英数字で始め、英数字と「_」「.」「-」を使って64文字以内。",
-  // 画面・区分の名前。もとから英語の名前で、日本語の画面でも英語のまま出す。
 } as const

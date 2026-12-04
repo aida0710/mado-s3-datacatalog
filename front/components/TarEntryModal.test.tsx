@@ -211,7 +211,7 @@ describe('TarEntryModal - 同期プレイヤー', () => {
 
   it('音声のエントリは帯のボタンから同期プレイヤーに追加でき、追加したあとは押せない', () => {
     renderAudioEntry()
-    fireEvent.click(screen.getByRole('button', { name: 'デッキに追加' }))
+    fireEvent.click(screen.getByRole('button', { name: '同期プレイヤーに追加' }))
     expect(screen.getByTestId('tracks').textContent).toBe('a.tar:./take-01.wav')
     expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toBeDisabled()
   })
@@ -220,7 +220,7 @@ describe('TarEntryModal - 同期プレイヤー', () => {
     vi.mocked(api.readHead).mockResolvedValue(utf8('hello'))
     renderEntry('notes.txt')
     await screen.findByText('hello')
-    expect(screen.queryByRole('button', { name: 'デッキに追加' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '同期プレイヤーに追加' })).not.toBeInTheDocument()
   })
 })
 
