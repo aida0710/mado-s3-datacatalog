@@ -10,6 +10,7 @@ import { PinnedPreviewsProvider, usePinnedPreviews } from './lib/pinnedPreviews'
 import { BottomDock } from './components/BottomDock'
 import { NavigationLinkList } from './components/shell/NavigationLinkList'
 import { TopBar } from './components/shell/TopBar'
+import { useDocumentTitle } from './components/shell/useDocumentTitle'
 import './App.css'
 import { useLocale } from './i18n/useLocale'
 import { translate } from './i18n/translate'
@@ -42,6 +43,7 @@ function MainContent({ children }: { children: ReactNode }) {
  */
 export default function App() {
   useLocale()
+  useDocumentTitle()
   const navigation = useNavigationLayout({ storageKeyPrefix: 'mado.navigation' })
   return (
     <PlayerDeckProvider>
