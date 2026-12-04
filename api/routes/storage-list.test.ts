@@ -120,6 +120,20 @@ describe('GET /storage/:connectionId/list — 続きの cursor', () => {
     expect(last.nextCursor).toBeNull()
   })
 
+  it('バケット名に入らない文字を含む bucket (URL を貼ったときの http: など) は S3 を呼ばずに 400 invalid_request', async () => {
+    const response = await app.request(`/storage/${TEST_CONN_ID}/list?bucket=${encodeURIComponent('http:')}&prefix=${encodeURIComponent('/example.com/storage/')}`)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'invalid_request', error: expect.stringContaining('invalid bucket name "http:"') })
+    expect(storageMock.commandCalls(ListObjectsV2Command)).toHaveLength(0)
+  })
+
+  it('大文字や _ を含む bucket は、許す実装があるので S3 に問い合わせる', async () => {
+    storageMock.on(ListObjectsV2Command).resolves({ Contents: [], IsTruncated: false })
+    const response = await app.request(`/storage/${TEST_CONN_ID}/list?bucket=Legacy_Bucket&prefix=`)
+    expect(response.status).toBe(200)
+    expect(storageMock.commandCalls(ListObjectsV2Command)[0]?.args[0].input).toMatchObject({ Bucket: 'Legacy_Bucket' })
+  })
+
   it('読めない cursor は S3 を呼ばずに 400 invalid_cursor', async () => {
     const response = await app.request(`/storage/${TEST_CONN_ID}/list?bucket=b&prefix=folder/&cursor=broken`)
     expect(response.status).toBe(400)
