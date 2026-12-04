@@ -1,14 +1,17 @@
 import { useEffect, useReducer } from 'react'
 import { Plus } from 'lucide-react'
+import type { z } from 'zod'
 import { api } from '../lib/api/client'
-import type { Tag } from '../lib/api/types'
+import { tagSettingsClient } from '../lib/api/tag-settings-client'
+import type { TagWithUsage } from '../../api/shared/schemas/tag-settings'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
-import { Dialog } from '@mado/design-system/react'
 import { TagBadge } from './TagBadge'
+import { TagForm } from './TagForm'
 import { ImportExportButtons } from './ImportExportButtons'
 import { SettingsSectionHeader } from './SettingsSectionHeader'
 import { describeImportFailure, downloadJson, type ImportMode, type ImportSummary } from '../lib/jsonFile'
 import { localizeMessage } from '../i18n/localizeMessage'
+import { getIntlLocale } from '../i18n/locale'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -19,6 +22,11 @@ interface TagsExport {
   version: 1
   tags: Array<{ name: string; color: string }>
 }
+
+type Tag = z.infer<typeof TagWithUsage>
+
+/** 新しいタグの色の初期値。どの候補にも寄らない灰色にして、選び直す前提にする。 */
+const NEW_TAG_COLOR = '#888888'
 
 interface State {
   tags: Tag[]
@@ -50,65 +58,6 @@ function reducer(s: State, a: Action): State {
   }
 }
 
-// 新規作成・編集共通の小さいフォーム (2 フィールドのみなので
-// ConnectionForm のような別ファイルには分けない)。
-function TagForm({
-  initialValue, onSubmit, onCancel,
-}: {
-  initialValue: { name: string; color: string }
-  onSubmit: (v: { name: string; color: string }) => Promise<void>
-  onCancel: () => void
-}) {
-  useLocale()
-  const [name, setName] = useReducer((_: string, v: string) => v, initialValue.name)
-  const [color, setColor] = useReducer((_: string, v: string) => v, initialValue.color)
-  const [saving, setSaving] = useReducer((_: boolean, v: boolean) => v, false)
-  const [error, setError] = useReducer((_: string | null, v: string | null) => v, null)
-
-  const submit = async () => {
-    if (!name.trim()) { setError(translate('common.enterAName')); return }
-    setSaving(true)
-    setError(null)
-    try {
-      await onSubmit({ name: name.trim(), color })
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Dialog
-      title={initialValue.name ? translate('common.editTags') : translate('tagsSettings.addTag')}
-      onClose={onCancel}
-      closeLabel={translate('common.close')}
-      dismissible={!saving}
-      narrowLayout="sheet"
-      footer={
-        <>
-          <button type="button" className="button" onClick={onCancel} disabled={saving}>{translate('common.cancel')}</button>
-          <button type="button" className="button primary" onClick={() => void submit()} disabled={saving}>
-            {saving ? translate('common.saving') : translate('common.save')}
-          </button>
-        </>
-      }
-    >
-      <div className="dialog-body tag-form">
-        <label className="field">
-          <span>{translate('common.name')}</span>
-          <input value={name} onChange={e => setName(e.target.value)} autoComplete="off" spellCheck={false} />
-        </label>
-        <label className="field">
-          <span>{translate('tagsSettings.color')}</span>
-          <input type="color" value={color} onChange={e => setColor(e.target.value)} />
-        </label>
-        {error && <p className="notice error" aria-live="polite">{localizeMessage(error)}</p>}
-      </div>
-    </Dialog>
-  )
-}
-
 function DeleteConfirm({
   tag, onConfirm, onCancel,
 }: { tag: Tag; onConfirm: () => Promise<void>; onCancel: () => void }) {
@@ -119,7 +68,9 @@ function DeleteConfirm({
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
-      {translate('tagsSettings.confirmDeletion', { value0: tag.name })}
+      {tag.assignment_count > 0
+        ? translate('tagsSettings.confirmDeletionOfAssignedTag', { value0: tag.name, value1: tag.assignment_count, count: tag.assignment_count })
+        : translate('tagsSettings.confirmDeletionOfUnusedTag', { value0: tag.name })}
     </DeleteConfirmDialog>
   )
 }
@@ -130,7 +81,9 @@ export function TagsSettings() {
   const { tags, loading, error, adding, editing, deleting } = state
 
   const refresh = () => {
-    api.tags().then(tags => dispatch({ type: 'loadOk', tags })).catch((e: Error) => dispatch({ type: 'loadErr', error: e.message }))
+    tagSettingsClient.tagsWithUsage()
+      .then(tags => dispatch({ type: 'loadOk', tags }))
+      .catch((e: Error) => dispatch({ type: 'loadErr', error: e.message }))
   }
   useEffect(() => { refresh() }, [])
 
@@ -219,6 +172,7 @@ export function TagsSettings() {
             <thead>
               <tr>
                 <th scope="col">{translate('tagsSettings.tags')}</th>
+                <th scope="col" className="tags-table__count">{translate('tagsSettings.assignments')}</th>
                 <th scope="col" className="row-actions"><span className="sr-only">{translate('common.actions')}</span></th>
               </tr>
             </thead>
@@ -226,6 +180,7 @@ export function TagsSettings() {
               {tags.map(tag => (
                 <tr key={tag.id}>
                   <td><TagBadge tag={tag} /></td>
+                  <td className="tags-table__count">{tag.assignment_count.toLocaleString(getIntlLocale())}</td>
                   <td className="row-actions">
                     <span className="row-actions__buttons">
                       <button type="button" className="button small" onClick={() => dispatch({ type: 'openEdit', tag })}>
@@ -248,14 +203,18 @@ export function TagsSettings() {
 
       {adding && (
         <TagForm
-          initialValue={{ name: '', color: '#888888' }}
+          title={translate('tagsSettings.addTag')}
+          initialValue={{ name: '', color: NEW_TAG_COLOR }}
+          otherTagNames={tags.map(tag => tag.name)}
           onSubmit={async v => { await api.createTag(v); dispatch({ type: 'closeModal' }); refresh() }}
           onCancel={() => dispatch({ type: 'closeModal' })}
         />
       )}
       {editing && (
         <TagForm
+          title={translate('tagsSettings.changeTag')}
           initialValue={{ name: editing.name, color: editing.color }}
+          otherTagNames={tags.filter(tag => tag.id !== editing.id).map(tag => tag.name)}
           onSubmit={async v => { await api.updateTag(editing.id, v); dispatch({ type: 'closeModal' }); refresh() }}
           onCancel={() => dispatch({ type: 'closeModal' })}
         />

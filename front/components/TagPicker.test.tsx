@@ -24,6 +24,8 @@ describe('TagPicker', () => {
     )
     expect(screen.getByRole('checkbox', { name: '重要' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: '未整理' })).not.toBeChecked()
+    // Settings でタグそのものを変えるダイアログ (タグを変更) と呼び分ける。
+    expect(screen.getByRole('dialog', { name: 'タグを付ける' })).toBeInTheDocument()
   })
 
   it('チェックすると assignTag を呼び、onChange で反映する', async () => {
