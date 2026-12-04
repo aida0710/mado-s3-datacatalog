@@ -33,9 +33,11 @@ interface MountOptions {
   initialEntry?: string
   /** 一覧の応答の上書き。 */
   overview?: Partial<CapacityOverview>
+  /** 接続の設定の上書き。 */
+  connectionSettings?: Partial<Connection>
 }
 
-function mount({ permissions = null, scanJobs = [], initialEntry = '/?view=capacity', overview = {} }: MountOptions = {}) {
+function mount({ permissions = null, scanJobs = [], initialEntry = '/?view=capacity', overview = {}, connectionSettings = {} }: MountOptions = {}) {
   vi.spyOn(api, 'capacityOverview').mockResolvedValue({
     connectionId: 'c1', days: 90, capacityBytes: null,
     tracking: {
@@ -64,7 +66,7 @@ function mount({ permissions = null, scanJobs = [], initialEntry = '/?view=capac
   })
   const content = (
     <MemoryRouter initialEntries={[initialEntry]}>
-      <ConnectionContext.Provider value={connection}>
+      <ConnectionContext.Provider value={{ ...connection, ...connectionSettings }}>
         <CapacityMetricsPage connectionId="c1" />
       </ConnectionContext.Provider>
     </MemoryRouter>
@@ -239,5 +241,31 @@ describe('CapacityMetricsPage', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByRole('button', { name: '今すぐ全バケットを計測' })).toBeDisabled()
+  })
+})
+
+describe('CapacityMetricsPage - 計測を許可しない接続', () => {
+  it('配下の走査を許可しないと、理由と接続設定へのリンクを出し、カードの「2回計測すると…」も理由に替える', async () => {
+    mount({ permissions: ['connections:manage'], connectionSettings: { scanEnabled: false } })
+    await screen.findByRole('heading', { name: 'archive' })
+    const reason = 'この接続は配下の走査を許可していません。'
+    expect(screen.getByText(reason, { selector: '.notice > span' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '接続設定を開く' })).toHaveAttribute('href', '/settings/connections/c1')
+    expect(screen.getByRole('button', { name: '今すぐ全バケットを計測' })).toHaveAttribute('title', reason)
+    expect(screen.getAllByText(reason, { selector: '.capacity-chart-empty' })).toHaveLength(2)
+    expect(screen.queryByText('2回計測するとグラフを表示します')).toBeNull()
+  })
+
+  it('メトリクス集計を許可しないと、その理由を出す', async () => {
+    mount({ permissions: ['connections:manage'], connectionSettings: { capacityMetricsEnabled: false } })
+    await screen.findByRole('heading', { name: 'archive' })
+    expect(screen.getByText('この接続はバケットのメトリクス集計を許可していません。', { selector: '.notice > span' })).toBeInTheDocument()
+  })
+
+  it('接続を管理できないユーザーには、理由だけを出し、接続設定へは案内しない', async () => {
+    mount({ permissions: ['storage:read'], connectionSettings: { scanEnabled: false } })
+    await screen.findByRole('heading', { name: 'archive' })
+    expect(screen.getByText('この接続は配下の走査を許可していません。', { selector: '.notice > span' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '接続設定を開く' })).toBeNull()
   })
 })

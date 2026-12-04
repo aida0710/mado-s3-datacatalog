@@ -582,8 +582,9 @@
   min-width: 0;
   padding-right: 6px;
 }
-/* 1 行に詰めた JSON でも潰れないよう、高さを決めて縦横にスクロールさせる。 */
-.pinned-text {
+/* 1 行に詰めた JSON でも潰れないよう、本文の高さを決めて縦横にスクロールさせる。 */
+.pinned-text .preview-code,
+.pinned-text .preview-markdown {
   height: 280px;
   max-height: none;
 }

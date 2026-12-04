@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -25,7 +25,12 @@ vi.mock('../lib/api/client', () => ({
 vi.mock('../components/Breadcrumb', () => ({
   Breadcrumb: ({ description }: { description?: ReactNode }) => <header>{description}</header>,
 }))
-vi.mock('../components/ReadmeView', () => ({ ReadmeView: () => <section>README の枠</section> }))
+// README は、一覧から渡された「この場所が空か」だけを見せる。
+vi.mock('../components/ReadmeView', () => ({
+  ReadmeView: ({ directoryIsEmpty }: { directoryIsEmpty?: boolean }) => (
+    <section aria-label="README">{`空か: ${String(directoryIsEmpty)}`}</section>
+  ),
+}))
 vi.mock('../components/PreviewDrawer', () => ({ PreviewDrawer: () => null }))
 
 import { api } from '../lib/api/client'
@@ -141,6 +146,64 @@ describe('StorageBucket - S3 が止まっているとき', () => {
     await user.click(retryButton)
     expect(await screen.findByRole('link', { name: /jp\// })).toBeInTheDocument()
     expect(screen.getByRole('searchbox')).toBeInTheDocument()
+  })
+
+  // README も同じ理由で失敗するので、一覧の再試行つきのエラーと同じ文を 2 つ並べない。
+  it('一覧を読めない間は README を出さず、再試行で読めたら出す', async () => {
+    listMock
+      .mockRejectedValueOnce(new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }))
+      .mockResolvedValueOnce({ directories: ['voice/jp/'], files: [], nextCursor: null })
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/b1/voice/')
+
+    const retryButton = await screen.findByRole('button', { name: '再試行' })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'README' })).toBeNull())
+    await user.click(retryButton)
+    expect(await screen.findByRole('region', { name: 'README' })).toBeInTheDocument()
+  })
+})
+
+describe('StorageBucket - 一覧だけが止められているとき', () => {
+  // 送り直しても同じ答えになる失敗は一覧だけの事情で、README は読める。
+  it('一覧が 4xx で失敗しても、README は出す', async () => {
+    listMock.mockRejectedValue(new ApiError({ status: 403, code: 'capability_disabled', message: '"List" is disabled for this connection' }))
+    renderBucket('/storage/c1/b1/voice/')
+    expect(await screen.findByText('"List" is disabled for this connection')).toBeInTheDocument()
+    // 一覧が親へ知らせる effect を流し終えてから確かめる。
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(screen.getByRole('region', { name: 'README' })).toBeInTheDocument()
+  })
+})
+
+describe('StorageBucket - README に渡す「この場所が空か」', () => {
+  it('オブジェクトが 1 つも無い場所では、空と渡す (README を作らせない)', async () => {
+    listMock.mockResolvedValue({ directories: [], files: [], nextCursor: null })
+    renderBucket('/storage/c1/b1/no-such-dir/')
+    expect(await screen.findByText('空か: true')).toBeInTheDocument()
+  })
+
+  it('一覧を読み終えるまでは分からないと渡し、読めたら空でないと渡す', async () => {
+    listMock.mockResolvedValue({ directories: ['voice/jp/'], files: [], nextCursor: null })
+    renderBucket('/storage/c1/b1/voice/')
+    expect(screen.getByText('空か: undefined')).toBeInTheDocument()
+    expect(await screen.findByText('空か: false')).toBeInTheDocument()
+  })
+
+  it('検索して何も当たらなくても、空とは渡さない', async () => {
+    listMock.mockImplementation(async ({ prefix }: { prefix: string }) => (
+      prefix === 'voice/'
+        ? { directories: ['voice/jp/'], files: [], nextCursor: null }
+        : { directories: [], files: [], nextCursor: null }
+    ))
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/b1/voice/')
+    await screen.findByText('空か: false')
+
+    await user.type(screen.getByRole('searchbox'), 'zz')
+    await screen.findByText(/「zz」で始まる名前はありません/)
+    // 一覧が親へ知らせる effect を流し終えてから確かめる。
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(screen.getByText('空か: false')).toBeInTheDocument()
   })
 })
 

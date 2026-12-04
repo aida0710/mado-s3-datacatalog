@@ -33,10 +33,13 @@ describe('ReadmeSearchPanel', () => {
     expect(screen.getByText('READMEを検索')).toBeVisible()
   })
 
-  it('1 文字では検索せず、2 文字以上で検索することを知らせる', async () => {
+  // 決まりを placeholder に書くと、打ち始めたとたんに消え、狭い画面では途中で切れる。
+  it('2 文字以上で検索することを欄の下に書き、1 文字では検索しない', async () => {
     renderPanel()
-    await userEvent.setup().type(screen.getByRole('searchbox', { name: 'READMEを検索' }), 'a')
-    expect(screen.getByText('2文字以上で検索します。')).toBeInTheDocument()
+    const input = screen.getByRole('searchbox', { name: 'READMEを検索' })
+    expect(input).toHaveAccessibleDescription('この接続のREADMEの本文を、2文字以上の語句で探します。')
+    await userEvent.setup().type(input, 'a')
+    expect(screen.getByText('この接続のREADMEの本文を、2文字以上の語句で探します。')).toBeVisible()
     expect(searchMock).not.toHaveBeenCalled()
   })
 

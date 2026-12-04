@@ -37,6 +37,11 @@ vi.mock('./PreviewVideo', () => ({
   ),
 }))
 
+// ImageView は本文を fetch して blob にするので、どの URL と名前で描くかだけを見る。
+vi.mock('./ImageView', () => ({
+  ImageView: ({ src, name }: { src: string; name: string }) => <div data-testid="image-view">{src} {name}</div>,
+}))
+
 afterEach(() => {
   vi.clearAllMocks()
 })
@@ -120,18 +125,34 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
     expect(container.querySelector('pre.code-view .hljs-keyword')?.textContent).toBe('FROM')
   })
 
-  it('単体テキストファイルのピンは固定高さの pre で表示される', async () => {
+  it('単体テキストファイルのピンは固定高さの枠の pre で表示される', async () => {
     vi.mocked(api.readHead).mockResolvedValue(utf8('plain body'))
     render(<PinnedPreviewCard item={{ id: 'i1', connectionId: 'c', bucket: 'b', key: 'x.txt' }} />)
     const pre = (await screen.findByText('plain body')).closest('pre')
-    expect(pre).toHaveClass('code-view', 'pinned-text')
+    expect(pre).toHaveClass('code-view')
+    expect(pre?.closest('.pinned-text')).not.toBeNull()
   })
 
-  it('tar エントリのテキストも固定高さの pre で表示される', async () => {
+  it('tar エントリのテキストも固定高さの枠の pre で表示される', async () => {
     vi.mocked(api.readHead).mockResolvedValue(utf8('hello'))
     render(<PinnedPreviewCard item={{ id: 'i2', connectionId: 'c', bucket: 'b', key: 's.tar', entryPath: 'u.txt' }} />)
     const pre = (await screen.findByText('hello')).closest('pre')
-    expect(pre).toHaveClass('code-view', 'pinned-text')
+    expect(pre).toHaveClass('code-view')
+    expect(pre?.closest('.pinned-text')).not.toBeNull()
+  })
+
+  // ドロワーと同じ作りにして、先頭だけを読んだことと行数をカードでも分かるようにする。
+  it('テキストのカードにも行数を出し、先頭だけ読んだときは断る', async () => {
+    vi.mocked(api.readHead).mockResolvedValue(utf8('a\n'.repeat(32768)))
+    render(<PinnedPreviewCard item={item({ key: 'big.log' })} />)
+    expect(await screen.findByText('32768行')).toBeInTheDocument()
+    expect(screen.getByText(/^先頭.+までを表示しています。$/)).toBeInTheDocument()
+  })
+
+  it('tar 内の画像は、単体の画像と同じ作りで (圧縮を解いた本文を) 描く', async () => {
+    render(<PinnedPreviewCard item={item({ key: 's.tar', entryPath: 'img/a.png', id: 'c|b|s.tar|img/a.png' })} />)
+    expect(await screen.findByTestId('image-view')).toHaveTextContent('http://x/entry img/a.png')
+    expect(vi.mocked(api.tarEntryUrl).mock.calls.at(-1)?.[0]).not.toHaveProperty('maxBytes')
   })
 
   it('単体 .json のピンは minify されていてもプリティプリントされる', async () => {

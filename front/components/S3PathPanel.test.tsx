@@ -48,6 +48,14 @@ function deferred<Value>() {
 }
 
 describe('S3PathPanel', () => {
+  // 決まりを placeholder に書くと、打ち始めたとたんに消え、狭い画面では途中で切れる。
+  it('前方一致とフルキーの決まりを、placeholder でなく欄の下に書く', () => {
+    renderPanel()
+    const input = screen.getByLabelText('S3 パスで移動')
+    expect(input).toHaveAttribute('placeholder', 's3://bucket/keyを貼り付け')
+    expect(input).toHaveAccessibleDescription('パスの先頭が一致するものを出します（前方一致）。キーを最後まで入れると、そのファイルだけを出します。')
+  })
+
   it('s3:// パスを解釈して bucket と prefix で api.list を呼ぶ', async () => {
     ;(api.list as ReturnType<typeof vi.fn>).mockResolvedValue({
       directories: ['debug/x/sub/'],

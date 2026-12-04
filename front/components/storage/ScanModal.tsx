@@ -10,14 +10,14 @@
 // 走査中と結果で骨格 (.scan-figures) を保つ。完了時に「走査済み」が
 // 「オブジェクト / 合計サイズ」へ置き換わるだけで、レイアウトが飛ばない。
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { api } from '../../lib/api/client'
-import { SCAN_CHILDREN_LIMIT, ScanResult as ScanResultSchema, type ScanResult } from '../../lib/api/types'
+import { SCAN_CHILDREN_LIMIT, type ScanResult } from '../../lib/api/types'
 import { fmtCacheAge, fmtCount, fmtSize } from '../../lib/format'
 import { Dialog } from '@mado/design-system/react'
 import { EstimatePanel } from './EstimatePanel'
 import { ShareBar } from './ShareBar'
+import type { DirectoryScan } from './useDirectoryScan'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -26,12 +26,12 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
+  /** 一覧 (StorageBrowser) が見張っている走査。ダイアログを閉じても見張りは続き、帯の要約も同じ状態を見る。 */
+  scan: DirectoryScan
+  /** 接続が配下の走査を許可しているか。許可していなければ走査の操作を出さず、理由を書く。 */
+  scanEnabled: boolean
   onClose: () => void
-  /** 走査が完了したとき。呼び出し側が要約表示を更新するのに使う。 */
-  onResult?: (r: ScanResult) => void
 }
-
-const POLL_MS = 1000
 
 interface BreakdownRow {
   label: string
@@ -145,114 +145,54 @@ function ScanResultView({ result }: { result: ScanResult }) {
   )
 }
 
-export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: Props) {
+/** 内訳タブの下の帯。走査中は進み具合と中止、それ以外は走査した日時と (許可されていれば) 走査のボタン。 */
+function ScanFooter({ scan, scanEnabled }: { scan: DirectoryScan; scanEnabled: boolean }) {
   useLocale()
-  const [result, setResult] = useState<ScanResult | null>(null)
-  const [scannedAt, setScannedAt] = useState<string | null>(null)
-  const [jobId, setJobId] = useState<number | null>(null)
-  const [running, setRunning] = useState(false)
-  const [canceled, setCanceled] = useState(false)
-  const [scanned, setScanned] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [tab, setTab] = useState<'breakdown' | 'estimate'>('breakdown')
-  const timer = useRef<number | null>(null)
-
-  // 開いた直後に、実行中のジョブか保存済みの結果を引く。
-  //
-  // 走査は worker で走るのでリロードしても止まらないが、jobId は state なので
-  // 失われる。実行中を引き当てて進捗へ戻れるようにする (これが無いと
-  // 「走査中なのに『まだ走査していません』と出る」状態になる)。
-  useEffect(() => {
-    let cancelled = false
-    api.latestScan(connectionId, bucket, prefix)
-      .then(job => {
-        if (cancelled || !job) return
-        if (job.status === 'queued' || job.status === 'running') {
-          // 実行中は result が null なので parse しない。
-          setJobId(job.id)
-          setRunning(true)
-          if (job.progress && job.progress.kind === 'count') setScanned(job.progress.done)
-          return
-        }
-        setResult(ScanResultSchema.parse(job.result))
-        setScannedAt(job.finishedAt ?? null)
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoaded(true) })
-    return () => { cancelled = true }
-  }, [connectionId, bucket, prefix])
-
-  // 実行中だけポーリングする。終端状態で止める。
-  useEffect(() => {
-    if (jobId === null || !running) return
-    const tick = (): void => {
-      api.getJob(jobId).then(job => {
-        if (job.progress && job.progress.kind === 'count') setScanned(job.progress.done)
-        if (job.status === 'done') {
-          const r = ScanResultSchema.parse(job.result)
-          setResult(r)
-          setScannedAt(job.finishedAt ?? null)
-          setRunning(false)
-          onResult?.(r)
-        } else if (job.status === 'error') {
-          setError(job.error ?? translate('scanModal.scanFailed'))
-          setRunning(false)
-        } else if (job.status === 'canceled') {
-          setCanceled(true)
-          setRunning(false)
-        }
-      }).catch(() => {})
-    }
-    timer.current = window.setInterval(tick, POLL_MS)
-    tick()
-    return () => { if (timer.current != null) window.clearInterval(timer.current) }
-  }, [jobId, running, onResult])
-
-  const start = useCallback(() => {
-    setError(null)
-    setCanceled(false)
-    setScanned(0)
-    setRunning(true)
-    api.startScan(connectionId, bucket, prefix)
-      .then(r => setJobId(r.jobId))
-      .catch((e: Error) => { setError(e.message); setRunning(false) })
-  }, [connectionId, bucket, prefix])
-
-  const cancel = useCallback(() => {
-    if (jobId !== null) api.cancelJob(jobId).catch(() => {})
-  }, [jobId])
-
-  // 走査の操作は内訳タブのときだけ下に出す (見積もりタブは自分の導線を持つ)。
-  let footer = null
-  if (tab === 'breakdown') {
-    footer = running ? (
+  const { result, scannedAt, running, start, cancel } = scan
+  if (running) {
+    return (
       <>
         <span className="scan-dialog-status">
           <span className="storage-pulse-dot" aria-hidden="true" />
           {translate('scanModal.scanning')}</span>
         <button type="button" className="button" onClick={cancel}>{translate('scanModal.cancel')}</button>
       </>
-    ) : (
-      <>
-        {scannedAt && (
-          <span className="scan-dialog-status">{translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt)) })}</span>
-        )}
-        {result ? (
-          <button type="button" className="button" onClick={start}>
-            <RefreshCw size={14} aria-hidden="true" />
-            {translate('scanModal.scanAgain')}</button>
-        ) : (
-          <button type="button" className="button primary" onClick={start}>{translate('common.scan')}</button>
-        )}
-      </>
     )
   }
+  return (
+    <>
+      {scannedAt && (
+        <span className="scan-dialog-status">{translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt)) })}</span>
+      )}
+      {/* 走査済みの結果は読めるようにしたまま、走査を許可しない接続では始める操作を出さない。
+          押してから API に断られるのでは、何ができないのかが後から分かる。 */}
+      {!scanEnabled ? (
+        result && <span className="scan-dialog-status">{translate('common.directoryScansAreNotAllowed')}</span>
+      ) : result ? (
+        <button type="button" className="button" onClick={start}>
+          <RefreshCw size={14} aria-hidden="true" />
+          {translate('scanModal.scanAgain')}</button>
+      ) : (
+        <button type="button" className="button primary" onClick={start}>{translate('common.scan')}</button>
+      )}
+    </>
+  )
+}
+
+export function ScanModal({ bucket, prefix, scan, scanEnabled, connectionId, onClose }: Props) {
+  useLocale()
+  const [tab, setTab] = useState<'breakdown' | 'estimate'>('breakdown')
+  const { loaded, result, scannedAt, running, scannedCount, error, canceled, start } = scan
+
+  // 走査の操作は内訳タブのときだけ下に出す (見積もりタブは自分の導線を持つ)。
+  const footer = tab === 'breakdown' && (
+    <ScanFooter scan={scan} scanEnabled={scanEnabled} />
+  )
 
   return (
     <Dialog
       title={translate('scanModal.directorySummary')}
-      subtitle={`${bucket} / ${prefix || translate('scanModal.bucketRoot')}`}
+      subtitle={`${bucket} / ${prefix || translate('common.bucketRoot')}`}
       onClose={onClose}
       closeLabel={translate('common.close')}
       size="wide"
@@ -297,7 +237,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
               connectionId={connectionId}
               bucket={bucket}
               prefix={prefix}
-              onStartScan={() => { start(); setTab('breakdown') }}
+              onStartScan={scanEnabled ? () => { start(); setTab('breakdown') } : undefined}
             />
           </div>
         ) : (
@@ -314,7 +254,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
                   <div className="scan-figure">
                     <span className="muted">{translate('scanModal.scanned')}</span>
                     <span className="scan-figure-value">
-                      {fmtCount(scanned)}<small>{translate('common.items', { count: scanned })}</small>
+                      {fmtCount(scannedCount)}<small>{translate('common.items', { count: scannedCount })}</small>
                     </span>
                   </div>
                 </div>
@@ -325,7 +265,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
             )}
 
             {canceled && (
-              <p className="notice">{translate('scanModal.canceledAfterCounting', { value0: fmtCount(scanned) })}</p>
+              <p className="notice">{translate('scanModal.canceledAfterCounting', { value0: fmtCount(scannedCount) })}</p>
             )}
             {error && <p className="notice error">{localizeMessage(error)}</p>}
 
@@ -342,7 +282,8 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
             {result && !running && <ScanResultView result={result} />}
 
             {loaded && !result && !running && !error && !canceled && (
-              <p className="state-message">{translate('scanModal.notScannedYet')}</p>
+              <p className="state-message">
+                {translate(scanEnabled ? 'scanModal.notScannedYet' : 'common.directoryScansAreNotAllowed')}</p>
             )}
           </div>
         )}

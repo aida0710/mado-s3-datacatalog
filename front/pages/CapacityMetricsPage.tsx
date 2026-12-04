@@ -2,14 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
-import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob } from '../lib/api/types'
-import { useAuth } from '../lib/auth-context'
+import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
+import { useCanManageConnections } from '../lib/useCanManageConnections'
 import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
 import { ALL_TIME_DAYS } from '../lib/capacityChart'
 import { ViewBreadcrumb } from '../components/ViewBreadcrumb'
 import { BucketPrefixCapacity } from '../components/storage/BucketPrefixCapacity'
+import { ConnectionSettingsLink } from '../components/storage/ConnectionSettingsLink'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -18,6 +19,13 @@ const CapacityHistoryChart = lazy(() => import('../components/storage/CapacityHi
 const DAYS = [7, 30, 90, ALL_TIME_DAYS] as const
 
 type CapacityTracking = CapacityOverview['tracking']
+
+/** この接続で容量を計測できない理由。計測できれば null。メトリクス集計は配下の走査を使うので、走査の許可を先に見る。 */
+function measuringNotAllowedReason(connection: Pick<Connection, 'scanEnabled' | 'capacityMetricsEnabled'>): string | null {
+  if (!connection.scanEnabled) return translate('common.directoryScansAreNotAllowed')
+  if (connection.capacityMetricsEnabled === false) return translate('capacityMetricsPage.capacityScansAreNotAllowed')
+  return null
+}
 
 export default function CapacityMetricsPage({ connectionId }: { connectionId: string }) {
   useLocale()
@@ -33,9 +41,9 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   /** 「今すぐ全バケットを計測」で始めた計測のバケット数。終わったかどうかは scan.jobs から読む。 */
   const [startedScan, setStartedScan] = useState<{ bucketCount: number } | null>(null)
   const [clock, setClock] = useState(() => Date.now())
-  const auth = useAuth()
   const connection = useConnection()
-  const canManage = auth.user?.permissions.includes('connections:manage') ?? false
+  const canManage = useCanManageConnections()
+  const measuringNotAllowed = measuringNotAllowedReason(connection)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -172,7 +180,8 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
               type="button"
               className="button small"
               // 一覧を取れていなければ、押しても計測するバケットが無い。
-              disabled={!overview || scanning || scanActive || !connection.scanEnabled || connection.capacityMetricsEnabled === false}
+              disabled={!overview || scanning || scanActive || measuringNotAllowed !== null}
+              title={measuringNotAllowed ?? undefined}
               onClick={() => void scanAll()}
             >
               {scanning ? translate('capacityMetricsPage.starting') : scanActive ? translate('capacityMetricsPage.measuring') : translate('capacityMetricsPage.measureAllBucketsNow')}
@@ -191,6 +200,13 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         </div>
       </div>
 
+      {/* 計測できない理由を書かないと、今すぐ計測が灰色なだけで、カードも「2回計測すると…」のまま待たされる。 */}
+      {measuringNotAllowed && (
+        <p className="notice">
+          <span>{measuringNotAllowed}</span>
+          <ConnectionSettingsLink connectionId={connectionId} />
+        </p>
+      )}
       {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
       {startedScan && (scanActive ? (
         <p className="notice">
@@ -212,6 +228,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
               days={days}
               scanJob={activeByBucket.get(bucket.bucket)}
               focused={bucket.bucket === focusedBucket}
+              measuringNotAllowed={measuringNotAllowed}
             />
           ))}
         </div>
@@ -291,13 +308,15 @@ function ScanActivity({ jobs, now }: { jobs: CapacityScanJob[]; now: number }) {
   )
 }
 
-function BucketMetrics({ connectionId, history, days, scanJob, focused }: {
+function BucketMetrics({ connectionId, history, days, scanJob, focused, measuringNotAllowed }: {
   connectionId: string
   history: CapacityBucketHistory
   days: number
   scanJob?: CapacityScanJob
   /** URL の bucket で指されたカード。開いたときに 1 度だけそこまで移る。 */
   focused: boolean
+  /** この接続で計測できない理由。グラフが無いときに「2回計測すると…」の代わりに出す。 */
+  measuringNotAllowed: string | null
 }) {
   useLocale()
   const article = useRef<HTMLElement>(null)
@@ -329,7 +348,7 @@ function BucketMetrics({ connectionId, history, days, scanJob, focused }: {
       </dl>
       {history.lastError && !scanJob && <p className="notice error">{localizeMessage(history.lastError)}</p>}
       <div className="capacity-chart">
-        <BucketChart history={history} days={days} />
+        <BucketChart history={history} days={days} measuringNotAllowed={measuringNotAllowed} />
       </div>
       {/* 空のバケットには直下のディレクトリも無いので、内訳の欄ごと出さない。 */}
       {latest && latest.objectCount > 0 && (
@@ -347,13 +366,18 @@ function BucketMetrics({ connectionId, history, days, scanJob, focused }: {
 }
 
 /** バケットの容量推移。ずっと空のバケットは 0 の線だけのグラフになるので、代わりに空だと書く。 */
-function BucketChart({ history, days }: { history: CapacityBucketHistory; days: number }) {
+function BucketChart({ history, days, measuringNotAllowed }: {
+  history: CapacityBucketHistory
+  days: number
+  measuringNotAllowed: string | null
+}) {
   useLocale()
   if (history.points.length > 0 && history.points.every(point => point.objectCount === 0)) {
     return <p className="capacity-chart-empty">{translate('capacityMetricsPage.emptyBucket')}</p>
   }
+  // 計測できない接続で「2回計測すると…」と書くと、待てば出るように読める。
   if (history.points.length < 2) {
-    return <p className="capacity-chart-empty">{translate('common.aGraphIsAvailableAfterTwoMeasurements')}</p>
+    return <p className="capacity-chart-empty">{measuringNotAllowed ?? translate('common.aGraphIsAvailableAfterTwoMeasurements')}</p>
   }
   return (
     <Suspense fallback={<p className="capacity-chart-placeholder">{translate('common.loadingGraph')}</p>}>

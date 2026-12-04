@@ -1,31 +1,30 @@
 import { Download, X } from 'lucide-react'
-import { useCodeLanguage } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import { classify, classifyEntry } from '../lib/api/mime'
-import { basename, fullEntryLabel, prettyPrintJson } from '../lib/format'
+import { basename, fullEntryLabel } from '../lib/format'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
-import { CODE_LANGUAGE_STORAGE_KEY } from '../lib/codeLanguage'
 import { useSniffedText } from '../lib/useSniffedText'
 import { usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { previewItemTitle, type PreviewItemContext } from '../lib/previewItemContext'
 import { useCapabilities } from '../lib/useCapabilities'
-import { CodeView } from './CodeView'
 import { CopyablePath } from './CopyablePath'
+import { ImageView } from './ImageView'
 import { PreviewImage } from './PreviewImage'
 import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
 import { PreviewDisabledNotice } from './PreviewDisabledNotice'
 import { PreviewItemContextLine } from './PreviewItemContextLine'
+import { TextPreviewBody } from './TextPreviewBody'
 import { UnsupportedPreview } from './UnsupportedPreview'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 // ピンカード内のテキスト/JSON 表示。url は単体ファイルなら api.textPreviewUrl、
-// tar エントリなら api.tarEntryUrl。minify された 1 行 JSON でも潰れないよう固定高さ
-// (音声カードのスペクトログラム相当) にして縦横スクロールで読ませる。name は拡張子
-// 判定用のファイル名 (単体は key、tar エントリは entryPath)。
+// tar エントリなら api.tarEntryUrl。name は拡張子判定用のファイル名 (単体は key、tar エントリは entryPath)。
+// ドロワーと同じ TextPreviewBody で描き、先頭だけ読んだことや行数、折り返しをカードでも分かるようにする。
+// 本文の高さは pinned-text で固定し、minify された 1 行 JSON でも潰れないよう縦横スクロールで読ませる。
 function PinnedTextBody({ name, url }: { name: string; url: string }) {
   useLocale()
   const sniffed = useSniffedText(url)
@@ -33,14 +32,11 @@ function PinnedTextBody({ name, url }: { name: string; url: string }) {
   if (sniffed.status === 'error') return <p className="notice error">{sniffed.message}</p>
   if (sniffed.status === 'loading') return <p className="muted">{translate('common.loading')}</p>
   if (sniffed.status === 'binary') return <UnsupportedPreview />
-  return <PinnedText name={name} text={prettyPrintJson(name, sniffed.text)} />
-}
-
-// カードは狭いので選択欄は置かず、推測した形式か、プレビューでこの拡張子に選んだ形式で色を付ける。
-function PinnedText({ name, text }: { name: string; text: string }) {
-  useLocale()
-  const code = useCodeLanguage({ storageKey: CODE_LANGUAGE_STORAGE_KEY, fileName: name, text })
-  return <CodeView text={text} language={code.language} className="preview-code pinned-text" />
+  return (
+    <div className="preview-stack pinned-text">
+      <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} />
+    </div>
+  )
 }
 
 function PinnedPreviewBody({ item }: { item: PinnedItem }) {
@@ -59,14 +55,9 @@ function PinnedPreviewBody({ item }: { item: PinnedItem }) {
     if (kind === 'audio') {
       return <PreviewAudio connectionId={connectionId} bucket={bucket} k={key} entryPath={entryPath} />
     }
+    // 単体の画像と同じく、解像度と大きさを出し、押すと原寸で見られるようにする。
     if (kind === 'image') {
-      return (
-        <img
-          className="preview-image"
-          src={api.tarEntryUrl({ connectionId, bucket, key, entry: entryPath })}
-          alt={entryPath}
-        />
-      )
+      return <ImageView src={api.tarEntryUrl({ connectionId, bucket, key, entry: entryPath })} name={entryPath} />
     }
     if (kind === 'video') {
       return <PreviewVideo connectionId={connectionId} bucket={bucket} k={key} entryPath={entryPath} />

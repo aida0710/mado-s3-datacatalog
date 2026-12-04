@@ -514,10 +514,33 @@ tr.selected .storage-meter {
 .scan-summary .link-button {
   margin-left: 6px;
 }
-/* 集計が途中までであることの印。数字の直後に小さく。 */
+/* 集計が途中までであることの断り。何件まで数えたかは title に出す。 */
 .scan-summary-partial {
   color: var(--error);
   cursor: help;
+}
+/* 走査した日時。帯の左の取得時刻と同じ書体にし、数字とは「·」で区切る。 */
+.scan-summary-at {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.scan-summary-at::before {
+  content: '·';
+  margin-right: 4px;
+}
+/* 走査中・走査の失敗は、ダイアログを閉じていても帯で分かるようにする。 */
+.scan-summary-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.scan-summary-failed {
+  color: var(--error);
+}
+
+/* 接続で止められている操作の帯 (ConnectionRestrictionsNotice)。一覧の上に 1 回だけ出し、検索の帯との間を詰める。 */
+.connection-restrictions {
+  margin: 0 0 12px;
 }
 
 /* ── ファイルの表 (EntryTable) ─────────────────────────────────────

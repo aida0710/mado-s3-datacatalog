@@ -10,7 +10,7 @@
 // 行のメニューの「Web URL をコピー」で写したこの画面の URL も受け付け、そのページへ移る。
 // 「開く」リンクと Enter で移る先は lib/s3PathJump.ts の findOpenTarget が決める。
 
-import { useEffect, useReducer, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useId, useReducer, useRef, type KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, File, Folder, Link2 } from 'lucide-react'
 import { api } from '../lib/api/client'
@@ -62,6 +62,7 @@ const SEARCH_DEBOUNCE_MS = 300
 
 export function S3PathPanel({ connectionId }: Props) {
   useLocale()
+  const helpId = useId()
   const [state, dispatch] = useReducer(reducer, initial)
   const { raw, loading, error, unreadable, result } = state
   const navigate = useNavigate()
@@ -147,7 +148,8 @@ export function S3PathPanel({ connectionId }: Props) {
           <Link2 size={16} aria-hidden="true" />
           <input
             type="search"
-            placeholder={translate('sPathPanel.pasteS3BucketKeyPrefixSearchAFull')}
+            placeholder={translate('sPathPanel.pasteS3Path')}
+            aria-describedby={helpId}
             value={raw}
             onChange={e => onChange(e.target.value)}
             onKeyDown={onKeyDown}
@@ -163,6 +165,9 @@ export function S3PathPanel({ connectionId }: Props) {
           </Link>
         )}
       </div>
+
+      {/* 検索の決まりは placeholder に書かない。打ち始めると消え、狭い画面では途中で切れて読めない。 */}
+      <p id={helpId} className="muted s3-path-note">{translate('sPathPanel.searchHelp')}</p>
 
       {unreadable && <p className="notice error">{translate('sPathPanel.enterAnS3PathOrAWebUrl')}</p>}
 

@@ -17,7 +17,7 @@ import { api } from '../../lib/api/client'
 import type { EstimateWarning, TransferCandidate, TransferEstimate } from '../../lib/api/types'
 import { groupTransferWarnings } from '../../lib/transferWarningGroups'
 import { fmtCacheAge, fmtCount, fmtDurationRange, fmtSize, fmtUsd } from '../../lib/format'
-import { useAuth } from '../../lib/auth-context'
+import { useCanManageConnections } from '../../lib/useCanManageConnections'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { TranslatedMessage } from '../../i18n/TranslatedMessage'
 import { pricingNoteMessage, transferWarningMessage } from '../../i18n/noticeMessages'
@@ -29,8 +29,9 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
-  /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。 */
-  onStartScan: () => void
+  /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。
+   *  走査を許可しない接続では渡さない。ボタンの代わりに理由を出す。 */
+  onStartScan?: () => void
 }
 
 /** 現在地の行の、移さないので値の無い欄。 */
@@ -195,8 +196,7 @@ function CandidateRow({ c, expanded, onToggle }: {
 
 export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Props) {
   useLocale()
-  const auth = useAuth()
-  const canManageConnections = auth.user?.permissions.includes('connections:manage') ?? false
+  const canManageConnections = useCanManageConnections()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [openId, setOpenId] = useState<string | null>(null)
   /** 候補を絞るプロバイダ。null なら全部。 */
@@ -287,7 +287,10 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
   if (state.kind === 'unscanned') {
     return (
       <div className="state-message">
-        {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}<button type="button" className="button small" onClick={onStartScan}>{translate('common.scan')}</button>
+        {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}
+        {onStartScan
+          ? <button type="button" className="button small" onClick={onStartScan}>{translate('common.scan')}</button>
+          : translate('common.directoryScansAreNotAllowed')}
       </div>
     )
   }

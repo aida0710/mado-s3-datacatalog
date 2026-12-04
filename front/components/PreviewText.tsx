@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { api } from '../lib/api/client'
 import { useSniffedText } from '../lib/useSniffedText'
 import { TextPreviewBody } from './TextPreviewBody'
@@ -5,9 +6,21 @@ import { UnsupportedPreview } from './UnsupportedPreview'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
-export function PreviewText({ connectionId, bucket, k }: { connectionId: string; bucket: string; k: string }) {
+interface Props {
+  connectionId: string
+  bucket: string
+  k: string
+  /** 対象が無い (404) と分かったときに呼ぶ。ドロワーはピン留めとダウンロードを引っ込める (音声と同じ)。 */
+  onMissing?: () => void
+}
+
+export function PreviewText({ connectionId, bucket, k, onMissing }: Props) {
   useLocale()
   const sniffed = useSniffedText(api.textPreviewUrl(connectionId, bucket, k))
+  const missing = sniffed.status === 'error' && sniffed.notFound
+  useEffect(() => {
+    if (missing) onMissing?.()
+  }, [missing, onMissing])
 
   if (sniffed.status === 'error') return <p className="notice error">{sniffed.message}</p>
   if (sniffed.status === 'loading') return <p className="muted">{translate('common.loading')}</p>

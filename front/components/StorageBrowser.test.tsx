@@ -494,26 +494,31 @@ describe('一覧の取得の失敗', () => {
   it('バケットが無い・キーが通らない失敗は、この場所を開けないことを親へ知らせる', async () => {
     const failure = new ApiError({ status: 404, code: 'bucket_not_found', message: 'bucket not found' })
     ;(api.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(failure)
-    const onLocationUnavailable = vi.fn()
+    const onLocationListing = vi.fn()
     render(
       <MemoryRouter>
-        <StorageBrowser connectionId="c1" bucket="no-such-bucket" prefix="" onLocationUnavailable={onLocationUnavailable} />
+        <StorageBrowser connectionId="c1" bucket="no-such-bucket" prefix="" onLocationListing={onLocationListing} />
       </MemoryRouter>,
     )
-    await waitFor(() => expect(onLocationUnavailable).toHaveBeenCalledWith({ message: 'bucket not found', code: 'bucket_not_found', status: 404 }))
+    await waitFor(() => expect(onLocationListing).toHaveBeenLastCalledWith({
+      kind: 'unavailable', failure: { message: 'bucket not found', code: 'bucket_not_found', status: 404 },
+    }))
   })
 
-  it('S3 が止まっている失敗は親へ知らせず、一覧の場所に出す', async () => {
+  it('S3 が止まっている失敗は、開けないのではなく読めなかったと親へ知らせ、一覧の場所に出す', async () => {
     ;(api.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }),
     )
-    const onLocationUnavailable = vi.fn()
+    const onLocationListing = vi.fn()
     render(
       <MemoryRouter>
-        <StorageBrowser connectionId="c1" bucket="b1" prefix="" onLocationUnavailable={onLocationUnavailable} />
+        <StorageBrowser connectionId="c1" bucket="b1" prefix="" onLocationListing={onLocationListing} />
       </MemoryRouter>,
     )
     expect(await screen.findByText('storage service error')).toBeInTheDocument()
-    expect(onLocationUnavailable).not.toHaveBeenCalled()
+    // 親へ知らせるのは描いたあとの effect なので、届くまで待つ。
+    await waitFor(() => expect(onLocationListing).toHaveBeenLastCalledWith({
+      kind: 'failed', failure: { message: 'storage service error', code: 'storage_unavailable', status: 502 },
+    }))
   })
 })

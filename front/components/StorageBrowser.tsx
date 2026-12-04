@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ErrorNotice } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
-import { ScanResult as ScanResultSchema } from '../lib/api/types'
-import type { ScanResult } from '../lib/api/types'
 import type { Tag } from '../lib/api/types'
+import { ConnectionContext } from '../lib/connectionContext'
 import { EntryTable } from './storage/EntryTable'
 import { CacheBanner } from './storage/CacheBanner'
 import { ScanModal } from './storage/ScanModal'
 import { ScanSummary } from './storage/ScanSummary'
+import { useDirectoryScan } from './storage/useDirectoryScan'
+import { ConnectionRestrictionsNotice } from './storage/ConnectionRestrictionsNotice'
 import { Pager } from './storage/Pager'
 import { SearchBar } from './storage/SearchBar'
 import { TagFilterBar } from './storage/TagFilterBar'
 import { ListingEmptyMessage, type EmptyListingReason } from './storage/ListingEmptyMessage'
-import { isLocationUnavailable, isRetryable, toListingFailure, type ListingFailure } from './storage/listingFailure'
+import { isRetryable, toListingFailure } from './storage/listingFailure'
+import { locationListingOf, type LocationListing } from './storage/locationListing'
 import {
   firstEntryNumber, initialStorageBrowserState, storageBrowserReducer, type Cursor, type ListPage,
 } from './storage/storageBrowserState'
@@ -29,17 +31,19 @@ interface Props {
   onSelectFile?: (key: string) => void
   /** プレビューで開いているファイルのキー。表のその行を選択中にする。 */
   selectedKey?: string | null
-  /** この場所を開けない失敗 (バケットが無い、キーが通らないなど) を親へ知らせる。
-   *  親は README と一覧をまとめて 1 つの案内に置き換える。 */
-  onLocationUnavailable?: (failure: ListingFailure) => void
+  /** この場所の一覧について分かったこと (開けない・読めない・空か) を親へ知らせる。
+   *  親はこれで README を出し分ける (開けなければ一覧ごと 1 つの案内に、読めなければ README を出さない)。 */
+  onLocationListing?: (listing: LocationListing) => void
 }
 
 // 検索 input の debounce 時間。ReadmeSearchPanel と揃える。
 const SEARCH_DEBOUNCE_MS = 250
 
-export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationUnavailable }: Props) {
+export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationListing }: Props) {
   useLocale()
   const tagsEnabled = useTagsEnabled()
+  // Storage の画面では StoragePage が接続を context に入れている。無いとき (部品だけを描くテスト) は許可として扱う。
+  const scanEnabled = use(ConnectionContext)?.scanEnabled ?? true
   const [state, dispatch] = useReducer(storageBrowserReducer, initialStorageBrowserState)
   const { q, submittedQ, recursive, page, history, pageIdx, loading, failure, revalidating, refreshing } = state
 
@@ -98,10 +102,6 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
     dispatch({ type: 'identityReset' })
     load(undefined)
   }, [load])
-
-  useEffect(() => {
-    if (failure && isLocationUnavailable(failure)) onLocationUnavailable?.(failure)
-  }, [failure, onLocationUnavailable])
 
   // unmount 時に debounce タイマーを掃除する。
   useEffect(() => {
@@ -179,13 +179,11 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   const [dirTags, setDirTags] = useState<Record<string, string[]>>({})
   const [fileTags, setFileTags] = useState<Record<string, string[]>>({})
   const [selectedTagIds, setSelectedTagIds] = useState<Set<string>>(new Set())
-  // 走査は「いま開いているディレクトリ」だけを対象にする (README と同じスコープ)。
+  // 走査は「いま開いているディレクトリ」だけを対象にする (README と同じスコープ)。検索語は含めない:
+  // 走査は数分かかり、ダイアログを閉じても帯で見張り続けるので、検索欄に打つたびに対象が変わると見失う。
   // 行の操作メニューから任意のサブディレクトリを走査する導線は作らない。
   const [scanOpen, setScanOpen] = useState(false)
-  // 走査済みなら数字をバナーにそのまま出す。押すまで見えないのはもったいない。
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null)
-  // 実行中の走査があるか。リロードしても worker 側で走り続けるので拾い直す。
-  const [scanRunning, setScanRunning] = useState(false)
+  const scan = useDirectoryScan(connectionId, bucket, prefix)
 
   useEffect(() => {
     if (!tagsEnabled) return
@@ -207,27 +205,6 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
     // 割り当て API は表示キー集合が変わったときだけ引き直す。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionId, bucket, tagsEnabled, dirs.join(' '), files.map(f => f.key).join(' ')])
-
-  // 開いているディレクトリの最新の走査結果を引く。prefix が変われば引き直す。
-  useEffect(() => {
-    let cancelled = false
-    // 未走査なら null を入れて前ディレクトリの数字を消す。同期 setState を
-    // 避けて then の中だけで反映する (cascading render を作らない)。
-    api.latestScan(connectionId, bucket, effectivePrefix)
-      .then(job => {
-        if (cancelled) return
-        const active = job?.status === 'queued' || job?.status === 'running'
-        setScanRunning(active)
-        // 実行中は result が null なので parse しない。
-        setScanResult(job && !active ? ScanResultSchema.parse(job.result) : null)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setScanRunning(false)
-        setScanResult(null)
-      })
-    return () => { cancelled = true }
-  }, [connectionId, bucket, effectivePrefix])
 
   const handleTagsChange = useCallback((path: string, tagIds: string[]) => {
     setDirTags(prev => (path in prev || dirs.includes(path)) ? { ...prev, [path]: tagIds } : prev)
@@ -275,6 +252,16 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   // 開いてすぐ失敗し、まだ何も入力していないとき。検索・絞り込みの帯は使い道が無く、空の一覧の一部に
   // 見えるので出さず、エラーだけにする。入力した検索語や再帰検索で失敗したときは、戻せるよう帯を残す。
   const showsOnlyFailure = failedWithoutRows && history.length === 1 && q === '' && !recursive && selectedTagIds.size === 0
+  // 絞り込まない 1 ページ目の結果を親へ知らせる (README の出し分け)。読み込み中は前の答えのまま。
+  const showsUnfilteredFirstPage = submittedQ === '' && !recursive && pageIdx === 0
+  const listingPageEntryCount = page === null ? null : pageEntryCount
+  const locationListing = useMemo(
+    () => locationListingOf({ failure, loading, showsUnfilteredFirstPage, pageEntryCount: listingPageEntryCount }),
+    [failure, loading, showsUnfilteredFirstPage, listingPageEntryCount],
+  )
+  useEffect(() => {
+    if (locationListing) onLocationListing?.(locationListing)
+  }, [locationListing, onLocationListing])
   const emptyReason: EmptyListingReason | null = (() => {
     if (loading || page === null || shownEntryCount > 0) return null
     if (pageEntryCount > 0) return { kind: 'filteredByTag', hiddenCount: pageEntryCount }
@@ -286,6 +273,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
 
   return (
     <div className="storage-browser">
+      {!showsOnlyFailure && <ConnectionRestrictionsNotice connectionId={connectionId} />}
       {/* 一覧の上の帯: 検索 (前方一致)・再帰検索・タグの絞り込み。 */}
       {!showsOnlyFailure && <div className="toolbar">
         <SearchBar
@@ -335,11 +323,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
               revalidating={revalidating || refreshing}
               onRefresh={forceRefresh}
               trailing={
-                <ScanSummary
-                  result={scanResult}
-                  running={scanRunning}
-                  onOpen={() => setScanOpen(true)}
-                />
+                <ScanSummary scan={scan} scanEnabled={scanEnabled} onOpen={() => setScanOpen(true)} />
               }
             />
             <EntryTable
@@ -385,9 +369,10 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
         <ScanModal
           connectionId={connectionId}
           bucket={bucket}
-          prefix={effectivePrefix}
+          prefix={prefix}
+          scan={scan}
+          scanEnabled={scanEnabled}
           onClose={() => setScanOpen(false)}
-          onResult={r => { setScanResult(r); setScanRunning(false) }}
         />
       )}
     </div>
