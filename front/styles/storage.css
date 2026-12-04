@@ -949,6 +949,12 @@ tr.est-detail:hover > td {
   flex: 1 1 auto;
   min-width: 0;
 }
+/* 割り当ての入出力も同じく縮める。取り込みの結果 (失敗の理由) が長いと、1 行のまま画面の外へ伸びていた。 */
+.tag-search .storage-toolbar-end {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .tag-search-tags {
   display: inline-flex;
   flex-wrap: wrap;
@@ -957,6 +963,21 @@ tr.est-detail:hover > td {
 .tag-search-prompt {
   margin: 0;
   line-height: 1.6;
+}
+/* 割り当てを取り込む前に対象を確かめている間の進み具合。 */
+.tag-search-progress {
+  margin: 0 0 12px;
+}
+/* 接続に無い対象の一覧。数が多くてもダイアログの高さに収める。 */
+.tag-search-missing-targets {
+  max-height: 240px;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  list-style: none;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 .tag-search-path {
   font-family: var(--mono);
