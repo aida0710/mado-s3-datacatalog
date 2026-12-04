@@ -45,12 +45,19 @@ export const ReadmeHistoryVersion = z.object({
 })
 
 // 接続内 README 全文検索
+// snippet: 一致した行の抜粋。match_start と match_length は text の中の一致した所 (JavaScript の文字列の添字)。
+export const ReadmeSearchSnippet = z.object({
+  text: z.string(),
+  match_start: z.number(),
+  match_length: z.number(),
+})
 export const ReadmeSearchHit = z.object({
   bucket: z.string(),
   prefix: z.string(),
   editor: z.string(),
   edited_at: z.string(),
   size_bytes: z.number(),
+  snippet: ReadmeSearchSnippet,
 })
 export const ReadmeSearchResult = z.object({
   hits: z.array(ReadmeSearchHit),

@@ -471,6 +471,33 @@ describe('GET /storage/:connectionId/readmes/search', () => {
     const res = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=x`)
     expect(res.status).toBe(400)
   })
+
+  it('ヒットに一致した行の抜粋と、その中の一致した所を添える', async () => {
+    await pools.rw.query(
+      `INSERT INTO storage_readme_history(connection_id, bucket, prefix, body, size_bytes, editor)
+       VALUES ($1, 'b', 'code/', $2, 60, 'c')`,
+      [TEST_CONN_ID, '# 読み込み例\n\nimport soundfile as sf\nprint(sf.read)'],
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=SoundFile`)
+    const body = (await res.json()) as { hits: Array<{ prefix: string; snippet: unknown }> }
+    expect(body.hits).toEqual([expect.objectContaining({
+      prefix: 'code/',
+      snippet: { text: 'import soundfile as sf', match_start: 7, match_length: 9 },
+    })])
+  })
+
+  it('% と _ は LIKE の記号ではなく文字として探す', async () => {
+    await pools.rw.query(
+      `INSERT INTO storage_readme_history(connection_id, bucket, prefix, body, size_bytes, editor)
+       VALUES ($1, 'b', 'rate/', '正解率 95% の版', 20, 'c')`,
+      [TEST_CONN_ID],
+    )
+    const percent = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=${encodeURIComponent('5%')}`)
+    expect(((await percent.json()) as { hits: Array<{ prefix: string }> }).hits.map(hit => hit.prefix)).toEqual(['rate/'])
+    // 「_」が任意の 1 文字に一致すると、p1/・p2/ も含めて何にでも当たる。
+    const underscore = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=${encodeURIComponent('__')}`)
+    expect(((await underscore.json()) as { hits: unknown[] }).hits).toEqual([])
+  })
 })
 
 describe('接続が見つからないとき', () => {

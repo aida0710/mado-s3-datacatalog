@@ -13,6 +13,7 @@ import { markAuditNoChange } from '../lib/audit-activity.js'
 import type { ResponseCache } from '../lib/storage-cache.js'
 import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
+import { escapeLikePattern, README_SEARCH_EXCERPT_MARGIN, readmeSearchSnippet } from '../lib/readme-search-snippet.js'
 
 export interface StorageReadmeDeps {
   getStorage: GetStorage
@@ -301,21 +302,25 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     // ILIKE をかける (WHERE を先に効かせると古い版が拾われる)。
     // id DESC を tiebreaker に置く: 同一 transaction で複数 INSERT して
     // edited_at が同値になっても、より大きい id (= 後の INSERT) が最新扱い。
+    // 入力の % _ は LIKE の記号ではなく文字として探す。
+    // excerpt: 一致の前後だけを切り出して返す (抜粋はそこから作る。本文を丸ごと運ばない)。
     const r = await deps.pools.ro.query<{
       bucket: string; prefix: string; editor: string;
-      edited_at: Date; size_bytes: number
+      edited_at: Date; size_bytes: number; excerpt: string
     }>(
-      `SELECT bucket, prefix, editor, edited_at, size_bytes FROM (
-         SELECT DISTINCT ON (bucket, prefix)
-                bucket, prefix, body, editor, edited_at, size_bytes
-           FROM storage_readme_history
-           WHERE connection_id = $1
-           ORDER BY bucket, prefix, edited_at DESC, id DESC
-       ) latest
-       WHERE body ILIKE '%' || $2 || '%'
+      `SELECT bucket, prefix, editor, edited_at, size_bytes,
+              substr(body, greatest(strpos(lower(body), lower($2)) - $5, 1), char_length($2) + 2 * $5) AS excerpt
+         FROM (
+           SELECT DISTINCT ON (bucket, prefix)
+                  bucket, prefix, body, editor, edited_at, size_bytes
+             FROM storage_readme_history
+             WHERE connection_id = $1
+             ORDER BY bucket, prefix, edited_at DESC, id DESC
+         ) latest
+       WHERE body ILIKE '%' || $3 || '%' ESCAPE '\\'
        ORDER BY edited_at DESC
-       LIMIT $3`,
-      [connectionId, q, limit]
+       LIMIT $4`,
+      [connectionId, q, escapeLikePattern(q), limit, README_SEARCH_EXCERPT_MARGIN]
     )
     return c.json({
       hits: r.rows.map(row => ({
@@ -324,6 +329,7 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
         editor: row.editor,
         edited_at: row.edited_at.toISOString(),
         size_bytes: row.size_bytes,
+        snippet: readmeSearchSnippet(row.excerpt, q),
       })),
     })
   })
