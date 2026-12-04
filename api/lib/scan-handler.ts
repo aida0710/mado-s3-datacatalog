@@ -5,6 +5,7 @@ import type { ConnectionConfig } from '../storage.js'
 import type { JobContext, JobHandler } from './job-runner.js'
 import { createScanAccumulator } from './scan.js'
 import type { CapacityStore } from './capacity-store.js'
+import { explainStorageError } from './storageError.js'
 
 // storage.scan ハンドラ (spec: 2026-08-18-directory-scan-design.md)。
 //
@@ -19,6 +20,19 @@ const Payload = z.object({
   bucket: z.string().min(1),
   prefix: z.string(),
 })
+
+/**
+ * 1 件も数えないうちに一覧の取得に失敗した走査。0 件の「途中まで」として保存すると、
+ * 空のディレクトリや費用 0 の見積もりと取り違えるので、ジョブの失敗にする。
+ * message は画面にそのまま出す。S3 の生の文は認証情報や内部の構成を含みうるので、
+ * storageError.ts の説明だけを入れる。
+ */
+class ScanListingFailedError extends Error {
+  constructor(readonly storageError: unknown) {
+    const reason = explainStorageError(storageError)?.message ?? 'could not reach the storage'
+    super(`the scan stopped before counting any object: ${reason}`)
+  }
+}
 
 export interface ScanHandlerDeps {
   getStorage: GetStorage
@@ -64,8 +78,6 @@ export function createScanHandler(deps: ScanHandlerDeps): JobHandler {
             next = out.IsTruncated ? out.NextContinuationToken : undefined
           }
         } catch (e) {
-          // ここまでの集計は返す。数十万キー数えた後に 1 ページの失敗で
-          // 全部捨てるのは損なので。
           // ストレージの前段がXMLでないエラーページを返すと、messageは解釈の失敗だけになる。
           // 何が返ったかを後から追えるよう、応答の状態コードも残す。
           console.error(JSON.stringify({
@@ -73,6 +85,9 @@ export function createScanHandler(deps: ScanHandlerDeps): JobHandler {
             scanned: acc.count(), error: (e as Error).message,
             httpStatusCode: (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode ?? null,
           }))
+          if (acc.count() === 0) throw new ScanListingFailedError(e)
+          // 数えた分は「途中まで」として返す。数十万キー数えた後に 1 ページの失敗で
+          // 全部捨てるのは損なので。
           partial = true
           break
         }
@@ -94,7 +109,9 @@ export function createScanHandler(deps: ScanHandlerDeps): JobHandler {
       return result
     } catch (error) {
       if (isBucketRoot && !ctx.signal.aborted && deps.capacity) {
-        await deps.capacity.recordError(connectionId, bucket, error).catch(recordError => {
+        // 容量の記録は S3 のエラーの種類 (name) から理由を決めるので、包む前のエラーを渡す。
+        const cause = error instanceof ScanListingFailedError ? error.storageError : error
+        await deps.capacity.recordError(connectionId, bucket, cause).catch(recordError => {
           console.error('capacity status update failed', recordError)
         })
       }

@@ -657,6 +657,12 @@ tr.selected .storage-meter {
 }
 
 /* ── 配下の集計のダイアログ (ScanModal・EstimatePanel) ─────────────── */
+/* 中央寄せだと、タブや走査の前後で高さが変わるたびに上端が動き、タブとボタンの位置がずれる。
+   上端をそろえる。ダイアログの高さの上限は画面から 48px 引いた値なので、上を 24px 空ければ下端も収まる。
+   640px 未満では Dialog が画面いっぱいに広がるので、下の @media (width < 640px) で余白を戻す。 */
+.dialog.scan-dialog {
+  margin-block: 24px auto;
+}
 .scan-tabs {
   margin-bottom: 18px;
 }
@@ -701,8 +707,19 @@ tr.selected .storage-meter {
 .scan-table .scan-col-size {
   width: 112px;
 }
-.scan-table .scan-col-meter {
+.scan-table .scan-col-share {
   width: 30%;
+}
+/* 再走査中に残す前回の結果。進み具合と取り違えないよう、色を落とす。 */
+.scan-previous {
+  display: grid;
+  gap: 14px;
+  opacity: 0.55;
+}
+.scan-previous-title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 .scan-dialog-status {
   display: inline-flex;
@@ -763,6 +780,28 @@ tr.selected .storage-meter {
   align-items: center;
   gap: 4px 12px;
 }
+/* 一覧を取れなかった接続。使えない見込みが高いので、数字ごと色を落とす。 */
+.est-row-unavailable > td,
+.est-row-unavailable .est-toggle {
+  color: var(--muted);
+}
+.est-unavailable-note {
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
+}
+/* 候補をプロバイダで絞る切り替え。容量メトリクスの期間の切り替えと同じ押しボタンの並び。 */
+.est-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+/* 現在地の行の「今のまま置いた場合」。名前の下に、開閉の印の幅 (14px + 隙間 6px) だけ下げて出す。 */
+.est-current-note {
+  flex-basis: 100%;
+  padding-left: 20px;
+  font-size: var(--font-size-sm);
+}
 .est-warn {
   display: inline-flex;
   align-items: center;
@@ -813,6 +852,29 @@ tr.est-detail:hover > td {
   margin-top: 2px;
   color: var(--status-attention-text);
 }
+/* 移送が成り立たない注意 (容量不足)。ほかの注意より先に、強い色で出す。 */
+.est-warns-blocking {
+  margin: 0 0 12px;
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+.est-warns-blocking svg {
+  color: var(--status-danger-text);
+}
+/* 移動先のクラスならいつも出る説明。注意と見分けられるよう、色を落とす。 */
+.est-class-notes-title {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.est-warns-classNote {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.est-warns-classNote svg {
+  color: var(--muted);
+}
 .est-foot {
   display: flex;
   flex-wrap: wrap;
@@ -825,7 +887,9 @@ tr.est-detail:hover > td {
 .est-foot strong {
   color: var(--text);
 }
+/* API の文は長いので、ボタンの横に詰めずに次の行へ出す。 */
 .est-foot-error {
+  flex-basis: 100%;
   color: var(--error);
 }
 .est-manual {
@@ -1081,6 +1145,17 @@ tr.est-detail:hover > td {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+/* 接続の容量の上限と使用率。上限を超えたら合計ごと警告の色にする。 */
+.capacity-limit {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+.capacity-over-limit,
+.capacity-over-limit .capacity-limit {
+  color: var(--status-attention-text);
+}
 /* 期間の切り替えと定期計測の設定 (一覧の上の帯と同じ灰色の帯)。 */
 .capacity-toolbar {
   display: flex;
@@ -1107,10 +1182,20 @@ tr.est-detail:hover > td {
   flex-wrap: wrap;
   gap: 4px;
 }
-.capacity-period > .button[aria-pressed='true'] {
+.capacity-period > .button[aria-pressed='true'],
+.est-filter > .button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-tint);
   font-weight: 600;
+}
+/* 計測中の帯。.notice の子の span を横に伸ばす指定 (.notice > span) に負けて、点滅する丸が
+   帯の幅いっぱいの棒になっていた。丸は 7px に保ち、伸ばすのは文の側にする。 */
+.capacity-activity > .storage-pulse-dot {
+  flex: none;
+}
+.capacity-activity > div {
+  flex: 1;
+  min-width: 0;
 }
 .capacity-activity > div > p {
   margin: 0;
@@ -1133,6 +1218,13 @@ tr.est-detail:hover > td {
   min-width: 0;
   padding: 14px 16px 16px;
   border: 1px solid var(--border);
+  /* 上の帯に隠れないよう、移ったときに少し余白を残す。 */
+  scroll-margin-top: 16px;
+}
+/* バケットの直下から見に来たカード。 */
+.capacity-bucket.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .capacity-bucket-heading {
   display: flex;
@@ -1244,12 +1336,31 @@ tr.est-detail:hover > td {
 .capacity-prefixes-empty {
   margin-top: 14px;
 }
+/* 名前以外の列の幅を固定し、バケットのカードをまたいでも列の位置をそろえる。 */
+.capacity-prefix-table {
+  table-layout: fixed;
+}
+.capacity-prefix-table .capacity-col-size {
+  width: 104px;
+}
+.capacity-prefix-table .capacity-col-share {
+  width: 22%;
+}
+.capacity-prefix-table .capacity-col-delta {
+  width: 150px;
+}
+.capacity-prefix-table .capacity-col-objects {
+  width: 120px;
+}
+/* 長い名前は省略し、名前の title で全部を見せる。「開く」は省略せずに残す。 */
 .capacity-prefix-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
   min-width: 0;
+}
+.capacity-prefix-name > .capacity-open-link {
+  flex: none;
 }
 .capacity-prefix-toggle {
   display: inline-flex;
@@ -1267,23 +1378,23 @@ tr.est-detail:hover > td {
   color: var(--muted);
 }
 .capacity-prefix-toggle > span {
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .capacity-rest-name {
   padding-left: 34px;
 }
-.capacity-col-share {
-  width: 22%;
-}
-.capacity-share {
+/* 割合の棒と百分率 (ShareBar)。配下の集計の内訳の表でも使う。 */
+.share-bar {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.capacity-share > .storage-meter {
+.share-bar > .storage-meter {
   flex: 1;
 }
-.capacity-share > .mono {
+.share-bar > .mono {
   width: 3.5em;
   color: var(--muted);
   text-align: right;
@@ -1332,6 +1443,10 @@ tr.capacity-trend-row:hover > td {
 }
 
 @media (width < 640px) {
+  /* Dialog の fullscreen-on-narrow で画面いっぱいに広げる幅なので、上の余白を付けない。 */
+  .dialog.scan-dialog {
+    margin-block: 0;
+  }
   /* 見出しが縦に積まれる幅では、接続先の一覧を見出しの操作の行いっぱいに開く。
      (右端に揃えると、行の左寄りにあるボタンから開いたときに画面の外へはみ出す。) */
   .page-actions:has(> .connection-switcher) {
@@ -1370,7 +1485,7 @@ tr.capacity-trend-row:hover > td {
     margin-left: 0;
   }
   /* 名前の列を残すため、割合の棒は省く (件数とサイズの数字は残る)。 */
-  .scan-table .scan-col-meter {
+  .scan-table .scan-col-share {
     display: none;
   }
   .scan-table .scan-col-count {

@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import {
   CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
 } from 'recharts'
 import { useDocumentTheme } from '@mado/design-system/react'
 import type { CapacityPoint } from '../../lib/api/types'
-import { capacityChartData, type CapacityChartPoint } from '../../lib/capacityChart'
+import {
+  capacityByteTicks, capacityChartData, capacityTimeDomain, capacityTimeTicks, type CapacityChartPoint,
+} from '../../lib/capacityChart'
 import { fmtSize, fmtCount, fmtDateTimeWithSeconds } from '../../lib/format'
 import { getIntlLocale } from '../../i18n/locale'
 import { useLocale } from '../../i18n/useLocale'
@@ -21,7 +24,6 @@ function readChartColors() {
     axis: read('--border-strong'),
     tick: read('--muted'),
     line: read('--accent'),
-    limit: read('--error'),
     latest: read('--border-strong'),
     background: read('--background'),
   }
@@ -44,18 +46,30 @@ function CapacityTooltip({ active, payload, label }: {
   )
 }
 
-/** バケット、またはバケット直下のディレクトリの容量推移。label は読み上げと表の見出しに使う。 */
-export default function CapacityHistoryChart({ points, intervalSeconds, capacityBytes, label }: {
+function formatTimeTick(value: number, unit: 'time' | 'date'): string {
+  const date = new Date(value)
+  return unit === 'time'
+    ? date.toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    : date.toLocaleDateString(getIntlLocale(), { month: 'numeric', day: 'numeric' })
+}
+
+/** バケット、またはバケット直下のディレクトリの容量推移。label は読み上げと表の見出しに使う。
+ *  days は選んだ表示の期間で、横軸の範囲になる。 */
+export default function CapacityHistoryChart({ points, days, label }: {
   points: CapacityPoint[]
-  intervalSeconds: number
-  capacityBytes: number | null
+  days: number
   label: string
 }) {
   useLocale()
   // テーマが切り替わったら描き直す (下で色を読み直す)。
   useDocumentTheme()
+  // 横軸の右端の「今」。描き直すたびに動かないよう、最初に描いた時刻で止める。
+  const [shownAt] = useState(() => Date.now())
   const colors = readChartColors()
-  const data = capacityChartData(points, intervalSeconds)
+  const data = capacityChartData(points)
+  const domain = capacityTimeDomain({ times: data.map(row => row.collectedAt), days, now: shownAt })
+  const timeTicks = capacityTimeTicks(domain)
+  const byteTicks = capacityByteTicks(Math.max(...points.map(point => point.totalBytes)))
   const latest = points.at(-1)?.totalBytes
   return (
     <div>
@@ -65,23 +79,29 @@ export default function CapacityHistoryChart({ points, intervalSeconds, capacity
             <CartesianGrid stroke={colors.grid} vertical={false} />
             <XAxis
               dataKey="collectedAt"
-              type="number" scale="time" domain={['dataMin', 'dataMax']}
-              tickFormatter={value => new Date(Number(value)).toLocaleDateString(getIntlLocale(), { month: 'numeric', day: 'numeric' })}
+              type="number" scale="time" domain={domain} ticks={timeTicks.ticks} allowDataOverflow
+              tickFormatter={value => formatTimeTick(Number(value), timeTicks.unit)}
               tick={{ fontSize: 11, fill: colors.tick }}
               axisLine={{ stroke: colors.axis }} tickLine={false}
             />
             <YAxis
+              domain={[0, byteTicks.at(-1)!]} ticks={byteTicks}
               tickFormatter={value => fmtSize(Number(value))}
               width={70} tick={{ fontSize: 10, fill: colors.tick }}
               axisLine={false} tickLine={false}
             />
             <Tooltip content={<CapacityTooltip />} cursor={{ stroke: colors.axis }} />
-            {capacityBytes !== null
-              ? <ReferenceLine y={capacityBytes} stroke={colors.limit} strokeDasharray="4 4" label={translate('capacityHistoryChart.limit')} />
-              : latest !== undefined && <ReferenceLine y={latest} stroke={colors.latest} strokeDasharray="3 4" />}
+            {latest !== undefined && <ReferenceLine y={latest} stroke={colors.latest} strokeDasharray="3 4" />}
+            {/* 欠測の区間は、下に敷いた点線だけが見えて「計測なし」と分かる。 */}
+            <Line
+              type="linear" dataKey="bridgeBytes" connectNulls isAnimationActive={false}
+              stroke={colors.line} strokeWidth={1} strokeDasharray="2 4" dot={false} activeDot={false}
+              legendType="none" tooltipType="none"
+            />
+            {/* 点は常に描く。前後が欠測の計測や、計測が 2 回だけのときも見えるように。 */}
             <Line
               type="linear" dataKey="totalBytes" name={translate('common.capacity')} connectNulls={false} isAnimationActive={false}
-              stroke={colors.line} strokeWidth={1.75} dot={false}
+              stroke={colors.line} strokeWidth={1.75} dot={{ r: 2, fill: colors.line, strokeWidth: 0 }}
               activeDot={{ r: 3.5, fill: colors.line, stroke: colors.background }}
             />
           </LineChart>

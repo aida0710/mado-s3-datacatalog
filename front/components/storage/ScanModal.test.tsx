@@ -74,12 +74,57 @@ describe('ScanModal', () => {
     expect(api.cancelJob).toHaveBeenCalledWith(9)
   })
 
-  it('partial なら断りを出す', async () => {
+  it('中止したら何件まで数えたかを出し、「まだ走査していません」は出さない', async () => {
+    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob)
+      .mockResolvedValueOnce({ id: 9, status: 'running', progress: { kind: 'count', done: 115000 } })
+      .mockResolvedValue({ id: 9, status: 'canceled', progress: { kind: 'count', done: 115000 }, result: null })
+    const user = userEvent.setup()
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: '走査する' }))
+
+    expect(await screen.findByText('115,000件まで数えたところで中止しました。', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText(/まだ走査していません/)).toBeNull()
+  })
+
+  it('再走査の間も、前回の結果を残して進み具合と並べる', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z',
+    })
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 200 } })
+    const user = userEvent.setup()
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: '再走査' }))
+
+    expect(await screen.findByText('走査済み')).toBeInTheDocument()
+    const previous = screen.getByRole('region', { name: '前回の結果' })
+    expect(previous).toHaveTextContent('1,234')
+    expect(previous).toHaveTextContent('sub/')
+  })
+
+  it('partial なら、何件まで数えたかを添えて断りを出す', async () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: { ...RESULT, partial: true }, finishedAt: null,
     })
     render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
-    expect(await screen.findByText(/集計は途中まで/)).toBeInTheDocument()
+    expect(await screen.findByText('1,234件まで数えたところでエラーが出たため、集計は途中までです。')).toBeInTheDocument()
+  })
+
+  // 1 件も数えずに失敗した走査は、API がジョブの失敗にする。0 件の結果として見せない。
+  it('走査が失敗したら API の文をそのまま出し、0 件の結果は出さない', async () => {
+    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob).mockResolvedValue({
+      id: 9, status: 'error', result: null,
+      error: 'the scan stopped before counting any object: storage service error',
+    })
+    const user = userEvent.setup()
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: '走査する' }))
+    expect(await screen.findByText('the scan stopped before counting any object: storage service error')).toBeInTheDocument()
+    expect(screen.queryByText('オブジェクト')).toBeNull()
   })
 })
 
@@ -90,6 +135,28 @@ describe('刷新後の表示', () => {
     })
     render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
     expect(await screen.findByText('.tar')).toBeInTheDocument()
+  })
+
+  // 行の合計が全体と合うように、サブディレクトリに入らない直下のファイルを行にする。
+  it('サブディレクトリの表に直下のファイルの行を足し、割合は全体を分母にする', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 1, status: 'done', result: RESULT, finishedAt: null,
+    })
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    const rootFiles = (await screen.findByText('直下のファイル')).closest('tr')!
+    expect(rootFiles).toHaveTextContent('234')
+    expect(rootFiles).toHaveTextContent('20.0%')
+    expect(screen.getByText('sub/').closest('tr')).toHaveTextContent('80.0%')
+  })
+
+  it('拡張子が上位に入りきらなければ、残りを 1 行にまとめる', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 1, status: 'done', finishedAt: null,
+      result: { ...RESULT, extensions: [{ ext: '.tar', objectCount: 1000, totalBytes: 4_500_000_000 }] },
+    })
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    const others = (await screen.findByText('そのほかの拡張子')).closest('tr')!
+    expect(others).toHaveTextContent('10.0%')
   })
 
   it('件数とサイズを別々の見出しで出す', async () => {
@@ -168,17 +235,20 @@ describe('ScanModal — 移送の見積もりタブ', () => {
     expect(screen.queryByRole('button', { name: '再走査' })).toBeNull()
   })
 
-  it('見積もりタブから走査へ戻れる', async () => {
+  // 同じ「走査する」が、見積もりタブでは内訳タブへ移るだけ、という食い違いを作らない。
+  it('見積もりタブの「走査する」で走査が始まり、内訳タブに進み具合が出る', async () => {
     mock(api.latestScan).mockResolvedValue(null)
     mock(api.estimate).mockResolvedValue(null)
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 700 } })
 
     const user = userEvent.setup()
     render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
     await user.click(await screen.findByRole('tab', { name: '移送の見積もり' }))
-    // 未走査なので EstimatePanel が誘導を出す。
     await user.click(await screen.findByRole('button', { name: '走査する' }))
 
-    // 内訳タブに戻り、そこの走査ボタンが押せる状態になる。
-    expect(await screen.findByText(/まだ走査していません/)).toBeInTheDocument()
+    expect(api.startScan).toHaveBeenCalledWith('c1', 'b1', 'p/')
+    expect(await screen.findByRole('tab', { name: '内訳', selected: true })).toBeInTheDocument()
+    expect(await screen.findByText('走査済み')).toBeInTheDocument()
   })
 })

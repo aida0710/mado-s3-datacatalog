@@ -2,6 +2,11 @@
 import { z } from 'zod'
 
 // ── 走査ジョブ (spec: 2026-08-18-directory-scan-design.md) ──
+
+/** 走査の結果に残す直下のサブディレクトリの件数 (サイズの大きい順)。画面は、これに満たなければ
+ *  全部のサブディレクトリが入っている (残りは直下のファイルだけ) と読む。 */
+export const SCAN_CHILDREN_LIMIT = 50
+
 export const ScanResult = z.object({
   objectCount: z.number(),
   totalBytes: z.number(),

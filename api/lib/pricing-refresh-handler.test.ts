@@ -53,6 +53,15 @@ describe('createPricingRefreshHandler', () => {
     await expect(handler(ctx())).rejects.toThrow('boom')
   })
 
+  it('失敗したら、見積もりがどの単価で続いているかを文に書き足す', async () => {
+    const bundled = createPricingRefreshHandler({ store: fakeStore(), fetchImpl: fetchThrows('getaddrinfo ENOTFOUND') })
+    await expect(bundled(ctx())).rejects.toThrow(`; estimates keep using the bundled prices as of ${CATALOG.asOf}`)
+
+    const fetchedStore = { ...fakeStore(), get: (): Promise<CatalogSnapshot> => Promise.resolve({ catalog: CATALOG, source: 'fetched', fetchedAt: '2026-11-02T03:04:05.000Z' }) }
+    const fetched = createPricingRefreshHandler({ store: fetchedStore, fetchImpl: fetchThrows('getaddrinfo ENOTFOUND') })
+    await expect(fetched(ctx())).rejects.toThrow('; estimates keep using the prices fetched on 2026-11-02')
+  })
+
   it('取得できたら保存し、メタだけ返す', async () => {
     const store = fakeStore()
     const fetched: PricingCatalog = { ...CATALOG, asOf: '2030-01-01' }

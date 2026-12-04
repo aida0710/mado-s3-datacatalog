@@ -12993,6 +12993,9 @@
           "sameConnection": {
             "type": "boolean"
           },
+          "listingFailed": {
+            "type": "boolean"
+          },
           "durationSec": {
             "type": "object",
             "properties": {
@@ -13063,6 +13066,7 @@
           "storageClass",
           "storageClassLabel",
           "sameConnection",
+          "listingFailed",
           "durationSec",
           "upfront",
           "monthlyUsd",
@@ -13123,6 +13127,9 @@
               "totalBytes": {
                 "type": "number"
               },
+              "partial": {
+                "type": "boolean"
+              },
               "scannedAt": {
                 "type": [
                   "string",
@@ -13133,6 +13140,7 @@
             "required": [
               "objectCount",
               "totalBytes",
+              "partial",
               "scannedAt"
             ],
             "additionalProperties": false

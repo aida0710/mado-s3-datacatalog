@@ -21,11 +21,12 @@ import { apiError } from '../lib/api-error.js'
 // そのため接続ごとの権限ガードも通さない (lib/storage-capability-routes.ts の対応表に載せない) —
 // list 権限すら不要で、権限を全部落とした接続でも見積もりの候補にはなる。
 
-// 走査結果のうち見積もりが使うのは 2 つだけ。内訳 (children / extensions) は
+// 走査結果のうち見積もりが使うのは件数・合計と、途中までの集計か。内訳 (children / extensions) は
 // 読まないので、形の検証も最小限にする。
 const ScanShape = z.object({
   objectCount: z.number().nonnegative(),
   totalBytes: z.number().nonnegative(),
+  partial: z.boolean(),
 })
 
 interface ConnRow {
@@ -41,6 +42,14 @@ const SELECT_CONNS = `
          ${CONNECTION_SETTINGS_SUBQUERY}
     FROM storage_connections c
    ORDER BY c.name`
+
+/** 直近の定期計測でバケットの一覧を取れなかった接続。一覧の失敗は定期計測だけが残している。 */
+async function listingFailedConnectionIds(pools: Pools): Promise<Set<string>> {
+  const result = await pools.ro.query<{ connection_id: string }>(
+    `SELECT connection_id FROM storage_capacity_settings WHERE last_status = 'error'`,
+  )
+  return new Set(result.rows.map(row => row.connection_id))
+}
 
 export interface StorageEstimateDeps {
   pools: Pools
@@ -82,15 +91,19 @@ export function mountStorageEstimateRoutes(app: Hono, deps: StorageEstimateDeps)
     const sourceProfile = settingsToProfile(sourceRow, sourceRow.settings)
     const source: Endpoint = { profile: sourceProfile, rates: effectiveRates(sourceProfile, catalog) }
 
-    // 移動元自身も候補に残す。「同じ場所のままストレージクラスだけ変える」は
-    // 実際の選択肢であり、その場合 egress も回線も要らない。
+    // 移動元自身も候補に残す。接続はストレージクラスを 1 つしか持たないので、
+    // 今のまま置いた場合の月額として、ほかの移動先と比べる基準になる。
+    const failingConnectionIds = await listingFailedConnectionIds(deps.pools)
     const candidates = rows.map(row => {
       const profile = settingsToProfile(row, row.settings)
-      return estimateTransfer({
-        scan: scan.data,
-        source,
-        destination: { profile, rates: effectiveRates(profile, catalog) },
-      })
+      return {
+        ...estimateTransfer({
+          scan: scan.data,
+          source,
+          destination: { profile, rates: effectiveRates(profile, catalog) },
+        }),
+        listingFailed: failingConnectionIds.has(row.id),
+      }
     })
 
     const refreshDays = await readRefreshDays(deps.pools)
@@ -121,6 +134,8 @@ export function mountStorageEstimateRoutes(app: Hono, deps: StorageEstimateDeps)
       scan: {
         objectCount: scan.data.objectCount,
         totalBytes: scan.data.totalBytes,
+        // 途中までの集計なら、費用も所要時間も実際より少なく出る。画面はこれを見て断りを出す。
+        partial: scan.data.partial,
         scannedAt: job.finishedAt,
       },
       catalog: {

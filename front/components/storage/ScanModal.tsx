@@ -13,10 +13,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { api } from '../../lib/api/client'
-import { ScanResult as ScanResultSchema, type ScanResult } from '../../lib/api/types'
+import { SCAN_CHILDREN_LIMIT, ScanResult as ScanResultSchema, type ScanResult } from '../../lib/api/types'
 import { fmtCacheAge, fmtCount, fmtSize } from '../../lib/format'
 import { Dialog } from '@mado/design-system/react'
 import { EstimatePanel } from './EstimatePanel'
+import { ShareBar } from './ShareBar'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -32,14 +33,31 @@ interface Props {
 
 const POLL_MS = 1000
 
-/** 内訳の表。棒はサイズ基準 (最大値を 100%)。件数より偏りが実務に効く。 */
-function Breakdown({ title, rows }: {
+interface BreakdownRow {
+  label: string
+  objectCount: number
+  totalBytes: number
+}
+
+/** 表に出した行に入らなかった分 (全体から行の合計を引いたもの)。無ければ null。 */
+function remainderRow(label: string, total: ScanResult, rows: BreakdownRow[]): BreakdownRow | null {
+  const totalBytes = total.totalBytes - rows.reduce((sum, row) => sum + row.totalBytes, 0)
+  const objectCount = total.objectCount - rows.reduce((sum, row) => sum + row.objectCount, 0)
+  if (totalBytes <= 0 && objectCount <= 0) return null
+  return { label, objectCount: Math.max(0, objectCount), totalBytes: Math.max(0, totalBytes) }
+}
+
+/** 内訳の表。棒と割合は全体のサイズを分母にする。行どうしで比べると、全体の一部しか無い行が満杯に見えるため。
+ *  行に入らなかった分を最後の行にまとめ、行の合計が全体と合うようにする。 */
+function Breakdown({ title, rows, remainder, totalBytes }: {
   title: string
-  rows: Array<{ label: string; objectCount: number; totalBytes: number }>
+  rows: BreakdownRow[]
+  remainder: BreakdownRow | null
+  totalBytes: number
 }) {
   useLocale()
   if (rows.length === 0) return null
-  const max = Math.max(...rows.map(r => r.totalBytes), 1)
+  const share = (row: BreakdownRow) => (totalBytes > 0 ? row.totalBytes / totalBytes : 0)
   return (
     <div className="table-scroll">
       <table className="scan-table">
@@ -48,7 +66,7 @@ function Breakdown({ title, rows }: {
             <th scope="col">{title}</th>
             <th scope="col" className="numeric scan-col-count">{translate('scanModal.count')}</th>
             <th scope="col" className="numeric scan-col-size">{translate('scanModal.size')}</th>
-            <th scope="col" className="scan-col-meter"><span className="sr-only">{translate('scanModal.shareOfTotalSize')}</span></th>
+            <th scope="col" className="scan-col-share">{translate('scanModal.share')}</th>
           </tr>
         </thead>
         <tbody>
@@ -57,16 +75,73 @@ function Breakdown({ title, rows }: {
               <td className="mono break-word">{r.label}</td>
               <td className="numeric mono">{fmtCount(r.objectCount)}</td>
               <td className="numeric mono nowrap">{fmtSize(r.totalBytes)}</td>
-              <td className="scan-col-meter">
-                <span className="storage-meter" aria-hidden="true">
-                  <span style={{ width: `${Math.max(1, (r.totalBytes / max) * 100)}%` }} />
-                </span>
-              </td>
+              <td className="scan-col-share"><ShareBar share={share(r)} /></td>
             </tr>
           ))}
+          {remainder && (
+            <tr>
+              <td className="muted">{remainder.label}</td>
+              <td className="numeric mono">{fmtCount(remainder.objectCount)}</td>
+              <td className="numeric mono nowrap">{fmtSize(remainder.totalBytes)}</td>
+              <td className="scan-col-share"><ShareBar share={share(remainder)} /></td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** 走査の結果の内訳 2 つ (サブディレクトリ・拡張子)。 */
+function ScanBreakdowns({ result }: { result: ScanResult }) {
+  useLocale()
+  const children = result.children.map(c => ({ label: c.name, objectCount: c.objectCount, totalBytes: c.totalBytes }))
+  const extensions = result.extensions.map(e => ({ label: e.ext, objectCount: e.objectCount, totalBytes: e.totalBytes }))
+  // 上限に満たなければサブディレクトリは全部入っているので、残りは直下のファイルだけ。
+  const childrenRemainderLabel = result.children.length < SCAN_CHILDREN_LIMIT
+    ? translate('scanModal.rootFiles')
+    : translate('scanModal.rootFilesAndOtherDirectories')
+  return (
+    <>
+      <Breakdown
+        title={translate('scanModal.subdirectories')}
+        rows={children}
+        remainder={remainderRow(childrenRemainderLabel, result, children)}
+        totalBytes={result.totalBytes}
+      />
+      <Breakdown
+        title={translate('scanModal.extensions')}
+        rows={extensions}
+        remainder={remainderRow(translate('scanModal.otherExtensions'), result, extensions)}
+        totalBytes={result.totalBytes}
+      />
+    </>
+  )
+}
+
+/** 走査の結果。件数・合計と、途中までなら断り、内訳。 */
+function ScanResultView({ result }: { result: ScanResult }) {
+  useLocale()
+  return (
+    <>
+      <div className="scan-figures">
+        <div className="scan-figure">
+          <span className="muted">{translate('scanModal.objects')}</span>
+          <span className="scan-figure-value">
+            {fmtCount(result.objectCount)}<small>{translate('common.items', { count: result.objectCount })}</small>
+          </span>
+        </div>
+        <div className="scan-figure">
+          <span className="muted">{translate('scanModal.totalSize')}</span>
+          <span className="scan-figure-value">{fmtSize(result.totalBytes)}</span>
+        </div>
+      </div>
+      {result.partial && (
+        <p className="notice warning">
+          {translate('scanModal.partialAfterCounting', { value0: fmtCount(result.objectCount) })}</p>
+      )}
+      <ScanBreakdowns result={result} />
+    </>
   )
 }
 
@@ -181,6 +256,8 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
       onClose={onClose}
       closeLabel={translate('common.close')}
       size="wide"
+      // タブや走査の前後で高さが変わっても、タブとボタンの位置が動かないよう上端をそろえる。
+      className="scan-dialog"
       // 集計を見るだけのダイアログなので、背景のクリックでも閉じる。
       closesOnBackdropClick
       footer={footer}
@@ -220,7 +297,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
               connectionId={connectionId}
               bucket={bucket}
               prefix={prefix}
-              onNeedScan={() => setTab('breakdown')}
+              onStartScan={() => { start(); setTab('breakdown') }}
             />
           </div>
         ) : (
@@ -231,62 +308,40 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
             className="scan-panel"
           >
             {/* 走査中も結果も同じ枠。完了時にレイアウトが飛ばない。 */}
-            {(running || result) && (
-              <div className="scan-figures">
-                {running ? (
+            {running && (
+              <>
+                <div className="scan-figures">
                   <div className="scan-figure">
                     <span className="muted">{translate('scanModal.scanned')}</span>
                     <span className="scan-figure-value">
                       {fmtCount(scanned)}<small>{translate('common.items', { count: scanned })}</small>
                     </span>
                   </div>
-                ) : result && (
-                  <>
-                    <div className="scan-figure">
-                      <span className="muted">{translate('scanModal.objects')}</span>
-                      <span className="scan-figure-value">
-                        {fmtCount(result.objectCount)}<small>{translate('common.items', { count: result.objectCount })}</small>
-                      </span>
-                    </div>
-                    <div className="scan-figure">
-                      <span className="muted">{translate('scanModal.totalSize')}</span>
-                      <span className="scan-figure-value">{fmtSize(result.totalBytes)}</span>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {running && (
-              <div className="storage-busy-track">
-                <div role="progressbar" aria-label={translate('scanModal.scanning2')} className="storage-busy-bar" />
-              </div>
-            )}
-
-            {!running && result && (
-              <>
-                {result.partial && (
-                  <p className="notice warning">
-                    {translate('scanModal.anErrorOccurredDuringTheScanTheSummary')}</p>
-                )}
-                <Breakdown
-                  title={translate('scanModal.subdirectories')}
-                  rows={result.children.map(c => ({
-                    label: c.name, objectCount: c.objectCount, totalBytes: c.totalBytes,
-                  }))}
-                />
-                <Breakdown
-                  title={translate('scanModal.extensions')}
-                  rows={result.extensions.map(e => ({
-                    label: e.ext, objectCount: e.objectCount, totalBytes: e.totalBytes,
-                  }))}
-                />
+                </div>
+                <div className="storage-busy-track">
+                  <div role="progressbar" aria-label={translate('scanModal.scanning2')} className="storage-busy-bar" />
+                </div>
               </>
             )}
 
-            {canceled && <p className="muted">{translate('scanModal.canceled')}</p>}
+            {canceled && (
+              <p className="notice">{translate('scanModal.canceledAfterCounting', { value0: fmtCount(scanned) })}</p>
+            )}
             {error && <p className="notice error">{localizeMessage(error)}</p>}
-            {loaded && !result && !running && !error && (
+
+            {/* 再走査は数分かかることがあるので、待つ間も前回の結果を薄くして残し、比べられるようにする。 */}
+            {result && running && (
+              <section className="scan-previous" aria-label={translate('scanModal.previousResult')}>
+                <p className="scan-previous-title">
+                  {translate('scanModal.previousResult')}
+                  {scannedAt && <span className="muted"> · {translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt)) })}</span>}
+                </p>
+                <ScanResultView result={result} />
+              </section>
+            )}
+            {result && !running && <ScanResultView result={result} />}
+
+            {loaded && !result && !running && !error && !canceled && (
               <p className="state-message">{translate('scanModal.notScannedYet')}</p>
             )}
           </div>
