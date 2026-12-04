@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react'
 import { api } from '../../lib/api/client'
-import type { CapacityPoint, CapacityPrefixSummary } from '../../lib/api/types'
+import { SCAN_CHILDREN_LIMIT, type CapacityPoint, type CapacityPrefixSummary } from '../../lib/api/types'
 import { fmtSize, fmtCapacityDelta, fmtCount } from '../../lib/format'
 import { storageDirectoryHref } from '../../lib/route'
 import { ShareBar } from './ShareBar'
@@ -23,9 +23,9 @@ const INITIAL_VISIBLE_PREFIXES = 5
 /** 表の列の数。開いた行の推移はこの幅いっぱいに出す。 */
 const COLUMN_COUNT = 5
 
-// 共通の表。自動の列幅 (table-layout: auto) なので、狭い画面で列を隠しても
-// 隠した列の幅は残らない。640px 未満は割合とオブジェクト数、900px 未満は前回からを
-// 隠し、名前と容量を残す (storage.css の .capacity-col-*)。
+// 名前以外の列は固定の幅 (storage.css の .capacity-prefix-table)。中身で幅を決めると、
+// バケットごとや「残りも表示」の前後で列の位置がずれて、カードをまたいで比べにくいため。
+// 640px 未満は割合とオブジェクト数、900px 未満は前回からを隠し、名前と容量を残す。
 
 interface Props {
   connectionId: string
@@ -44,30 +44,43 @@ export function BucketPrefixCapacity({
   const [showAll, setShowAll] = useState(false)
   const [openPrefix, setOpenPrefix] = useState<string | null>(null)
 
+  // 空のバケットは呼び出し側が「空のバケットです」と出すので、ここに来るのはファイルのあるバケット。
   if (prefixes.length === 0) {
     return (
       <p className="muted capacity-prefixes-empty">
-        {translate('bucketPrefixCapacity.noBreakdownByImmediateSubdirectoryIsAvailableThere')}</p>
+        {translate('bucketPrefixCapacity.onlyFilesDirectlyInTheBucket', { value0: fmtSize(bucketTotalBytes) })}</p>
     )
   }
 
   const visible = showAll ? prefixes : prefixes.slice(0, INITIAL_VISIBLE_PREFIXES)
   const hiddenCount = prefixes.length - visible.length
-  const restBytes = bucketTotalBytes - prefixes.reduce((sum, prefix) => sum + prefix.totalBytes, 0)
-  const restObjects = bucketObjectCount - prefixes.reduce((sum, prefix) => sum + prefix.objectCount, 0)
+  // 表に出していない分を最後の 1 行にまとめ、割合の合計が 100% になるようにする。
+  const restBytes = bucketTotalBytes - visible.reduce((sum, prefix) => sum + prefix.totalBytes, 0)
+  const restObjects = bucketObjectCount - visible.reduce((sum, prefix) => sum + prefix.objectCount, 0)
+  // 計測は上位 SCAN_CHILDREN_LIMIT 件までしか残さないので、それに満たなければ全部のディレクトリが入っている。
+  const hasAllDirectories = prefixes.length < SCAN_CHILDREN_LIMIT
+  const restLabel = hiddenCount > 0
+    ? translate('bucketPrefixCapacity.otherDirectoriesAndRootFiles')
+    : hasAllDirectories
+      ? translate('bucketPrefixCapacity.rootFiles')
+      : translate('bucketPrefixCapacity.rootFilesAndOtherDirectories')
 
   return (
     <section className="capacity-prefixes" aria-label={translate('bucketPrefixCapacity.capacityByImmediateSubdirectoryOf', { value0: bucket })}>
       <div className="capacity-prefixes-heading">
-        <h4>{translate('bucketPrefixCapacity.immediateSubdirectories')}</h4>
-        <p className="muted">{translate('bucketPrefixCapacity.largestDirectories', { value0: fmtCount(prefixes.length) })}</p>
+        <h4>{translate('bucketPrefixCapacity.immediateSubdirectoriesCount', { value0: fmtCount(prefixes.length), count: prefixes.length })}</h4>
+        <p className="muted">
+          {hasAllDirectories
+            ? translate('bucketPrefixCapacity.largestFirst')
+            : translate('bucketPrefixCapacity.largestFirstUpTo', { value0: fmtCount(SCAN_CHILDREN_LIMIT) })}
+        </p>
       </div>
       <div className="table-scroll">
-        <table aria-label={translate('bucketPrefixCapacity.immediateSubdirectoriesOf', { value0: bucket })}>
+        <table className="capacity-prefix-table" aria-label={translate('bucketPrefixCapacity.immediateSubdirectoriesOf', { value0: bucket })}>
           <thead>
             <tr>
               <th scope="col">{translate('common.directory')}</th>
-              <th scope="col" className="numeric">{translate('common.capacity')}</th>
+              <th scope="col" className="numeric capacity-col-size">{translate('common.capacity')}</th>
               <th scope="col" className="capacity-col-share">{translate('bucketPrefixCapacity.share')}</th>
               <th scope="col" className="numeric capacity-col-delta">{translate('common.changeSincePrevious')}</th>
               <th scope="col" className="numeric capacity-col-objects">{translate('common.objectCount')}</th>
@@ -86,9 +99,9 @@ export function BucketPrefixCapacity({
                 days={days}
               />
             ))}
-            {hiddenCount === 0 && restBytes > 0 && (
+            {(restBytes > 0 || restObjects > 0) && (
               <tr>
-                <td className="muted capacity-rest-name">{translate('bucketPrefixCapacity.rootFilesAndOtherDirectories')}</td>
+                <td className="muted capacity-rest-name">{restLabel}</td>
                 <td className="numeric mono nowrap">{fmtSize(restBytes)}</td>
                 <td className="capacity-col-share">
                   <ShareBar share={bucketTotalBytes > 0 ? restBytes / bucketTotalBytes : 0} />
@@ -136,7 +149,7 @@ function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days }
               {open
                 ? <ChevronDown size={14} aria-hidden="true" />
                 : <ChevronRight size={14} aria-hidden="true" />}
-              <span className="mono">{prefix.prefix}</span>
+              <span className="mono" title={prefix.prefix}>{prefix.prefix}</span>
             </button>
             <Link
               className="capacity-open-link"

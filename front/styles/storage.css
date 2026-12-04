@@ -1200,12 +1200,31 @@ tr.est-detail:hover > td {
 .capacity-prefixes-empty {
   margin-top: 14px;
 }
+/* 名前以外の列の幅を固定し、バケットのカードをまたいでも列の位置をそろえる。 */
+.capacity-prefix-table {
+  table-layout: fixed;
+}
+.capacity-prefix-table .capacity-col-size {
+  width: 104px;
+}
+.capacity-prefix-table .capacity-col-share {
+  width: 22%;
+}
+.capacity-prefix-table .capacity-col-delta {
+  width: 150px;
+}
+.capacity-prefix-table .capacity-col-objects {
+  width: 120px;
+}
+/* 長い名前は省略し、ボタンの title で全部を見せる。「開く」は省略せずに残す。 */
 .capacity-prefix-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
   min-width: 0;
+}
+.capacity-prefix-name > .capacity-open-link {
+  flex: none;
 }
 .capacity-prefix-toggle {
   display: inline-flex;
@@ -1223,13 +1242,12 @@ tr.est-detail:hover > td {
   color: var(--muted);
 }
 .capacity-prefix-toggle > span {
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .capacity-rest-name {
   padding-left: 34px;
-}
-.capacity-col-share {
-  width: 22%;
 }
 /* 割合の棒と百分率 (ShareBar)。配下の集計の内訳の表でも使う。 */
 .share-bar {

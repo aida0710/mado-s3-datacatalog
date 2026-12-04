@@ -177,11 +177,14 @@ export const englishMessages = {
   "breadcrumb.copyThisDirectorySUrl": "Copy this directory's URL",
   "breadcrumb.goToParentDirectory": "Go to parent directory",
   "bucketPrefixCapacity.capacityByImmediateSubdirectoryOf": "Capacity by immediate subdirectory of {value0}",
-  "bucketPrefixCapacity.immediateSubdirectories": "Immediate subdirectories",
+  "bucketPrefixCapacity.immediateSubdirectoriesCount": "{value0} immediate subdirectories",
   "bucketPrefixCapacity.immediateSubdirectoriesOf": "Immediate subdirectories of {value0}",
-  "bucketPrefixCapacity.largestDirectories": "Largest {value0} by capacity",
+  "bucketPrefixCapacity.largestFirst": "Largest first",
+  "bucketPrefixCapacity.largestFirstUpTo": "Largest first, up to {value0}",
   "bucketPrefixCapacity.loadingHistory": "Loading history…",
-  "bucketPrefixCapacity.noBreakdownByImmediateSubdirectoryIsAvailableThere": "No breakdown by immediate subdirectory is available (there are no subdirectories, or this measurement predates breakdown storage).",
+  "bucketPrefixCapacity.onlyFilesDirectlyInTheBucket": "There are no immediate subdirectories (files directly in the bucket: {value0}).",
+  "bucketPrefixCapacity.otherDirectoriesAndRootFiles": "Other directories and root files",
+  "bucketPrefixCapacity.rootFiles": "Root files",
   "bucketPrefixCapacity.rootFilesAndOtherDirectories": "Root files and other directories",
   "bucketPrefixCapacity.share": "Share",
   "bucketPrefixCapacity.showHistory": "Show history",
@@ -750,6 +753,7 @@ export const englishMessages = {
 
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。
 export const singularEnglishMessages: Partial<Record<keyof typeof japaneseMessages, string>> = {
+  "bucketPrefixCapacity.immediateSubdirectoriesCount": "{value0} immediate subdirectory",
   "capacityHistoryChart.objects": "object",
   "capacityMetricsPage.days": "{value0} day",
   "capacityMetricsPage.measureAllBucketsEveryHours": "Measure all buckets every {value0} hour",

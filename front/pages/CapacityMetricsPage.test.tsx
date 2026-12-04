@@ -100,7 +100,7 @@ describe('CapacityMetricsPage', () => {
     const breakdown = await screen.findByRole('region', { name: 'archiveの直下のディレクトリ別の容量' })
     expect(breakdown).toHaveTextContent('ja/')
     expect(breakdown).toHaveTextContent('+400 B (+50.0%)')
-    expect(screen.getByText(/直下のディレクトリ別の内訳はありません/)).toBeInTheDocument()
+    expect(screen.getByText(/直下にディレクトリはありません/)).toBeInTheDocument()
   })
 
   it('connection編集権限がある場合だけ全bucket強制計測を表示する', async () => {
@@ -210,7 +210,7 @@ describe('CapacityMetricsPage', () => {
     }] } })
     expect(await screen.findByText('空のバケットです。')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /容量推移グラフ/ })).toBeNull()
-    expect(screen.queryByText(/直下のディレクトリ別の内訳はありません/)).toBeNull()
+    expect(screen.queryByText(/直下にディレクトリはありません/)).toBeNull()
   })
 
   it('閲覧userには設定導線と強制計測を表示しない', async () => {
