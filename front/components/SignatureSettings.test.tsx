@@ -78,4 +78,70 @@ describe('SignatureSettings', () => {
     await user.click(screen.getByRole('button', { name: 'サインアウト' }))
     expect(logout).toHaveBeenCalledOnce()
   })
+
+  it('空の欄は保存を押せるままにし、押したら理由を欄の下に出して送らない', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const user = userEvent.setup()
+    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    const displayName = screen.getByRole('textbox', { name: '表示名' })
+    await user.clear(displayName)
+
+    const save = screen.getByRole('button', { name: '保存' })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    expect(displayName).toHaveAccessibleDescription('表示名を入力してください')
+    expect(displayName).toHaveFocus()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('ユーザーIDに使えない文字があれば、規則を欄の下に出して送らない', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const user = userEvent.setup()
+    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    const username = screen.getByRole('textbox', { name: 'ユーザーID（ログインID）' })
+    expect(username).toHaveAccessibleDescription('英数字で始め、英数字と「_」「.」「-」を使って64文字以内。')
+    expect(username).not.toHaveAttribute('pattern')
+
+    await user.clear(username)
+    await user.type(username, 'admin user')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(username).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('英数字で始め、英数字と「_」「.」「-」だけを使って64文字以内で入力してください')).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('確認のパスワードが合わなければ、確認の欄の下に出し、プロフィールの側には出さない', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const user = userEvent.setup()
+    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    await user.click(screen.getByText('パスワードを変更'))
+    await user.type(screen.getByLabelText('現在のパスワード'), 'current-password-1')
+    await user.type(screen.getByLabelText(/^新しいパスワード（12文字以上）/), 'new-password-123')
+    const confirmation = screen.getByLabelText('新しいパスワード（確認）')
+    await user.type(confirmation, 'new-password-999')
+    await user.click(screen.getByRole('button', { name: '変更' }))
+
+    expect(confirmation).toHaveAttribute('aria-invalid', 'true')
+    expect(confirmation).toHaveAccessibleDescription('新しいパスワードが一致しません')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('パスワードの変更で API が断ったら、変更のボタンの下に出す', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      JSON.stringify({ code: 'invalid_credentials', error: 'current password is incorrect' }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    ))
+    const user = userEvent.setup()
+    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    await user.click(screen.getByText('パスワードを変更'))
+    await user.type(screen.getByLabelText('現在のパスワード'), 'wrong-password-1')
+    await user.type(screen.getByLabelText(/^新しいパスワード（12文字以上）/), 'new-password-123')
+    await user.type(screen.getByLabelText('新しいパスワード（確認）'), 'new-password-123')
+    await user.click(screen.getByRole('button', { name: '変更' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('current password is incorrect')
+    expect(alert.closest('details')).not.toBeNull()
+  })
 })

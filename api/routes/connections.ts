@@ -29,6 +29,8 @@ import { PricingPatch, splitPricingPatch } from '../lib/connection-pricing-patch
 import { CAPACITY_INTERVALS } from '../lib/capacity-store.js'
 import { isAllowedEndpoint } from '../lib/endpoint-policy.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
+import { checkConnection } from '../lib/connection-check.js'
+import type { ApiErrorBody } from '../shared/api-error-codes.js'
 
 // ルート単位のRBACは internal-app.ts で適用する。接続一覧はさらにここでユーザー別に
 // 絞り込み、非許可の接続は存在自体を返さない。
@@ -40,7 +42,13 @@ export interface ConnectionsDeps {
   invalidate: (id: string) => void
 }
 
-const endpointSchema = z.string().url().max(512).refine(isAllowedEndpoint, {
+// URL として読めないときは、そこで止めてアドレスの検査の文を重ねない
+// (スキームを書き忘れただけなのに loopback と言われると、何を直すか分からない)。
+const endpointSchema = z.url({
+  protocol: /^https?$/,
+  abort: true,
+  error: 'endpoint must be a URL that starts with http:// or https://',
+}).max(512).refine(isAllowedEndpoint, {
   message: 'endpoint must not point to loopback, link-local, or unspecified addresses',
 })
 
@@ -84,6 +92,9 @@ const CapacityTrackingPatch = z.object({
     .refine(value => CAPACITY_INTERVALS.includes(value as typeof CAPACITY_INTERVALS[number])),
 }).strict()
 
+const ScanPageSize = z.union([z.literal(100), z.literal(250), z.literal(500), z.literal(1000)])
+const ListCacheTtlSec = z.number().int().positive()
+
 export const ConnectionCreateBody = z.object({
   name: z.string().min(1).max(64),
   endpoint: endpointSchema,
@@ -96,6 +107,13 @@ export const ConnectionCreateBody = z.object({
   // 各キーの .default(true) を効かせる (.default は出力側の型を要求するため使えない)。
   capabilities: CapabilitiesBody.prefault({}),
   visibility: VisibilityCreate,
+  // 走査・計測・見積もりも編集と同じ項目を作成時に決められる。省いた項目は既定のまま。
+  scanEnabled: z.boolean().default(true),
+  scanPageSize: ScanPageSize.optional(),
+  capacityMetricsEnabled: z.boolean().default(true),
+  listCacheTtlSec: ListCacheTtlSec.optional(),
+  capacityTracking: CapacityTrackingPatch.optional(),
+  pricing: PricingPatch.optional(),
 })
 
 export const ConnectionUpdateBody = z.object({
@@ -109,13 +127,71 @@ export const ConnectionUpdateBody = z.object({
   capabilities: CapabilitiesPatch.optional(),
   // 走査の可否と一覧キャッシュ TTL も connection_settings 側 (capabilities と同じ)。
   scanEnabled: z.boolean().optional(),
-  scanPageSize: z.union([z.literal(100), z.literal(250), z.literal(500), z.literal(1000)]).optional(),
+  scanPageSize: ScanPageSize.optional(),
   capacityMetricsEnabled: z.boolean().optional(),
-  listCacheTtlSec: z.number().int().positive().optional(),
+  listCacheTtlSec: ListCacheTtlSec.optional(),
   capacityTracking: CapacityTrackingPatch.optional(),
   pricing: PricingPatch.optional(),
   visibility: VisibilityPatch.optional(),
+  // デフォルトから外す。デフォルトにするのはほかの接続の行も変えるので、
+  // 全接続を扱える権限が要る PUT /connections/:id/default で行う。
+  isDefault: z.literal(false).optional(),
 })
+
+export const ConnectionCheckBody = z.object({
+  // 編集中の接続。鍵を省くと、この接続に保存してある鍵で試す。
+  connectionId: z.string().min(1).optional(),
+  endpoint: endpointSchema,
+  region: z.string().min(1).max(64),
+  accessKeyId: z.string().min(1).max(256).optional(),
+  secretAccessKey: z.string().min(1).max(256).optional(),
+  forcePathStyle: z.boolean(),
+}).refine(
+  body => body.connectionId !== undefined || (body.accessKeyId !== undefined && body.secretAccessKey !== undefined),
+  { message: 'accessKeyId and secretAccessKey are required unless connectionId is given' },
+)
+
+/** README の編集は読み込みが前提。読み込みを切った接続で編集だけ許すと、画面に出せない。 */
+function readmeCapabilityConflict(capabilities: Pick<Capabilities, 'readmeRead' | 'readmeWrite'>): ApiErrorBody | null {
+  if (capabilities.readmeWrite && !capabilities.readmeRead) {
+    return apiError('readme_read_required', 'README editing requires README reading')
+  }
+  return null
+}
+
+/** 容量の定期計測は、走査とバケットのメトリクス集計を許可した接続でだけ動かせる。 */
+function capacityTrackingConflict(settings: {
+  capacityTrackingEnabled: boolean
+  scanEnabled: boolean
+  capacityMetricsEnabled: boolean
+}): ApiErrorBody | null {
+  if (!settings.capacityTrackingEnabled) return null
+  if (!settings.scanEnabled) {
+    return apiError('scheduled_capacity_requires_scan', 'scheduled capacity measurements require directory scanning')
+  }
+  if (!settings.capacityMetricsEnabled) {
+    return apiError('scheduled_capacity_requires_metrics', 'scheduled capacity measurements require bucket metrics')
+  }
+  return null
+}
+
+/** 走査の可否・ページサイズ・メトリクス集計・一覧キャッシュを connection_settings の行にする。送られた項目だけ。 */
+function behaviorSettingEntries(settings: {
+  scanEnabled?: boolean
+  scanPageSize?: number
+  capacityMetricsEnabled?: boolean
+  listCacheTtlSec?: number
+}): Array<readonly [string, string]> {
+  // key は名前空間を持たない (cap.* は権限専用の接頭辞なので、こちらは素の名前で置く)。
+  const entries: Array<readonly [string, string]> = []
+  if (settings.scanEnabled !== undefined) entries.push(['scan_enabled', String(settings.scanEnabled)])
+  if (settings.scanPageSize !== undefined) entries.push(['scan_page_size', String(settings.scanPageSize)])
+  if (settings.capacityMetricsEnabled !== undefined) {
+    entries.push(['capacity_metrics_enabled', String(settings.capacityMetricsEnabled)])
+  }
+  if (settings.listCacheTtlSec !== undefined) entries.push(['list_cache_ttl_sec', String(settings.listCacheTtlSec)])
+  return entries
+}
 
 interface AllowedUserRow {
   id: string
@@ -250,8 +326,9 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
   app.get('/connections', async c => {
     const visible = await visibleConnectionIds(deps.pools.ro, c)
     const includeAllowedUsers = managesConnections(c)
+    // 大文字・小文字を分けずに並べる (分けると、小文字で始まる名前が大文字の後ろにまとまって探しにくい)。
     const r = await deps.pools.ro.query<ConnectionRow>(
-      `${SELECT_CONN} ORDER BY c.name`,
+      `${SELECT_CONN} ORDER BY lower(c.name), c.name`,
     )
     return c.json(r.rows
       .filter(row => visible === null || visible.has(row.id))
@@ -286,10 +363,12 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
     const {
       name, endpoint, region, accessKeyId, secretAccessKey, forcePathStyle,
       listObjectsVersion, capabilities, visibility,
+      scanEnabled, scanPageSize, capacityMetricsEnabled, listCacheTtlSec, capacityTracking, pricing,
     } = parsed.data
-    if (capabilities.readmeWrite && !capabilities.readmeRead) {
-      return c.json(apiError('readme_read_required', 'README editing requires README reading'), 400)
-    }
+    const conflict = readmeCapabilityConflict(capabilities) ?? capacityTrackingConflict({
+      capacityTrackingEnabled: capacityTracking?.enabled ?? false, scanEnabled, capacityMetricsEnabled,
+    })
+    if (conflict) return c.json(conflict, 400)
     const id = nanoid(10)
     // 設定だけ欠けた接続が見えないよう、接続行と設定をまとめて確定する。
     const client = await deps.pools.rw.connect()
@@ -315,10 +394,15 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
         return c.json(apiError('unknown_allowlist_users', 'the allowlist contains users that do not exist'), 400)
       }
       await upsertCapabilities(client, id, capabilities)
+      // 見積もりの null (既定に戻す) は、新しい接続では消す行が無いので書かないだけでよい。
       await upsertSettings(client, id, [
-        ['scan_enabled', 'true'],
-        ['capacity_metrics_enabled', 'true'],
+        ...behaviorSettingEntries({ scanEnabled, scanPageSize, capacityMetricsEnabled, listCacheTtlSec }),
+        ...(pricing ? splitPricingPatch(pricing).upserts : []),
       ])
+      // 定期計測を止めたままなら行を作らない (行が無いのが既定の「計測しない」)。
+      if (capacityTracking?.enabled) {
+        await upsertCapacitySettings(client, id, capacityTracking, principalUserId(getRequestPrincipal(c)))
+      }
       await replaceAllowedUsers(
         client, id, visibility.allowedUserIds, principalUserId(getRequestPrincipal(c)),
       )
@@ -332,6 +416,24 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
     } finally {
       client.release()
     }
+  })
+
+  // 保存する前に、入力した値で ListBuckets を 1 回試す。何も書き込まない。
+  app.post('/connections/check', async c => {
+    const parsed = ConnectionCheckBody.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
+    const { connectionId, endpoint, region, forcePathStyle } = parsed.data
+    let { accessKeyId, secretAccessKey } = parsed.data
+    if (accessKeyId === undefined || secretAccessKey === undefined) {
+      // 編集画面で鍵を空のまま (= 変えない) にしたときは、保存してある鍵で試す。
+      const stored = await deps.pools.ro.query<Pick<ConnectionRow, 'access_key_id_enc' | 'secret_access_key_enc'>>(
+        'SELECT access_key_id_enc, secret_access_key_enc FROM storage_connections WHERE id = $1', [connectionId],
+      )
+      if (!stored.rows[0]) return c.json(apiError('not_found', 'connection not found'), 404)
+      accessKeyId ??= deps.crypto.decrypt(stored.rows[0].access_key_id_enc)
+      secretAccessKey ??= deps.crypto.decrypt(stored.rows[0].secret_access_key_enc)
+    }
+    return c.json(await checkConnection({ endpoint, region, accessKeyId, secretAccessKey, forcePathStyle }))
   })
 
   // デフォルト接続の切り替え。トランザクションで「全解除 → 対象を設定」し、
@@ -391,6 +493,7 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
       sets.push(`visibility_mode = $${i++}`)
       values.push(u.visibility.mode)
     }
+    if (u.isDefault === false) sets.push('is_default = false')
     if (u.accessKeyId !== undefined) {
       sets.push(`access_key_id_enc = $${i++}`);    values.push(deps.crypto.encrypt(u.accessKeyId))
       sets.push(`access_key_id_masked = $${i++}`); values.push(deps.crypto.mask(u.accessKeyId))
@@ -403,21 +506,8 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
     const capKeys = (Object.keys(caps) as Array<keyof Capabilities>)
       .filter(k => caps[k] !== undefined)
 
-    // 走査可否と一覧キャッシュ TTL も同じテーブル。key は名前空間を持たない
-    // (cap.* は権限専用の接頭辞なので、こちらは素の名前で置く)。
-    const extraSettings: Array<readonly [string, string]> = []
-    if (u.scanEnabled !== undefined) {
-      extraSettings.push(['scan_enabled', u.scanEnabled ? 'true' : 'false'])
-    }
-    if (u.scanPageSize !== undefined) {
-      extraSettings.push(['scan_page_size', String(u.scanPageSize)])
-    }
-    if (u.capacityMetricsEnabled !== undefined) {
-      extraSettings.push(['capacity_metrics_enabled', u.capacityMetricsEnabled ? 'true' : 'false'])
-    }
-    if (u.listCacheTtlSec !== undefined) {
-      extraSettings.push(['list_cache_ttl_sec', String(u.listCacheTtlSec)])
-    }
+    // 走査可否と一覧キャッシュ TTL も同じテーブル。
+    const extraSettings = behaviorSettingEntries(u)
 
     // 見積もりプロファイルも同じテーブル。こちらは null で「既定に戻す」= 行を
     // 消す操作があるので、書き込みと削除に振り分ける。
@@ -454,27 +544,18 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
         return c.json(apiError('not_found', 'not found'), 404)
       }
       const current = cur.rows[0]
-      if (capKeys.length > 0) {
-        const now = settingsToCapabilities(current.settings)
-        const read  = caps.readmeRead  ?? now.readmeRead
-        const write = caps.readmeWrite ?? now.readmeWrite
-        if (write && !read) {
-          await client.query('ROLLBACK')
-          return c.json(apiError('readme_read_required', 'README editing requires README reading'), 400)
-        }
-      }
       const currentCaps = settingsToCapabilities(current.settings)
-      const effectiveScanEnabled = u.scanEnabled ?? settingsToScanEnabled(current.settings)
-      const effectiveCapacityMetricsEnabled = u.capacityMetricsEnabled
-        ?? settingsToCapacityMetricsEnabled(current.settings)
-      const effectiveCapacityEnabled = u.capacityTracking?.enabled ?? current.capacity_tracking.enabled
-      if (effectiveCapacityEnabled && !effectiveScanEnabled) {
+      const conflict = readmeCapabilityConflict({
+        readmeRead: caps.readmeRead ?? currentCaps.readmeRead,
+        readmeWrite: caps.readmeWrite ?? currentCaps.readmeWrite,
+      }) ?? capacityTrackingConflict({
+        capacityTrackingEnabled: u.capacityTracking?.enabled ?? current.capacity_tracking.enabled,
+        scanEnabled: u.scanEnabled ?? settingsToScanEnabled(current.settings),
+        capacityMetricsEnabled: u.capacityMetricsEnabled ?? settingsToCapacityMetricsEnabled(current.settings),
+      })
+      if (conflict) {
         await client.query('ROLLBACK')
-        return c.json(apiError('scheduled_capacity_requires_scan', 'scheduled capacity measurements require directory scanning'), 400)
-      }
-      if (effectiveCapacityEnabled && !effectiveCapacityMetricsEnabled) {
-        await client.query('ROLLBACK')
-        return c.json(apiError('scheduled_capacity_requires_metrics', 'scheduled capacity measurements require bucket metrics'), 400)
+        return c.json(conflict, 400)
       }
       const currentAllowedUserIds = current.allowed_users.map(user => user.id).sort()
       const allowedUsersChanged = allowedUserIds !== undefined
@@ -495,6 +576,7 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
         || (u.forcePathStyle !== undefined && u.forcePathStyle !== current.force_path_style)
         || (u.listObjectsVersion !== undefined && u.listObjectsVersion !== current.list_objects_version)
         || (u.visibility?.mode !== undefined && u.visibility.mode !== current.visibility_mode)
+        || (u.isDefault === false && current.is_default)
       const capsChanged = capKeys.some(key => caps[key] !== currentCaps[key])
       const settingsChanged = extraSettings.some(([key, value]) => current.settings[key] !== value)
         || pricing.deletes.some(key => current.settings[key] !== undefined)

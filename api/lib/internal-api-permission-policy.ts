@@ -17,6 +17,8 @@ const permissionRoutes: readonly PermissionRoute[] = [
   { methods: ['GET'], path: /^\/connections$/, permission: 'connections:read' },
   { methods: ['GET'], path: /^\/connections\/access-users$/, permission: 'connections:manage' },
   { methods: ['POST'], path: /^\/connections$/, permission: 'connections:manage', requiresAllConnections: true },
+  // 保存前の確認は新しい接続にも使うので、作成と同じく全接続を扱えるトークンに限る。
+  { methods: ['POST'], path: /^\/connections\/check$/, permission: 'connections:manage', requiresAllConnections: true },
   { methods: ['PUT'], path: /^\/connections\/[^/]+\/default$/, permission: 'connections:manage', requiresAllConnections: true },
   { methods: ['PUT'], path: /^\/connections\/[^/]+$/, permission: 'connections:manage' },
   { methods: ['DELETE'], path: /^\/connections\/[^/]+$/, permission: 'connections:delete' },

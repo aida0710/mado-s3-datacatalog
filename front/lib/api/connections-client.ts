@@ -1,6 +1,6 @@
 import { jsonRequestInit } from '@mado/design-system/http'
-import { Connection, ConnectionAccessUsers, ConnectionList, OkResult } from './types'
-import type { ConnectionCreateInput, ConnectionUpdateInput } from './types'
+import { Connection, ConnectionAccessUsers, ConnectionCheckResult, ConnectionList, OkResult } from './types'
+import type { ConnectionCheckInput, ConnectionCreateInput, ConnectionUpdateInput } from './types'
 import { API_BASE, requestApi } from './http'
 
 const connectionPath = (id: string) => `${API_BASE}/connections/${encodeURIComponent(id)}`
@@ -15,6 +15,9 @@ export const connectionsClient = {
 
   createConnection: (input: ConnectionCreateInput) =>
     requestApi(`${API_BASE}/connections`, Connection, jsonRequestInit('POST', input)),
+
+  checkConnection: (input: ConnectionCheckInput) =>
+    requestApi(`${API_BASE}/connections/check`, ConnectionCheckResult, jsonRequestInit('POST', input)),
 
   updateConnection: (id: string, input: ConnectionUpdateInput) =>
     requestApi(connectionPath(id), Connection, jsonRequestInit('PUT', input)),

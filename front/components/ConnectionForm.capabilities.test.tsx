@@ -6,7 +6,6 @@ import { ConnectionForm } from './ConnectionForm'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import type { Connection } from '../lib/api/types'
 import { api } from '../lib/api/client'
-import { itemAt } from '../tests/itemAt'
 
 const connection: Connection = {
   id: 'c1', name: 'primary', endpoint: 'https://s3.example.com/', region: 'auto',
@@ -22,21 +21,57 @@ const connection: Connection = {
 
 afterEach(() => vi.restoreAllMocks())
 
+/** 新しい接続の必須の欄を埋める。保存の前の接続の確認は、つながったことにしておく。 */
+async function fillRequiredFields() {
+  vi.spyOn(api, 'checkConnection').mockResolvedValue({ ok: true, bucketCount: 1 })
+  await userEvent.type(screen.getByRole('textbox', { name: '名前' }), 'new')
+  await userEvent.type(screen.getByRole('textbox', { name: 'エンドポイント' }), 'https://s3.example.com')
+  await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキー ID' }), 'AKIAEXAMPLE12345')
+  await userEvent.type(screen.getByLabelText(/^シークレットアクセスキー/), 'secret-value')
+}
+
 describe('ConnectionForm の権限トグル', () => {
   it('新規作成では全許可で送る', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     render(<ConnectionForm mode={{ kind: 'create', onSubmit }} onClose={() => {}} />)
 
-    await userEvent.type(screen.getByPlaceholderText('例: production'), 'new')
-    await userEvent.type(screen.getByPlaceholderText('https://s3.example.com'), 'https://s3.example.com')
-    // アクセスキー ID は placeholder もアクセシブル名も無い最後の textbox。
-    const inputs = screen.getAllByRole('textbox')
-    await userEvent.type(itemAt(inputs, inputs.length - 1), 'AKIAEXAMPLE12345')
-    await userEvent.type(document.querySelector('input[type="password"]')!, 'secret-value')
-
+    await fillRequiredFields()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(onSubmit).toHaveBeenNthCalledWith(1, expect.objectContaining({ capabilities: ALL_CAPABILITIES_ON }))
+  })
+
+  it('一覧を切ると、その下の操作もチェックを外して選べなくし、理由を出す', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<ConnectionForm mode={{ kind: 'edit', current: connection, onSubmit }} onClose={() => {}} />)
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'バケット / オブジェクトの一覧' }))
+    const download = screen.getByRole('checkbox', { name: 'ファイルのダウンロード' })
+    expect(download).toBeDisabled()
+    expect(download).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'スペクトログラムの表示' })).not.toBeChecked()
+    expect(screen.getAllByText('「バケット / オブジェクトの一覧」がオフのため使えません。').length).toBeGreaterThan(0)
+
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    // 見えているとおりに保存する (一覧が無いのにプレビューだけ通る状態を API に残さない)。
+    expect(onSubmit).toHaveBeenNthCalledWith(1, {
+      capabilities: {
+        list: false, preview: false, download: false, archive: false,
+        audioInfo: false, audioSpectrogram: false, readmeRead: false, readmeWrite: false,
+      },
+    })
+  })
+
+  it('一覧を切って戻すと、その下の操作は元の選択に戻る', async () => {
+    const restricted: Connection = { ...connection, capabilities: { ...ALL_CAPABILITIES_ON, download: false } }
+    render(<ConnectionForm mode={{ kind: 'edit', current: restricted, onSubmit: vi.fn() }} onClose={() => {}} />)
+
+    const list = screen.getByRole('checkbox', { name: 'バケット / オブジェクトの一覧' })
+    await userEvent.click(list)
+    await userEvent.click(list)
+    expect(screen.getByRole('checkbox', { name: 'ファイルのダウンロード' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'ファイルのプレビュー (テキスト / 画像 / 音声 / 動画)' })).toBeChecked()
   })
 
   it('編集では変えたトグルだけを差分で送る', async () => {
@@ -161,11 +196,63 @@ describe('ConnectionForm の権限トグル', () => {
     render(<ConnectionForm mode={{ kind: 'edit', current: tracked, onSubmit }} onClose={() => {}} />)
 
     await userEvent.click(screen.getByRole('checkbox', { name: '配下の走査を許可する' }))
+    expect(screen.getByRole('checkbox', { name: 'バケットのメトリクス集計を許可する' })).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: '全バケットの容量を定期計測する' })).not.toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
       scanEnabled: false,
+      capacityMetricsEnabled: false,
       capacityTracking: { enabled: false, intervalSeconds: 86400 },
     }))
+  })
+
+  it('走査を切って戻すと、計測と定期計測は元の選択に戻る', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const tracked: Connection = {
+      ...connection, capacityTracking: { enabled: true, intervalSeconds: 86400 },
+    }
+    render(<ConnectionForm mode={{ kind: 'edit', current: tracked, onSubmit }} onClose={() => {}} />)
+
+    const scan = screen.getByRole('checkbox', { name: '配下の走査を許可する' })
+    await userEvent.click(scan)
+    await userEvent.click(scan)
+    expect(screen.getByRole('checkbox', { name: 'バケットのメトリクス集計を許可する' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '全バケットの容量を定期計測する' })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({}))
+  })
+})
+
+describe('ConnectionForm の新しい接続の設定', () => {
+  it('走査・計測・一覧キャッシュを、編集と同じ項目で選んで作成で送る', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<ConnectionForm mode={{ kind: 'create', onSubmit }} onClose={() => {}} />)
+
+    await fillRequiredFields()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '走査のページサイズ' }), '250')
+    await userEvent.click(screen.getByRole('checkbox', { name: '全バケットの容量を定期計測する' }))
+    const ttl = screen.getByRole('spinbutton', { name: '一覧キャッシュの保持秒数' })
+    await userEvent.clear(ttl)
+    await userEvent.type(ttl, '600')
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      scanPageSize: 250,
+      listCacheTtlSec: 600,
+      capacityTracking: { enabled: true, intervalSeconds: 86400 },
+    }))
+  })
+
+  it('走査を切った新しい接続は、走査も計測も切って作る', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<ConnectionForm mode={{ kind: 'create', onSubmit }} onClose={() => {}} />)
+
+    await fillRequiredFields()
+    await userEvent.click(screen.getByRole('checkbox', { name: '配下の走査を許可する' }))
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit).toHaveBeenNthCalledWith(1, expect.objectContaining({ scanEnabled: false, capacityMetricsEnabled: false }))
   })
 })
