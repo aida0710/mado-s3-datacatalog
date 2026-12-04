@@ -11,6 +11,7 @@ import { api } from '../../lib/api/client'
 import type { CapacityPoint, CapacityPrefixSummary } from '../../lib/api/types'
 import { fmtSize, fmtCapacityDelta, fmtCount } from '../../lib/format'
 import { storageDirectoryHref } from '../../lib/route'
+import { ShareBar } from './ShareBar'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -167,19 +168,6 @@ function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days, 
         </tr>
       )}
     </>
-  )
-}
-
-function ShareBar({ share }: { share: number }) {
-  useLocale()
-  const percent = Math.min(100, Math.max(0, share * 100))
-  return (
-    <span className="capacity-share">
-      <span className="storage-meter" aria-hidden="true">
-        <span style={{ width: `${percent}%` }} />
-      </span>
-      <span className="mono">{percent.toFixed(1)}%</span>
-    </span>
   )
 }
 

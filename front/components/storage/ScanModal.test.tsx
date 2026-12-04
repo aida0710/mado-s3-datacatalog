@@ -107,6 +107,28 @@ describe('刷新後の表示', () => {
     expect(await screen.findByText('.tar')).toBeInTheDocument()
   })
 
+  // 行の合計が全体と合うように、サブディレクトリに入らない直下のファイルを行にする。
+  it('サブディレクトリの表に直下のファイルの行を足し、割合は全体を分母にする', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 1, status: 'done', result: RESULT, finishedAt: null,
+    })
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    const rootFiles = (await screen.findByText('直下のファイル')).closest('tr')!
+    expect(rootFiles).toHaveTextContent('234')
+    expect(rootFiles).toHaveTextContent('20.0%')
+    expect(screen.getByText('sub/').closest('tr')).toHaveTextContent('80.0%')
+  })
+
+  it('拡張子が上位に入りきらなければ、残りを 1 行にまとめる', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 1, status: 'done', finishedAt: null,
+      result: { ...RESULT, extensions: [{ ext: '.tar', objectCount: 1000, totalBytes: 4_500_000_000 }] },
+    })
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    const others = (await screen.findByText('そのほかの拡張子')).closest('tr')!
+    expect(others).toHaveTextContent('10.0%')
+  })
+
   it('件数とサイズを別々の見出しで出す', async () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: RESULT, finishedAt: null,

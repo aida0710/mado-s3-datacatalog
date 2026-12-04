@@ -13,10 +13,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { api } from '../../lib/api/client'
-import { ScanResult as ScanResultSchema, type ScanResult } from '../../lib/api/types'
+import { SCAN_CHILDREN_LIMIT, ScanResult as ScanResultSchema, type ScanResult } from '../../lib/api/types'
 import { fmtCacheAge, fmtCount, fmtSize } from '../../lib/format'
 import { Dialog } from '@mado/design-system/react'
 import { EstimatePanel } from './EstimatePanel'
+import { ShareBar } from './ShareBar'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -32,14 +33,31 @@ interface Props {
 
 const POLL_MS = 1000
 
-/** 内訳の表。棒はサイズ基準 (最大値を 100%)。件数より偏りが実務に効く。 */
-function Breakdown({ title, rows }: {
+interface BreakdownRow {
+  label: string
+  objectCount: number
+  totalBytes: number
+}
+
+/** 表に出した行に入らなかった分 (全体から行の合計を引いたもの)。無ければ null。 */
+function remainderRow(label: string, total: ScanResult, rows: BreakdownRow[]): BreakdownRow | null {
+  const totalBytes = total.totalBytes - rows.reduce((sum, row) => sum + row.totalBytes, 0)
+  const objectCount = total.objectCount - rows.reduce((sum, row) => sum + row.objectCount, 0)
+  if (totalBytes <= 0 && objectCount <= 0) return null
+  return { label, objectCount: Math.max(0, objectCount), totalBytes: Math.max(0, totalBytes) }
+}
+
+/** 内訳の表。棒と割合は全体のサイズを分母にする。行どうしで比べると、全体の一部しか無い行が満杯に見えるため。
+ *  行に入らなかった分を最後の行にまとめ、行の合計が全体と合うようにする。 */
+function Breakdown({ title, rows, remainder, totalBytes }: {
   title: string
-  rows: Array<{ label: string; objectCount: number; totalBytes: number }>
+  rows: BreakdownRow[]
+  remainder: BreakdownRow | null
+  totalBytes: number
 }) {
   useLocale()
   if (rows.length === 0) return null
-  const max = Math.max(...rows.map(r => r.totalBytes), 1)
+  const share = (row: BreakdownRow) => (totalBytes > 0 ? row.totalBytes / totalBytes : 0)
   return (
     <div className="table-scroll">
       <table className="scan-table">
@@ -48,7 +66,7 @@ function Breakdown({ title, rows }: {
             <th scope="col">{title}</th>
             <th scope="col" className="numeric scan-col-count">{translate('scanModal.count')}</th>
             <th scope="col" className="numeric scan-col-size">{translate('scanModal.size')}</th>
-            <th scope="col" className="scan-col-meter"><span className="sr-only">{translate('scanModal.shareOfTotalSize')}</span></th>
+            <th scope="col" className="scan-col-share">{translate('scanModal.share')}</th>
           </tr>
         </thead>
         <tbody>
@@ -57,16 +75,47 @@ function Breakdown({ title, rows }: {
               <td className="mono break-word">{r.label}</td>
               <td className="numeric mono">{fmtCount(r.objectCount)}</td>
               <td className="numeric mono nowrap">{fmtSize(r.totalBytes)}</td>
-              <td className="scan-col-meter">
-                <span className="storage-meter" aria-hidden="true">
-                  <span style={{ width: `${Math.max(1, (r.totalBytes / max) * 100)}%` }} />
-                </span>
-              </td>
+              <td className="scan-col-share"><ShareBar share={share(r)} /></td>
             </tr>
           ))}
+          {remainder && (
+            <tr>
+              <td className="muted">{remainder.label}</td>
+              <td className="numeric mono">{fmtCount(remainder.objectCount)}</td>
+              <td className="numeric mono nowrap">{fmtSize(remainder.totalBytes)}</td>
+              <td className="scan-col-share"><ShareBar share={share(remainder)} /></td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** 走査の結果の内訳 2 つ (サブディレクトリ・拡張子)。 */
+function ScanBreakdowns({ result }: { result: ScanResult }) {
+  useLocale()
+  const children = result.children.map(c => ({ label: c.name, objectCount: c.objectCount, totalBytes: c.totalBytes }))
+  const extensions = result.extensions.map(e => ({ label: e.ext, objectCount: e.objectCount, totalBytes: e.totalBytes }))
+  // 上限に満たなければサブディレクトリは全部入っているので、残りは直下のファイルだけ。
+  const childrenRemainderLabel = result.children.length < SCAN_CHILDREN_LIMIT
+    ? translate('scanModal.rootFiles')
+    : translate('scanModal.rootFilesAndOtherDirectories')
+  return (
+    <>
+      <Breakdown
+        title={translate('scanModal.subdirectories')}
+        rows={children}
+        remainder={remainderRow(childrenRemainderLabel, result, children)}
+        totalBytes={result.totalBytes}
+      />
+      <Breakdown
+        title={translate('scanModal.extensions')}
+        rows={extensions}
+        remainder={remainderRow(translate('scanModal.otherExtensions'), result, extensions)}
+        totalBytes={result.totalBytes}
+      />
+    </>
   )
 }
 
@@ -269,18 +318,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
                   <p className="notice warning">
                     {translate('scanModal.partialAfterCounting', { value0: fmtCount(result.objectCount) })}</p>
                 )}
-                <Breakdown
-                  title={translate('scanModal.subdirectories')}
-                  rows={result.children.map(c => ({
-                    label: c.name, objectCount: c.objectCount, totalBytes: c.totalBytes,
-                  }))}
-                />
-                <Breakdown
-                  title={translate('scanModal.extensions')}
-                  rows={result.extensions.map(e => ({
-                    label: e.ext, objectCount: e.objectCount, totalBytes: e.totalBytes,
-                  }))}
-                />
+                <ScanBreakdowns result={result} />
               </>
             )}
 

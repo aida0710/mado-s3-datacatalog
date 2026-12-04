@@ -608,7 +608,7 @@ tr.selected .storage-meter {
 .scan-table .scan-col-size {
   width: 112px;
 }
-.scan-table .scan-col-meter {
+.scan-table .scan-col-share {
   width: 30%;
 }
 .scan-dialog-status {
@@ -1139,15 +1139,16 @@ tr.est-detail:hover > td {
 .capacity-col-share {
   width: 22%;
 }
-.capacity-share {
+/* 割合の棒と百分率 (ShareBar)。配下の集計の内訳の表でも使う。 */
+.share-bar {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.capacity-share > .storage-meter {
+.share-bar > .storage-meter {
   flex: 1;
 }
-.capacity-share > .mono {
+.share-bar > .mono {
   width: 3.5em;
   color: var(--muted);
   text-align: right;
@@ -1237,7 +1238,7 @@ tr.capacity-trend-row:hover > td {
     margin-left: 0;
   }
   /* 名前の列を残すため、割合の棒は省く (件数とサイズの数字は残る)。 */
-  .scan-table .scan-col-meter {
+  .scan-table .scan-col-share {
     display: none;
   }
   .scan-table .scan-col-count {

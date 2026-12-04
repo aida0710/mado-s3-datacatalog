@@ -1,6 +1,8 @@
 // ディレクトリ走査の集計 (spec: 2026-08-18-directory-scan-design.md)。
 // S3 を知らない純ロジック。ページングは scan-handler.ts が持つ。
 
+import { SCAN_CHILDREN_LIMIT } from '../shared/schemas/jobs.js'
+
 export interface ScanEntry {
   key: string
   size: number
@@ -17,8 +19,8 @@ export interface ScanResult {
   partial: boolean
 }
 
-/** 直下のサブディレクトリ別の内訳に残す件数。容量メトリクスのディレクトリ別の値もこの件数まで。 */
-export const SCAN_CHILDREN_LIMIT = 50
+// 容量メトリクスのディレクトリ別の値もこの件数まで。画面も読むので件数は共有のスキーマに置く。
+export { SCAN_CHILDREN_LIMIT }
 const EXTENSIONS_LIMIT = 10
 
 // 最後のドット以降を取ると .tar.gz が .gz になってしまうので、
