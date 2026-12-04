@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@mado/design-system/http'
@@ -20,6 +20,10 @@ vi.mock('./PreviewVideo', () => ({
   PreviewVideo: ({ entryPath }: { entryPath?: string }) => (
     <div data-testid="preview-video">video:{entryPath}</div>
   ),
+}))
+// 画像の本文は ImageView が自分で取得する。
+vi.mock('../lib/api/http', () => ({
+  fetchApiResponse: vi.fn(async () => ({ blob: async () => new Blob([new Uint8Array(2048)], { type: 'image/png' }) })),
 }))
 vi.mock('./PreviewAudio', () => ({
   PreviewAudio: ({ entryPath }: { entryPath?: string }) => (
@@ -239,5 +243,19 @@ describe('TarEntryModal - 無いエントリ', () => {
     renderEntry('./notes.txt')
     expect(await screen.findByText('サーバーに接続できませんでした。')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
+  })
+})
+
+describe('TarEntryModal - 画像', () => {
+  it('画像のエントリは帯に大きさを出し、押すとエントリのダイアログの上に原寸のダイアログを重ねる', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:entry-image')
+    URL.revokeObjectURL = vi.fn()
+    renderEntry('figures/plot.png')
+    expect(await screen.findByText('2.0 KiB')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'plot.pngを原寸で見る' }))
+    const dialogs = screen.getAllByRole('dialog')
+    expect(dialogs).toHaveLength(2)
+    expect(within(dialogs[1]!).getByRole('heading', { name: 'plot.png' })).toBeInTheDocument()
   })
 })

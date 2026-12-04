@@ -556,3 +556,11 @@
       'wave wave';
   }
 }
+/* 原寸のダイアログも、スマホ幅ではほかのダイアログ (fullscreen-on-narrow) と同じく画面いっぱいにする。
+   上の幅と高さの指定のほうが詳細度が高いので、ここで同じ値に戻す。 */
+@media (width < 640px) {
+  .dialog.image-actual-size-dialog[open] {
+    width: 100vw;
+    height: 100dvh;
+  }
+}
