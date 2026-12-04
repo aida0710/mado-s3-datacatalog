@@ -16,7 +16,7 @@ function CurrentLocation() {
 describe('画面URL', () => {
   it.each(['/access', '/access/users', '/access/tokens', '/unknown'])('%sを開くと転送せず見つからない旨を表示する', path => {
     render(<MemoryRouter initialEntries={[path]}><App /><CurrentLocation /></MemoryRouter>)
-    expect(screen.getByText('見つかりません')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ページが見つかりません' })).toBeInTheDocument()
     expect(screen.getByLabelText('location')).toHaveTextContent(path)
     expect(screen.queryByText('Settings content')).not.toBeInTheDocument()
   })
@@ -29,7 +29,7 @@ describe('画面URL', () => {
 
   it('メモの編集画面だった/edit-noteは見つからない旨を表示する', () => {
     render(<MemoryRouter initialEntries={['/edit-note']}><App /></MemoryRouter>)
-    expect(screen.getByText('見つかりません')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ページが見つかりません' })).toBeInTheDocument()
   })
 
   it('現行のAccess URLを開くとSettingsを表示する', () => {

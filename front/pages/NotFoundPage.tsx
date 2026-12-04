@@ -1,7 +1,44 @@
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { decodePathForDisplay } from '../lib/route'
+import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
+import '../styles/notFound.css'
 
+/**
+ * 存在しない URL を開いたときの画面。古いリンクや打ち間違いで来た人が次に進めるよう、
+ * 開こうとしたパスと、戻る先のボタンを出す。存在しない接続の画面 (StoragePage) と同じ形にする。
+ *
+ * Settings の中 (SettingsPage・AdminPage の Routes) でも使う。そのときは Settings の見出しとタブの
+ * 下に出るので、戻る先も Settings のトップにする。呼び出し側は場所を渡さないので、URL で見分ける。
+ */
 export default function NotFoundPage() {
   useLocale()
-  return <p className="state-message">{translate('labels.notFound')}</p>
+  const location = useLocation()
+  const navigate = useNavigate()
+  const isInSettings = location.pathname === '/settings' || location.pathname.startsWith('/settings/')
+  // URL を直に開いたとき (履歴の最初) は、戻る先がこのアプリの外になるので「戻る」を出さない。
+  const hasPreviousPage = location.key !== 'default'
+
+  return (
+    <div className="empty-state">
+      <h2>{translate('notFoundPage.pageNotFound')}</h2>
+      <p>
+        <TranslatedMessage
+          message="notFoundPage.noPageAtPath"
+          values={{ value0: <code className="not-found-path">{decodePathForDisplay(location.pathname + location.search)}</code> }}
+        />
+      </p>
+      <div className="not-found-actions">
+        <Link className="button primary" to={isInSettings ? '/settings' : '/storage'}>
+          {translate(isInSettings ? 'notFoundPage.goToSettingsTop' : 'notFoundPage.goToStorageTop')}
+        </Link>
+        {hasPreviousPage && (
+          <button type="button" className="button" onClick={() => navigate(-1)}>
+            {translate('notFoundPage.goBack')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }

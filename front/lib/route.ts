@@ -129,6 +129,15 @@ export function tarEntryWebUrl({ connectionId, bucket, tarKey, entryPath }: {
   )
 }
 
+// 画面に出すために URL のパスの %xx を読める文字に戻す。壊れた %xx を含むものはそのまま返す。
+export function decodePathForDisplay(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
 // サイト内の絶対パス (`/storage/...` や `/api/internal/...`) を、そのまま人に送れる
 // 完全な URL にする。
 //

@@ -89,7 +89,7 @@ describe('AdminPage', () => {
   it.each(['/settings/access/service-accounts', '/settings/access/unknown'])('%sを開くと転送せず見つからない旨を表示する', path => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
     renderAccessPage(path)
-    expect(screen.getByText('見つかりません')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ページが見つかりません' })).toBeInTheDocument()
     expect(screen.getByLabelText('location')).toHaveTextContent(path)
     expect(fetchMock).not.toHaveBeenCalled()
   })

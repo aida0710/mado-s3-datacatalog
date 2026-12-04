@@ -2,7 +2,7 @@
 
 import type { z } from 'zod'
 import type { StorageList } from './api/types'
-import { fileLinkToDirRedirect, parseS3Path, storageDirectoryHref, storagePathFromWebUrl } from './route'
+import { decodePathForDisplay, fileLinkToDirRedirect, parseS3Path, storageDirectoryHref, storagePathFromWebUrl } from './route'
 
 export type S3PathInput =
   | { kind: 'empty' }
@@ -48,7 +48,7 @@ export function findOpenTarget({ connectionId, input, listing, listingFailed }: 
   listing: S3PathListing | null
   listingFailed: boolean
 }): OpenTarget | null {
-  if (input.kind === 'webUrl') return { href: input.path, label: decodeForDisplay(input.path) }
+  if (input.kind === 'webUrl') return { href: input.path, label: decodePathForDisplay(input.path) }
   if (input.kind !== 's3' || listingFailed) return null
   const { bucket, prefix } = input
   if (prefix === '' || prefix.endsWith('/')) {
@@ -60,13 +60,4 @@ export function findOpenTarget({ connectionId, input, listing, listingFailed }: 
   const file = listing.data.files.find(entry => entry.key === prefix)
   if (file) return { href: fileLinkToDirRedirect(connectionId, bucket, file.key), label: `${bucket}/${file.key}` }
   return null
-}
-
-// URL の %xx を読める文字に戻す。壊れた %xx を含む URL は、貼られたまま出す。
-function decodeForDisplay(path: string): string {
-  try {
-    return decodeURIComponent(path)
-  } catch {
-    return path
-  }
 }
