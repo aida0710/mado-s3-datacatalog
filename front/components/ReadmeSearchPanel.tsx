@@ -76,6 +76,7 @@ export function ReadmeSearchPanel({ connectionId }: Props) {
   const [state, dispatch] = useReducer(reducer, initial)
   const { q, hits, loading, error } = state
   const inputId = useId()
+  const helpId = useId()
   const trimmedQuery = q.trim()
 
   const debounceRef = useRef<number | null>(null)
@@ -129,15 +130,15 @@ export function ReadmeSearchPanel({ connectionId }: Props) {
           id={inputId}
           type="search"
           placeholder={translate('readmeSearchPanel.wordsInTheContent')}
+          aria-describedby={helpId}
           value={q}
           onChange={e => onChangeQ(e.target.value)}
         />
         {loading && <span className="muted nowrap">{translate('common.searching')}</span>}
       </div>
 
-      {trimmedQuery.length > 0 && trimmedQuery.length < MIN_QUERY_LENGTH && (
-        <p className="muted readme-search__message">{translate('readmeSearchPanel.typeAtLeast2Characters')}</p>
-      )}
+      {/* 検索の決まりは placeholder に書かない。打ち始めると消え、狭い画面では途中で切れて読めない。 */}
+      <p id={helpId} className="muted readme-search__message">{translate('readmeSearchPanel.searchHelp')}</p>
 
       {error && <p className="notice error">{localizeMessage(error)}</p>}
 
