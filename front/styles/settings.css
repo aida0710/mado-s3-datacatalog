@@ -447,9 +447,38 @@ td.row-actions .row-actions__buttons {
   color: var(--text);
   font-weight: 500;
 }
+/* 監査ログの絞り込み: 広い画面では一行に並べ、狭い画面では折り返す。 */
+.audit-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.audit-filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audit-toolbar {
+  justify-content: space-between;
+}
+.audit-toolbar__note {
+  margin: 0;
+}
 /* 監査ログ: 名前は一行に収め、対象と詳細の側で折り返す。 */
 .audit-label {
   white-space: nowrap;
+}
+/* 狭い画面の操作の列: 操作の下に、何についての操作かを小さく出す。 */
+.audit-action {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.audit-action__target {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .audit-change {
   display: flex;
