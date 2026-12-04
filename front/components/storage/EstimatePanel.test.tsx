@@ -38,6 +38,7 @@ function estimate(candidates: TransferCandidate[], over: Partial<TransferEstimat
     scan: {
       objectCount: 137_757,
       totalBytes: 40 * 1024 * GIB,
+      partial: false,
       scannedAt: '2026-08-22T01:00:00Z',
     },
     catalog: {
@@ -88,6 +89,22 @@ describe('EstimatePanel', () => {
     expect(screen.getByText('$1,043')).toBeInTheDocument()
     expect(screen.getByText('18〜27 時間')).toBeInTheDocument()
     expect(screen.getByText('13〜20 時間')).toBeInTheDocument()
+  })
+
+  it('途中までの走査なら、表の上に何件までの集計かを断る', async () => {
+    const partial = estimate([candidate()])
+    vi.mocked(api.estimate).mockResolvedValue({ ...partial, scan: { ...partial.scan, partial: true } })
+    renderPanel()
+    expect(await screen.findByText(/走査が137,757件まで数えたところで失敗したため/)).toBeInTheDocument()
+    expect(screen.getByText('archive-s3')).toBeInTheDocument()
+  })
+
+  it('配下が空なら候補の表を出さない', async () => {
+    const empty = estimate([candidate()])
+    vi.mocked(api.estimate).mockResolvedValue({ ...empty, scan: { ...empty.scan, objectCount: 0, totalBytes: 0 } })
+    renderPanel()
+    expect(await screen.findByText('配下にオブジェクトが無いため、見積もるものがありません。')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('走査していなければ走査へ誘導する', async () => {

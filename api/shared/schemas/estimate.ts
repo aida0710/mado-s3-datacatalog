@@ -62,6 +62,8 @@ export const TransferEstimate = z.object({
   scan: z.object({
     objectCount: z.number(),
     totalBytes: z.number(),
+    /** 走査が途中で失敗し、そこまでに数えた分だけで見積もっている。 */
+    partial: z.boolean(),
     scannedAt: z.string().nullable(),
   }),
   catalog: z.object({

@@ -246,6 +246,11 @@ export function EstimatePanel({ connectionId, bucket, prefix, onNeedScan }: Prop
   const { source, scan, catalog } = state.data
   const avg = scan.objectCount > 0 ? scan.totalBytes / scan.objectCount : 0
 
+  // 配下が空なら、どの移動先も 0 秒・$0 になるだけで比べるものが無い。
+  if (scan.objectCount === 0) {
+    return <p className="state-message">{translate('estimatePanel.nothingToEstimate')}</p>
+  }
+
   return (
     <div>
       <div className="est-summary">
@@ -259,6 +264,11 @@ export function EstimatePanel({ connectionId, bucket, prefix, onNeedScan }: Prop
           {source.provider !== 'aws' && translate('common.parenthetical', { value0: PROVIDER_LABELS[source.provider] })}
         </span>
       </div>
+
+      {scan.partial && (
+        <p className="notice warning">
+          {translate('estimatePanel.estimatedFromPartialScan', { value0: fmtCount(scan.objectCount) })}</p>
+      )}
 
       <div className="table-scroll">
         <table className="est-table">

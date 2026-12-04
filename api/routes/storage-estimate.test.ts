@@ -40,7 +40,7 @@ interface Candidate {
 
 interface EstimateBody {
   source: { connectionId: string; name: string; provider: string }
-  scan: { objectCount: number; totalBytes: number; scannedAt: string | null }
+  scan: { objectCount: number; totalBytes: number; partial: boolean; scannedAt: string | null }
   catalog: { asOf: string; stale: boolean; source: 'bundled' | 'fetched'; fetchedAt: string | null }
   candidates: Candidate[]
 }
@@ -70,13 +70,13 @@ async function addConnection(
 /** 完了済みの走査ジョブを 1 本置く。 */
 async function addScan(
   connectionId: string, bucket: string, prefix: string,
-  result: { objectCount: number; totalBytes: number },
+  result: { objectCount: number; totalBytes: number; partial?: boolean },
 ): Promise<void> {
   const id = await store.enqueue(SCAN_KIND, scanDedupKey(connectionId, bucket, prefix), {
     connectionId, bucket, prefix,
   })
   await store.claim()
-  await store.finish(id, { ...result, children: [], extensions: [], partial: false })
+  await store.finish(id, { partial: false, ...result, children: [], extensions: [] })
 }
 
 /** pricing_cache に取得済みカタログを置く。中身は同梱と同じで、日時だけ指定する。 */
@@ -141,6 +141,15 @@ describe('GET /storage/:connectionId/estimate', () => {
     expect(body.scan.scannedAt).not.toBeNull()
     expect(body.candidates).toHaveLength(2)
     expect(body.candidates.map(c => c.name).sort()).toEqual(['archive-s3', 'onprem-s3'])
+  })
+
+  it('途中までの走査なら、見積もりの走査の欄に partial を付けて返す', async () => {
+    const source = 'src'.padEnd(10, '0')
+    await addConnection(source, 'onprem-s3', 'https://storage-a.lan:9000')
+    await addScan(source, 'b', 'd/', { objectCount: 1000, totalBytes: 100 * GIB, partial: true })
+
+    const body = await (await get(source)).json() as EstimateBody
+    expect(body.scan).toMatchObject({ objectCount: 1000, partial: true })
   })
 
   it('転送候補から非許可のホワイトリスト接続を除外する', async () => {

@@ -267,7 +267,7 @@ export function ScanModal({ connectionId, bucket, prefix, onClose, onResult }: P
               <>
                 {result.partial && (
                   <p className="notice warning">
-                    {translate('scanModal.anErrorOccurredDuringTheScanTheSummary')}</p>
+                    {translate('scanModal.partialAfterCounting', { value0: fmtCount(result.objectCount) })}</p>
                 )}
                 <Breakdown
                   title={translate('scanModal.subdirectories')}

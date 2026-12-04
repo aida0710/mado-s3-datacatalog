@@ -74,12 +74,27 @@ describe('ScanModal', () => {
     expect(api.cancelJob).toHaveBeenCalledWith(9)
   })
 
-  it('partial なら断りを出す', async () => {
+  it('partial なら、何件まで数えたかを添えて断りを出す', async () => {
     mock(api.latestScan).mockResolvedValue({
       id: 1, status: 'done', result: { ...RESULT, partial: true }, finishedAt: null,
     })
     render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
-    expect(await screen.findByText(/集計は途中まで/)).toBeInTheDocument()
+    expect(await screen.findByText('1,234件まで数えたところでエラーが出たため、集計は途中までです。')).toBeInTheDocument()
+  })
+
+  // 1 件も数えずに失敗した走査は、API がジョブの失敗にする。0 件の結果として見せない。
+  it('走査が失敗したら API の文をそのまま出し、0 件の結果は出さない', async () => {
+    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.startScan).mockResolvedValue({ jobId: 9 })
+    mock(api.getJob).mockResolvedValue({
+      id: 9, status: 'error', result: null,
+      error: 'the scan stopped before counting any object: storage service error',
+    })
+    const user = userEvent.setup()
+    render(<ScanModal connectionId="c1" bucket="b1" prefix="p/" onClose={() => {}} />)
+    await user.click(await screen.findByRole('button', { name: '走査する' }))
+    expect(await screen.findByText('the scan stopped before counting any object: storage service error')).toBeInTheDocument()
+    expect(screen.queryByText('オブジェクト')).toBeNull()
   })
 })
 

@@ -21,11 +21,12 @@ import { apiError } from '../lib/api-error.js'
 // そのため接続ごとの権限ガードも通さない (lib/storage-capability-routes.ts の対応表に載せない) —
 // list 権限すら不要で、権限を全部落とした接続でも見積もりの候補にはなる。
 
-// 走査結果のうち見積もりが使うのは 2 つだけ。内訳 (children / extensions) は
+// 走査結果のうち見積もりが使うのは件数・合計と、途中までの集計か。内訳 (children / extensions) は
 // 読まないので、形の検証も最小限にする。
 const ScanShape = z.object({
   objectCount: z.number().nonnegative(),
   totalBytes: z.number().nonnegative(),
+  partial: z.boolean(),
 })
 
 interface ConnRow {
@@ -121,6 +122,8 @@ export function mountStorageEstimateRoutes(app: Hono, deps: StorageEstimateDeps)
       scan: {
         objectCount: scan.data.objectCount,
         totalBytes: scan.data.totalBytes,
+        // 途中までの集計なら、費用も所要時間も実際より少なく出る。画面はこれを見て断りを出す。
+        partial: scan.data.partial,
         scannedAt: job.finishedAt,
       },
       catalog: {
