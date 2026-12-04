@@ -125,8 +125,9 @@ export function TagSearchView({ connectionId }: Props) {
   const locations = hits === null ? null
     : groupHitsByLocation(hits).filter(location => scope === null || isInScope(location, scope))
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
-  // 取り込みは割り当てを足し (tags:write)、置き換えでは外す。足りないタグも作る (どちらも tags:write)。
-  const canImport = useHasPermission('tags:write')
+  // 割り当ての取り込み (割り当てを足し、足りないタグを作る) とタグの作成は tags:write。置き換えで外すのは tags:delete だが、
+  // ユーザーのロールはどちらも content:write でまとめて持つので、置き換えだけを分けて隠さない。
+  const canWriteTags = useHasPermission('tags:write')
   // 選んだタグを先頭に寄せる。タグが多いとチップが何行にも折り返し、何で絞っているかが見えなくなるため。
   const chipTags = [...allTags.filter(tag => selected.has(tag.id)), ...allTags.filter(tag => !selected.has(tag.id))]
 
@@ -284,7 +285,7 @@ export function TagSearchView({ connectionId }: Props) {
           <ImportExportButtons
             what={translate('tagSearchView.tagAssignments')}
             onExport={() => { void handleExport() }}
-            onImport={canImport ? handleImport : undefined}
+            onImport={canWriteTags ? handleImport : undefined}
             // 中身を確かめるには対象の一覧を読むので、ここでは種類だけを確かめ、件数は出さない。
             inspectFile={data => { readTagAssignmentsExport(data); return null }}
             onResult={setImportResult}
@@ -365,7 +366,7 @@ export function TagSearchView({ connectionId }: Props) {
       {allTags.length === 0 ? (
         <p className="state-message">
           {/* タグを作れない人には、自分では作れない Settings へ案内しない。 */}
-          {canImport
+          {canWriteTags
             ? <span><TranslatedMessage message="common.createTagsInSettings" values={{ value0: <Link to="/settings/features">{translate('section.settings')}</Link> }} /></span>
             : translate('common.noTagsYet')}
         </p>
