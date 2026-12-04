@@ -198,6 +198,8 @@ tr.selected .storage-meter {
   align-items: flex-start;
   gap: 2px;
 }
+/* 入りきらない値 (長い URL) は先頭を「…」にして末尾を残す。どのファイルの URL かは末尾で分かるため。
+   右から左の向きにすると省略が左端に付く。中身は CopyMenu.tsx が dir="ltr" で包み、左から右に描く。 */
 .copy-menu-value {
   display: block;
   max-width: 100%;
@@ -207,6 +209,8 @@ tr.selected .storage-meter {
   font-size: var(--font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl;
+  text-align: left;
 }
 /* コピーした結果の吹き出し。地と文字を反転させ、どちらのテーマでも目に入るようにする。
    popover の既定の枠と位置 (inset: 0) は外し、CopyMenu.tsx が書く right と top / bottom で置く。 */
@@ -544,7 +548,13 @@ tr.selected .storage-meter {
 .entry-row-directory {
   cursor: pointer;
 }
-.entry-row-file:focus-visible {
+/* 接続の権限でプレビューできないファイルの行は、押しても開かない。 */
+.entry-row-file.no-preview {
+  cursor: default;
+}
+/* 行は ↑↓ で移る止まり先 (EntryTable)。今の行に枠を出す。 */
+.entry-row-file:focus-visible,
+.entry-row-directory:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

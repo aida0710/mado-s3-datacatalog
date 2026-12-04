@@ -37,7 +37,7 @@ describe('EntryTable タグ', () => {
     expect(screen.getByText('重要')).toBeInTheDocument()
   })
 
-  it('⋯ メニューの「タグを編集」で TagPicker が開き、トグルすると onTagsChange が呼ばれる', async () => {
+  it('⋯ メニューの「タグを付ける」で TagPicker が開き、トグルすると onTagsChange が呼ばれる', async () => {
     vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
     const onTagsChange = vi.fn()
     render(
@@ -52,8 +52,8 @@ describe('EntryTable タグ', () => {
         />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'アクション' }))
-    fireEvent.click(screen.getByText('タグを編集'))
+    fireEvent.click(screen.getByRole('button', { name: 'notes.txtのアクション' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'タグを付ける' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '重要' }))
     await Promise.resolve()
     await Promise.resolve()

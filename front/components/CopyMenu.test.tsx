@@ -156,3 +156,102 @@ describe('CopyMenu - 横方向の画面内収め', () => {
     expect(parseFloat(menu.style.width)).toBe(MENU_MIN_WIDTH)
   })
 })
+
+// 上部バーのユーザーメニュー (デザインシステムの UserMenu) と同じキーボード操作。
+describe('CopyMenu - キーボードで開いて項目を移る', () => {
+  const items: MenuItem[] = [
+    { kind: 'action', label: 'ピン留め', onSelect: () => {} },
+    { kind: 'copy', label: 'Web URL をコピー', value: 'http://x/w' },
+    { kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' },
+  ]
+
+  it('Enter で開くと最初の項目へ移り、↓ ↑ Home End で項目を移る', async () => {
+    const user = userEvent.setup()
+    render(<CopyMenu items={items} />)
+    screen.getByRole('button', { name: 'アクション' }).focus()
+    await user.keyboard('{Enter}')
+    const menuItems = screen.getAllByRole('menuitem')
+    expect(menuItems[0]).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(menuItems[1]).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(menuItems[2]).toHaveFocus()
+    // 端では反対側へ回り込む (ユーザーメニューと同じ)。
+    await user.keyboard('{ArrowDown}')
+    expect(menuItems[0]).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(menuItems[2]).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(menuItems[0]).toHaveFocus()
+  })
+
+  it('閉じたトリガーで ↓ を押すと最初の項目、↑ を押すと最後の項目を選んで開く', async () => {
+    const user = userEvent.setup()
+    render(<CopyMenu items={items} />)
+    const trigger = screen.getByRole('button', { name: 'アクション' })
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'ピン留め' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toHaveFocus()
+  })
+
+  it('項目の中で Escape を押すとメニューを閉じてトリガーへ戻り、先に待っていた Escape の受け手には止めた印を付ける', async () => {
+    const user = userEvent.setup()
+    // メニューより先に document で Escape を待つ受け手 (開いているプレビューのドロワー)。
+    const earlierListener = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+    document.addEventListener('keydown', earlierListener)
+    render(<CopyMenu items={items} />)
+    const trigger = screen.getByRole('button', { name: 'アクション' })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('{Escape}')
+    document.removeEventListener('keydown', earlierListener)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    expect(earlierListener).toHaveLastReturnedWith(true)
+  })
+
+  it('Tab でメニューを閉じ、次の要素へ進む', async () => {
+    const user = userEvent.setup()
+    render(<><CopyMenu items={items} /><button type="button">次のボタン</button></>)
+    screen.getByRole('button', { name: 'アクション' }).focus()
+    await user.keyboard('{Enter}')
+    await user.tab()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次のボタン' })).toHaveFocus()
+  })
+
+  it('項目を選ぶとメニューを閉じてトリガーへフォーカスを戻す', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(<CopyMenu items={[{ kind: 'action', label: 'ピン留め', onSelect }]} />)
+    const trigger = screen.getByRole('button', { name: 'アクション' })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('マウスで開いたときはトリガーにフォーカスを残す', async () => {
+    const user = userEvent.setup()
+    render(<CopyMenu items={items} />)
+    const trigger = screen.getByRole('button', { name: 'アクション' })
+    await user.click(trigger)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+})
+
+describe('CopyMenu - コピーしたあとの吹き出し', () => {
+  it('コピーが済んだら、項目の名前ではなく「コピーしました」と出す', async () => {
+    const user = userEvent.setup()
+    render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' }]} />)
+    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
+    expect(await screen.findByRole('status')).toHaveTextContent('コピーしました')
+  })
+})

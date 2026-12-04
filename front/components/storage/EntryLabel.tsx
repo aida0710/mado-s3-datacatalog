@@ -18,7 +18,10 @@ interface Props {
   /** 現ディレクトリ基準で末尾だけにした名前。 */
   tail: string
   tags: Tag[]
-  /** ディレクトリはリンク (中クリックや新しいタブで開けるよう本物の <a>)。 */
+  /**
+   * ディレクトリはリンク (中クリックや新しいタブで開けるよう本物の <a>)。キーボードでは行が止まり先で、
+   * 行で Enter を押して開くので、リンクは Tab で止めない。
+   */
   href?: string
   /** ファイルの種類のアイコンを決めるためのキー。 */
   fileKey?: string
@@ -37,7 +40,7 @@ export function EntryLabel({ kind, tail, tags, href, fileKey }: Props) {
   return (
     <div className="entry-name">
       {href
-        ? <Link to={href} className="entry-name-main">{name}</Link>
+        ? <Link to={href} className="entry-name-main" tabIndex={-1}>{name}</Link>
         : <span className="entry-name-main">{name}</span>}
       {tags.length > 0 && (
         <span className="badge-group">

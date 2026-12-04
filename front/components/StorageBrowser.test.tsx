@@ -307,7 +307,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     await screen.findByRole('link', { name: /jp\// })
 
     // 行は 1 件 (dir のみ)。CopyMenu の trigger ボタンを開く
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: 'jp/のアクション' }))
 
     // Web URL 項目 (jsdom の origin は http://localhost なので
     // dirWebUrl は http://localhost/storage/... になる)

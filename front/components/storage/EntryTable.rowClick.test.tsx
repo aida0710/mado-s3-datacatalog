@@ -45,7 +45,7 @@ describe('EntryTable 行を押したとき', () => {
 
   it('ディレクトリの行の操作のメニューを押しても、ディレクトリは開かない', () => {
     setup({ dirs: ['audio/'] })
-    fireEvent.click(screen.getByRole('button', { name: 'アクション' }))
+    fireEvent.click(screen.getByRole('button', { name: 'audio/のアクション' }))
     expect(screen.getByTestId('location').textContent).toBe('/storage/c/b/')
   })
 

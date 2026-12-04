@@ -487,6 +487,7 @@ export const japaneseMessages = {
   "connectionsPage.setAsDefault": "デフォルトにする",
   "connectionsPage.usersAllowed": "{value0}人を許可",
   "copyMenu.actions": "アクション",
+  "copyMenu.actionsFor": "{value0}のアクション",
   "copyablePath.copyPath": "パスをコピー: {value0}",
   "deleteConfirmDialog.deleting": "削除中…",
   "editorShell.browseFiles": "ファイル参照",
