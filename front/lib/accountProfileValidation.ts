@@ -5,9 +5,10 @@ import type { PlainMessageKey } from '../i18n/plainMessageKey'
 
 /**
  * ユーザー ID の規則。API と Access の入力欄 (pattern 属性) と同じ文字列から作り、写しを持たない。
- * pattern 属性と同じく、全体に一致させ、v フラグで読む。
+ * pattern 属性と同じく全体に一致させる。v フラグは読めないブラウザがあり、読み込んだ時点で投げて画面ごと止まるので、
+ * 同じ文字列を読める u フラグで読む。
  */
-const USERNAME_RULE = new RegExp(`^(?:${USERNAME_PATTERN})$`, 'v')
+const USERNAME_RULE = new RegExp(`^(?:${USERNAME_PATTERN})$`, 'u')
 
 export interface AccountProfileInput {
   displayName: string
