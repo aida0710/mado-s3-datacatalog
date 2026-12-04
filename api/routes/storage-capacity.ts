@@ -2,7 +2,7 @@ import type { Hono } from 'hono'
 import { z } from 'zod'
 import type { CapacityStore } from '../lib/capacity-store.js'
 import type { ConnectionConfig } from '../storage.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
 import type { Pools } from '../db.js'
 import { PRICING_SETTING_KEYS } from '../lib/pricing.js'
 import type { JobStore } from '../lib/jobs.js'
@@ -21,6 +21,8 @@ export interface StorageCapacityDeps {
   jobs: Pick<JobStore, 'enqueueWithResult'>
   getConnectionConfig: (connectionId: string) => Promise<ConnectionConfig>
   listBuckets: (connectionId: string) => Promise<string[]>
+  /** 監査の対象に出す接続の名前 (lib/audit-targets.ts の readConnectionName)。 */
+  readConnectionName: (connectionId: string) => Promise<string>
   pools?: Pools
 }
 
@@ -67,6 +69,7 @@ export function mountStorageCapacityRoutes(app: Hono, deps: StorageCapacityDeps)
     const buckets = await deps.listBuckets(connectionId)
     const jobs = await enqueueCapacityScans({ capacity: deps.store, jobs: deps.jobs }, connectionId, buckets)
     if (jobs.every(job => !job.created)) markAuditNoChange(c)
+    else describeAuditActivity(c, { target: { displayName: await deps.readConnectionName(connectionId) } })
     return c.json({ jobs: jobs.map(({ bucket, jobId }) => ({ bucket, jobId })) })
   })
 }

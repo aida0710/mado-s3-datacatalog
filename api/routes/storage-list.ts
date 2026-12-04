@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-s3'
 import type { Hono } from 'hono'
 import { z } from 'zod'
-import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
+import { rejectImpossibleBucketName, resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import type { ConnectionConfig } from '../storage.js'
 import { cacheKey, LIST_CACHE_TTL_MS, type CacheScope, type ResponseCache } from '../lib/storage-cache.js'
 import { SharedRequests } from '../lib/shared-requests.js'
@@ -14,7 +14,6 @@ import { getRequestPrincipal } from '../lib/rbac.js'
 import { principalOwnerKey } from '../lib/principal-actor.js'
 import { apiError } from '../lib/api-error.js'
 import { decodePageCursor, encodePageCursor } from '../lib/page-cursor.js'
-import { isPossibleBucketName } from '../shared/bucket-name.js'
 
 export interface StorageListDeps {
   getStorage: GetStorage
@@ -148,11 +147,8 @@ export function mountStorageListRoutes(app: Hono, deps: StorageListDeps): void {
     const storage = r
     const bucket = c.req.query('bucket')
     if (!bucket) return c.json(apiError('invalid_request', 'bucket is required'), 400)
-    // URL を貼ったときの `http:` のような、どの実装でもバケット名にならない文字列は S3 に送らない。
-    // 送ると S3 の 400 が 500 (storage request failed) になり、何が悪いのか分からない。
-    if (!isPossibleBucketName(bucket)) {
-      return c.json(apiError('invalid_request', `invalid bucket name ${JSON.stringify(bucket)}: bucket names cannot contain spaces or any of : / ? # \\`), 400)
-    }
+    const invalidBucket = rejectImpossibleBucketName(c, bucket)
+    if (invalidBucket) return invalidBucket
     const prefix = c.req.query('prefix') ?? ''
     const cursor = c.req.query('cursor')
     const position = cursor === undefined ? null : decodePageCursor(cursor, ListPagePosition)

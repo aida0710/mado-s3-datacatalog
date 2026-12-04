@@ -1,8 +1,5 @@
-import {
-  GetObjectCommand,
-  NoSuchKey,
-} from '@aws-sdk/client-s3'
-import type { Context, Hono } from 'hono'
+import { GetObjectCommand } from '@aws-sdk/client-s3'
+import type { Hono } from 'hono'
 import {
   detectArchive,
   listTarEntries,
@@ -11,10 +8,11 @@ import {
 import { TarIndexCache } from '../lib/tar-index-cache.js'
 import { TarScanPendingError } from '../lib/tar-scan-budget.js'
 import { AUDIO_MIME, VIDEO_MIME, IMAGE_MIME, ext } from '../lib/preview-mime.js'
-import { openObject, streamObject } from './_storageResponse.js'
+import { explainObjectError, openObject, streamObject, type ObjectLocation } from './_storageResponse.js'
 import { mountStorageTarEntryRoute } from './storage-tar-entry.js'
-import { resolveObjectOrFail, type GetStorage, type ObjectRequest } from './_storageRequest.js'
+import { resolveObjectOrFail, type GetStorage } from './_storageRequest.js'
 import { apiError } from '../lib/api-error.js'
+import type { ApiErrorBody } from '../shared/api-error-codes.js'
 
 export interface PreviewEnv {
   MDC_PREVIEW_TEXT_LIMIT: number
@@ -47,22 +45,23 @@ async function readN(
   return Buffer.concat(chunks).subarray(0, n)
 }
 
-function isMissingObject(error: unknown): boolean {
-  return error instanceof NoSuchKey || (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404
-}
-
-// 共有 URL の先が消えたとき、「not found」だけでは何が無いのか分からないので、対象の場所を文に入れる。
-function objectNotFoundMessage({ bucket, key }: ObjectRequest): string {
-  return `object not found: s3://${bucket}/${key}`
-}
-
-/** openObject と同じだが、オブジェクトが無いときの 404 の文に対象の場所を入れる。 */
-async function openPreviewObject(c: Context, object: ObjectRequest, options: { range?: string } = {}) {
-  const opened = await openObject(c, object, options)
-  if (opened instanceof Response && opened.status === 404) {
-    return c.json(apiError('not_found', objectNotFoundMessage(object)), 404)
+/**
+ * tar の一覧 (NDJSON) の途中の失敗を 1 行のエラーにする。S3 のエラーは HTTP で返すときと同じコードと文にし
+ * (鍵が断られた・バケットが無いなど)、ストレージ側の失敗と、何の失敗か分からないものだけをログに残す。
+ */
+function archiveErrorLine(error: unknown, { object, fallback, logMessage }: {
+  object: ObjectLocation
+  fallback: ApiErrorBody
+  logMessage: string
+}): ApiErrorBody {
+  const explained = explainObjectError(error, object)
+  if (!explained || explained.status >= 500) {
+    console.error(logMessage, {
+      name: error instanceof Error ? error.name : 'unknown',
+      status: (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode,
+    })
   }
-  return opened
+  return explained ? apiError(explained.code, explained.message) : fallback
 }
 
 /** 音声・動画は途中から再生できるよう、ブラウザの Range をそのまま S3 へ渡す。 */
@@ -75,7 +74,7 @@ function mountRangeStreamRoute({ app, deps, path, mimeByExt }: {
   app.get(path, async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openPreviewObject(c, object, { range: c.req.header('Range') })
+    const opened = await openObject(c, object, { range: c.req.header('Range') })
     if (opened instanceof Response) return opened
     return streamObject(opened, {
       'Content-Type': mimeByExt[ext(object.key)] ?? 'application/octet-stream',
@@ -89,7 +88,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
   app.get('/storage/:connectionId/preview/text', async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openPreviewObject(c, object)
+    const opened = await openObject(c, object)
     if (opened instanceof Response) return opened
     const limit = deps.env.MDC_PREVIEW_TEXT_LIMIT
     // 1 バイト多く読んで、上限で打ち切ったかを確かめる (ContentLength を返さないストレージもある)。
@@ -115,7 +114,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
   app.get('/storage/:connectionId/preview/raw', async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openPreviewObject(c, object)
+    const opened = await openObject(c, object)
     if (opened instanceof Response) return opened
     const filename = object.key.split('/').pop() ?? 'file'
     // RFC 5987: ASCII fallback + UTF-8 真値で日本語ファイル名にも対応。
@@ -131,7 +130,7 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
   app.get('/storage/:connectionId/preview/image', async c => {
     const object = await resolveObjectOrFail(c, deps.getStorage)
     if (object instanceof Response) return object
-    const opened = await openPreviewObject(c, object)
+    const opened = await openObject(c, object)
     if (opened instanceof Response) return opened
     return streamObject(opened, {
       'Content-Type': IMAGE_MIME[ext(object.key)] ?? 'application/octet-stream',
@@ -240,15 +239,11 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
               // 最初の 4 MB を読む前から分母を出す。
               write({ progress: { bytes: 0, totalBytes } })
             } catch (e) {
-              if (isMissingObject(e)) {
-                write(apiError('not_found', objectNotFoundMessage(object)))
-              } else {
-                console.error('storage archive read failed', {
-                  name: e instanceof Error ? e.name : 'unknown',
-                  status: (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode,
-                })
-                write(apiError('storage_request_failed', 'storage request failed'))
-              }
+              write(archiveErrorLine(e, {
+                object,
+                fallback: apiError('storage_request_failed', 'storage request failed'),
+                logMessage: 'storage archive read failed',
+              }))
               return
             }
 
@@ -283,12 +278,12 @@ export function mountStoragePreviewRoutes(app: Hono, deps: StoragePreviewDeps): 
         } catch (e) {
           if (closed) return
           if (e instanceof TarScanPendingError) { write({ pending: true }); return }
-          // 無圧縮の tar は最初の HeadObject で無いことが分かる。
-          if (isMissingObject(e)) { write(apiError('not_found', objectNotFoundMessage(object))); return }
-          console.error('storage archive preview failed', {
-            name: e instanceof Error ? e.name : 'unknown',
-          })
-          write(apiError('archive_preview_failed', 'archive preview failed'))
+          // 無圧縮の tar は最初の HeadObject で、無いこと・鍵が断られたことが分かる。
+          write(archiveErrorLine(e, {
+            object,
+            fallback: apiError('archive_preview_failed', 'archive preview failed'),
+            logMessage: 'storage archive preview failed',
+          }))
         } finally {
           // cancel() で既に closed 済みなら二重 close しない。
           if (!closed) {

@@ -4,7 +4,7 @@ import type { TarIndexCache } from '../lib/tar-index-cache.js'
 import { parseByteRange } from '../lib/byte-range.js'
 import { entryContentType } from '../lib/preview-mime.js'
 import { resolveObjectOrFail, type GetStorage, type ObjectRequest } from './_storageRequest.js'
-import { openObject, storageError, streamObject } from './_storageResponse.js'
+import { openObject, storageError, streamObject, type ObjectLocation } from './_storageResponse.js'
 import { apiError } from '../lib/api-error.js'
 
 interface TarEntryRouteDeps {
@@ -13,6 +13,13 @@ interface TarEntryRouteDeps {
   /** tar.xz で、エントリに着くまでに解凍する上限 (MDC_PREVIEW_TARXZ_BYTE_LIMIT)。 */
   xzScanByteLimit: number
   tarIndexes: TarIndexCache
+}
+
+// どのアーカイブの中を探したかも文に入れる。共有 URL の先が変わったときに、何が無いのかを読めるようにする。
+function entryNotFound(c: Context, object: ObjectLocation, entryName: string): Response {
+  return c.json({
+    ...apiError('not_found', `entry not found: ${entryName} in s3://${object.bucket}/${object.key}`), entry: entryName,
+  }, 404)
 }
 
 function parsePositiveInteger(raw: string | undefined): number | null {
@@ -30,7 +37,7 @@ async function streamTarEntry(c: Context, object: ObjectRequest, options: {
   const archive = await options.tarIndexes.open({ ...object, signal })
   try {
     const entry = await archive.index.find(options.entryName, signal)
-    if (!entry) return c.json({ ...apiError('not_found', `entry not found: ${options.entryName}`), entry: options.entryName }, 404)
+    if (!entry) return entryNotFound(c, object, options.entryName)
     if (entry.type !== 'file') return c.json(apiError('entry_not_file', 'entry is not a regular file'), 400)
     if (entry.bodyOffset + entry.size > archive.size) throw new Error('incomplete tar entry')
 
@@ -51,7 +58,11 @@ async function streamTarEntry(c: Context, object: ObjectRequest, options: {
       'Cache-Control': 'private, no-store',
     }
     if (range) headers['Content-Range'] = `bytes ${start}-${end}/${entry.size}`
-    if (options.headBytes != null && end + 1 < entry.size) headers['X-Preview-Truncated'] = '1'
+    // 先頭だけを返すときは、テキストのプレビューと同じヘッダーで打ち切りと全体の大きさを伝える。
+    if (options.headBytes != null) {
+      if (end + 1 < entry.size) headers['X-Preview-Truncated'] = '1'
+      headers['X-Preview-Total-Bytes'] = String(entry.size)
+    }
     const status = range ? 206 : 200
     if (c.req.method === 'HEAD' || contentLength === 0) return new Response(null, { status, headers })
 
@@ -88,7 +99,7 @@ export function mountStorageTarEntryRoute(app: Hono, deps: TarEntryRouteDeps): v
         source: opened.body, kind, entryName, byteLimit: headBytes ?? deps.maxBytes,
         scanByteLimit: tarScanByteLimit(kind, deps.xzScanByteLimit),
       })
-      if (!extracted) return c.json({ ...apiError('not_found', `entry not found: ${entryName}`), entry: entryName }, 404)
+      if (!extracted) return entryNotFound(c, object, entryName)
       if (extracted.truncated && headBytes == null) {
         return c.json({
           ...apiError('preview_limit_exceeded', `entry exceeds preview limit (${deps.maxBytes} bytes)`),
@@ -101,9 +112,10 @@ export function mountStorageTarEntryRoute(app: Hono, deps: TarEntryRouteDeps): v
         'Content-Length': String(body.byteLength),
         'Cache-Control': 'private, no-store',
         ...(extracted.truncated ? { 'X-Preview-Truncated': '1' } : {}),
+        ...(headBytes != null ? { 'X-Preview-Total-Bytes': String(extracted.sizeBytes) } : {}),
       } })
     } catch (error) {
-      return storageError(c, error)
+      return storageError(c, error, object)
     }
   })
 }

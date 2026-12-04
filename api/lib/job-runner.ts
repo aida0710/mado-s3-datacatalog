@@ -41,7 +41,7 @@ export function createJobRunner(deps: JobRunnerDeps): { runOnce(): Promise<boole
 
       const handler = deps.handlers[job.kind]
       if (!handler) {
-        await deps.store.fail(job.id, `未登録のジョブ種別です: ${job.kind}`)
+        await deps.store.fail(job.id, `unknown job kind: ${job.kind}`)
         return true
       }
 

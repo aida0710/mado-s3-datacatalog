@@ -169,7 +169,7 @@ describe('CapacityMetricsPage', () => {
       enabled: true, intervalSeconds: 21600, nextRunAt: '2026-09-11T00:00:00Z',
       lastAttemptAt: '2026-09-10T18:00:00Z', lastStatus: 'waiting', lastError: null, consecutiveFailures: 0,
     } } })
-    expect(await screen.findByText(/^6時間ごとに全バケットを計測 · 次回 2026\/09\/1\d \d\d:00 · 前回 2026\/09\/1\d \d\d:00/)).toBeInTheDocument()
+    expect(await screen.findByText(/^6時間ごとに全バケットを計測 · 次回 2026-09-1\d \d\d:00 · 前回 2026-09-1\d \d\d:00/)).toBeInTheDocument()
   })
 
   it('定期計測が失敗し続けていれば、回数と API の理由を出す', async () => {

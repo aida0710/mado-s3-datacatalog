@@ -65,7 +65,7 @@ export interface TransferEstimate {
   provider: ConnectionProfile['provider']
   storageClass: ConnectionProfile['storageClass']
   storageClassLabel: string | null
-  /** 移動元と同じ接続か (= ストレージクラスの変更)。 */
+  /** 移動元と同じ接続か。接続はストレージクラスを 1 つしか持たないので、今のまま置いた場合の基準の行になる。 */
   sameConnection: boolean
   durationSec: { optimistic: number; pessimistic: number }
   upfront: UpfrontCost
@@ -191,7 +191,7 @@ export function estimateTransfer(input: EstimateInput): TransferEstimate {
   const parallelism = Math.max(1, Math.min(source.profile.parallelism, destination.profile.parallelism))
   const overheadSec = Math.max(source.profile.requestOverheadMs, destination.profile.requestOverheadMs) / 1000
   const tRequests = (scan.objectCount * overheadSec) / parallelism
-  // 同一接続内のクラス変更はサーバ側の COPY で済み、データは回線を通らない。
+  // 移動元と同じ接続は今のまま置く場合なので、データは回線を通らない (転送の時間も egress も 0)。
   const tBandwidth = sameConnection
     ? 0
     : scan.totalBytes / (Math.min(source.profile.readMbps, destination.profile.writeMbps) * BYTES_PER_MB)

@@ -206,13 +206,20 @@ function rawContent(content: NonJsonContent): Record<string, unknown> {
   return { [content.contentType]: { schema: { type: 'string', contentMediaType: content.contentType } } }
 }
 
+function responseHeaders(headers: Readonly<Record<string, string>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(headers).map(([name, description]) => [name, { schema: { type: 'string' }, description }]))
+}
+
 function successResponses(route: ApiRoute, components: JsonSchemaComponents): Record<string, unknown> {
   return Object.fromEntries(Object.entries(route.responses).map(([status, content]) => {
     const isRedirect = status === '302' || status === '303'
     const description = isNonJsonContent(content) ? content.description : SUCCESS_DESCRIPTIONS[Number(status)]!
     const response: Record<string, unknown> = { description }
     if (isRedirect) response.headers = { Location: { schema: { type: 'string' }, description: '移動先' } }
-    else if (isNonJsonContent(content)) response.content = rawContent(content)
+    else if (isNonJsonContent(content)) {
+      response.content = rawContent(content)
+      if (content.headers) response.headers = responseHeaders(content.headers)
+    }
     else if (content) response.content = { 'application/json': { schema: components.convert(content, 'output') } }
     return [status, response]
   }))
@@ -228,6 +235,9 @@ function genericErrorsOf(route: ApiRoute): RouteError[] {
   if (route.query || route.body || route.path.includes(':')) errors.push(...routeError(400, 'invalid_request'))
   if (access.kind === 'session' || access.kind === 'internal') {
     errors.push(...routeError(401, 'authentication_required'))
+    // ブラウザのログインだけのルート (auth-middleware の requireSession) は、使っている間に User を
+    // 無効にされたことを session の切れと分けて返す。
+    if (access.kind === 'session') errors.push(...routeError(401, 'account_disabled'))
     if (route.method !== 'get' && route.method !== 'head') errors.push(...routeError(403, 'invalid_origin'))
     // SSO の session は IdP の UserInfo で確かめ直す。IdP に届かなければ通さない。
     errors.push(...routeError(503, 'oidc_unavailable'))

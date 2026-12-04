@@ -36,6 +36,7 @@ function fixture(canAccess: boolean, { listEnabled = true }: { listEnabled?: boo
     store,
     canAccessConnection: vi.fn().mockResolvedValue(canAccess),
     getConnectionConfig: vi.fn().mockResolvedValue({ capabilities: { list: listEnabled } } as ConnectionConfig),
+    readConnectionName: vi.fn().mockResolvedValue('example-connection'),
   })
   return { app, store }
 }
@@ -76,7 +77,10 @@ describe('接続を持たないjob', () => {
     const row = { ...job(8), kind: 'pricing.refresh', payload: {} }
     const store = { get: vi.fn().mockResolvedValue(row), cancel: vi.fn().mockResolvedValue(true) } as unknown as JobStore
     const app = createTestAppWithPrincipal(principal)
-    mountJobRoutes(app, { store, canAccessConnection: vi.fn().mockResolvedValue(true), getConnectionConfig: vi.fn() })
+    mountJobRoutes(app, {
+      store, canAccessConnection: vi.fn().mockResolvedValue(true), getConnectionConfig: vi.fn(),
+      readConnectionName: vi.fn().mockResolvedValue('example-connection'),
+    })
     return { app, store }
   }
 

@@ -11,6 +11,18 @@ import { BlockedEndpointError, isAllowedEndpoint, lookupAllowedAddress } from '.
 // キャッシュに期限を付ける。1 接続あたり 1 分に 1 回の主キー検索なので負荷は無視できる。
 export const CONNECTION_CACHE_TTL_MS = 60_000
 
+/** S3 に TCP の接続を張るまで待つ時間。保存前の接続の確認 (lib/connection-check.ts) も同じ値で試す。 */
+export const S3_CONNECT_TIMEOUT_MS = 5_000
+/**
+ * S3 の応答を待つ時間。保存前の接続の確認も同じ値で試す (確認だけ早く諦めると、使える接続を失敗と出してしまう)。
+ * Delimiter 付き ListObjects は、実装によってはバケット全体を走査して CommonPrefixes を組み立てる。
+ * ある S3 互換ストレージの巨大なバケットでは prefix の絞り込みに関係なく毎回 28〜35 秒かかり、
+ * 30 秒では成否が運任せになっていた (28 秒なら成功、31 秒なら 500)。実測に対して余裕を持たせる。
+ * nginx 側は proxy_read_timeout 300s なのでここが律速。待たされること自体はフロントの
+ * stale-while-revalidate が隠すので、まず「成功させる」ことを優先する。
+ */
+export const S3_SOCKET_TIMEOUT_MS = 90_000
+
 export type ListObjectsVersion = 'v1' | 'v2'
 
 /** 接続ごとに許可する操作。課金を伴う取得や書き戻しを制限する。 */
@@ -231,15 +243,8 @@ export function createStorageFactory(deps: StorageFactoryDeps): StorageFactory {
         requestHandler: new NodeHttpHandler({
           httpAgent,
           httpsAgent,
-          connectionTimeout: 5_000,
-          // Delimiter 付き ListObjects は、実装によってはバケット全体を走査して
-          // CommonPrefixes を組み立てる。ある S3 互換ストレージの巨大なバケットでは
-          // prefix の絞り込みに関係なく毎回 28〜35 秒かかり、
-          // 30 秒では成否が運任せになっていた (28 秒なら成功、31 秒なら 500)。
-          // 実測に対して余裕を持たせる。nginx 側は proxy_read_timeout 300s なので
-          // ここが律速。待たされること自体はフロントの stale-while-revalidate が
-          // 隠すので、まず「成功させる」ことを優先する。
-          socketTimeout:    90_000,
+          connectionTimeout: S3_CONNECT_TIMEOUT_MS,
+          socketTimeout: S3_SOCKET_TIMEOUT_MS,
         }),
       })
     return {

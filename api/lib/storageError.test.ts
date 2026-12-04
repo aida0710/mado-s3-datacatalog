@@ -87,6 +87,17 @@ describe('explainStorageError', () => {
     expect(r?.message).toBe('storage request failed')
   })
 
+  it('S3 がバケット名を受け付けない 400 は、500 にせず直し方の分かる 400 にする', () => {
+    expect(explainStorageError({ name: 'InvalidBucketName', $metadata: { httpStatusCode: 400 } })).toEqual({
+      status: 400, code: 'invalid_request', message: 'the storage does not accept this bucket name (InvalidBucketName)',
+    })
+  })
+
+  it('入力の誤りと分からない 400 (署名の地域の誤りなど) は storage_request_failed のまま', () => {
+    expect(explainStorageError({ name: 'AuthorizationHeaderMalformed', $metadata: { httpStatusCode: 400 } }))
+      .toMatchObject({ status: 500, code: 'storage_request_failed' })
+  })
+
   it('拒否するアドレスを指す接続先は、内部エラーではなく直し方の分かる 409 にする', () => {
     const explained = explainStorageError(new BlockedEndpointError('conn000001'))
     expect(explained?.status).toBe(409)

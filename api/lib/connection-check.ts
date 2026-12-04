@@ -4,6 +4,7 @@ import { Agent as HttpAgent } from 'node:http'
 import { Agent as HttpsAgent } from 'node:https'
 import { lookupAllowedAddress } from './endpoint-policy.js'
 import type { ConnectionCheckResult } from '../shared/schemas/connection-check.js'
+import { S3_CONNECT_TIMEOUT_MS, S3_SOCKET_TIMEOUT_MS } from '../storage.js'
 
 // 接続を保存する前に、入力した値で ListBuckets を 1 回試す。Storage の最初の画面
 // (バケット一覧) が同じ ListBuckets を呼ぶので、これが通れば少なくとも一覧は開ける。
@@ -16,11 +17,6 @@ export interface ConnectionCheckTarget {
   secretAccessKey: string
   forcePathStyle: boolean
 }
-
-// 保存後の接続 (storage.ts の S3Client) と同じ待ち時間で試す。確認だけ早く諦めると、
-// 使える接続を失敗と出してしまう。
-const CONNECT_TIMEOUT_MS = 5_000
-const SOCKET_TIMEOUT_MS = 90_000
 
 interface CheckErrorLike {
   name?: string
@@ -83,8 +79,9 @@ export async function checkConnection(target: ConnectionCheckTarget): Promise<Co
     requestHandler: new NodeHttpHandler({
       httpAgent: new HttpAgent({ lookup: lookupAllowedAddress }),
       httpsAgent: new HttpsAgent({ lookup: lookupAllowedAddress }),
-      connectionTimeout: CONNECT_TIMEOUT_MS,
-      socketTimeout: SOCKET_TIMEOUT_MS,
+      // 保存後の接続 (storage.ts の S3Client) と同じ待ち時間で試す。
+      connectionTimeout: S3_CONNECT_TIMEOUT_MS,
+      socketTimeout: S3_SOCKET_TIMEOUT_MS,
     }),
   })
   try {

@@ -1,6 +1,6 @@
 import type { Hono } from 'hono'
 import { z } from 'zod'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
 import { nanoid } from 'nanoid'
 import type { Pools } from '../db.js'
 import type { CryptoModule } from '../crypto.js'
@@ -408,6 +408,7 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
       )
       const r = await client.query<ConnectionRow>(`${SELECT_CONN} WHERE c.id = $1`, [id])
       await client.query('COMMIT')
+      describeAuditActivity(c, { target: { displayName: name } })
       return c.json(toMasked(r.rows[0]))
     } catch (e) {
       await client.query('ROLLBACK')
@@ -447,8 +448,8 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
       // 全解除 UPDATE が並行コミットされた新デフォルト行を見えないため、
       // ロック無しだと部分ユニークインデックス違反で 500 になりうる。
       await client.query("SELECT pg_advisory_xact_lock(hashtext('storage_connections_default'))")
-      const current = await client.query<{ is_default: boolean }>(
-        'SELECT is_default FROM storage_connections WHERE id = $1 FOR UPDATE', [id],
+      const current = await client.query<{ is_default: boolean; name: string }>(
+        'SELECT is_default, name FROM storage_connections WHERE id = $1 FOR UPDATE', [id],
       )
       if (!current.rows[0]) {
         await client.query('ROLLBACK')
@@ -462,6 +463,7 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
       await client.query('UPDATE storage_connections SET is_default = false WHERE is_default')
       await client.query('UPDATE storage_connections SET is_default = true WHERE id = $1', [id])
       await client.query('COMMIT')
+      describeAuditActivity(c, { target: { displayName: current.rows[0].name } })
     } catch (e) {
       await client.query('ROLLBACK')
       throw e
@@ -626,6 +628,13 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
       // 権限だけを変えた場合も storage factory のキャッシュを捨てる
       // (キャッシュは S3Client と ConnectionConfig を同じ entry に持っているため)。
       deps.invalidate(id)
+      // 名前を変えたときは前の名前も残す。変える前の記録は前の名前で出るので、同じ接続だと結び付けられるようにする。
+      describeAuditActivity(c, {
+        target: { displayName: r.rows[0].name },
+        ...(r.rows[0].name !== current.name
+          ? { changes: [{ field: 'name', label: '名前', before: current.name, after: r.rows[0].name }] }
+          : {}),
+      })
       return c.json(toMasked(r.rows[0]))
     } catch (e) {
       await client.query('ROLLBACK')
@@ -638,11 +647,13 @@ export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
 
   app.delete('/connections/:id', async c => {
     const id = c.req.param('id')
-    const r = await deps.pools.rw.query(
-      `DELETE FROM storage_connections WHERE id = $1`, [id],
+    // 消したあとは名前を引けないので、消した行の名前を監査に残す。
+    const r = await deps.pools.rw.query<{ name: string }>(
+      `DELETE FROM storage_connections WHERE id = $1 RETURNING name`, [id],
     )
-    if (r.rowCount === 0) return c.json(apiError('not_found', 'not found'), 404)
+    if (!r.rows[0]) return c.json(apiError('not_found', 'not found'), 404)
     deps.invalidate(id)
+    describeAuditActivity(c, { target: { displayName: r.rows[0].name } })
     return c.json({ ok: true })
   })
 }

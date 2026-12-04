@@ -1,12 +1,18 @@
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import type { Pools } from '../db.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
+import { describeStorageLocation } from '../lib/audit-targets.js'
 import { apiError } from '../lib/api-error.js'
 
 // お気に入りは接続ごとに共有する。認証と操作権限は internal-app.ts で検証する。
 
 export interface StorageFavoritesDeps {
   pools: Pools
+}
+
+/** お気に入りの追加・解除の監査に、接続の名前とバケットを残す。 */
+async function describeFavorite(c: Context, deps: StorageFavoritesDeps, location: { connectionId: string; bucket: string }) {
+  describeAuditActivity(c, { target: { displayName: await describeStorageLocation(deps.pools.ro, location) } })
 }
 
 export function mountStorageFavoritesRoutes(app: Hono, deps: StorageFavoritesDeps): void {
@@ -31,6 +37,7 @@ export function mountStorageFavoritesRoutes(app: Hono, deps: StorageFavoritesDep
       [connectionId, bucket],
     )
     if ((result.rowCount ?? 0) === 0) markAuditNoChange(c)
+    else await describeFavorite(c, deps, { connectionId, bucket })
     return c.json({ ok: true })
   })
 
@@ -44,6 +51,7 @@ export function mountStorageFavoritesRoutes(app: Hono, deps: StorageFavoritesDep
       [connectionId, bucket],
     )
     if ((result.rowCount ?? 0) === 0) markAuditNoChange(c)
+    else await describeFavorite(c, deps, { connectionId, bucket })
     return c.json({ ok: true })
   })
 }

@@ -225,7 +225,7 @@ export function createJobStore(pools: Pools): JobStore {
       )
       const dead = await pools.rw.query(
         `UPDATE jobs SET status = 'error', finished_at = now(),
-                         error = 'worker が繰り返し停止しました'
+                         error = 'the worker stopped repeatedly while running this job'
           WHERE status = 'running'
             AND heartbeat_at < now() - make_interval(secs => $1)
             AND attempts >= $2`,

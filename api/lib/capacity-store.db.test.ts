@@ -205,6 +205,28 @@ describe('createCapacityStore', () => {
     expect(target.rows[0]).toEqual({ last_status: 'queued', last_error: null })
   })
 
+  it('計測の失敗の理由は、一覧や走査の失敗と同じ英語の文で残す', async () => {
+    await store.recordError(CONNECTION_ID, 'archive', Object.assign(new Error('Access Denied'), {
+      name: 'AccessDenied', $metadata: { httpStatusCode: 403 },
+    }))
+    await store.recordError(CONNECTION_ID, 'data', Object.assign(new Error('socket timeout'), { name: 'TimeoutError' }))
+    await store.recordPartial(CONNECTION_ID, 'logs')
+    const targets = await pools.ro.query<{ bucket: string; last_status: string; last_error: string }>(
+      `SELECT bucket, last_status, last_error FROM storage_capacity_targets
+        WHERE connection_id = $1 ORDER BY bucket`, [CONNECTION_ID])
+    expect(targets.rows).toEqual([
+      {
+        bucket: 'archive', last_status: 'error',
+        last_error: "the storage denied this request (AccessDenied); check that this connection's access key is allowed to access this bucket",
+      },
+      { bucket: 'data', last_status: 'error', last_error: 'the connection to the storage timed out' },
+      {
+        bucket: 'logs', last_status: 'partial',
+        last_error: 'the scan stopped partway; the result covers only the objects counted before it stopped',
+      },
+    ])
+  })
+
   it('metrics用にtargetごとの最新snapshotを返し、未計測bucketは値をnullにする', async () => {
     await pools.rw.query(
       `INSERT INTO storage_capacity_targets

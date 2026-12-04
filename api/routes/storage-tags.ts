@@ -1,10 +1,12 @@
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import { nanoid } from 'nanoid'
 import type { Pools } from '../db.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange, type AuditChange } from '../lib/audit-activity.js'
+import { describeStorageLocation } from '../lib/audit-targets.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
 import { TAG_NAME_MAX_LENGTH } from '../shared/schemas/tag-settings.js'
+import { BucketName } from './_storageRequest.js'
 
 // 認証と操作権限は internal-app.ts の共通ガードで検証する。
 
@@ -36,7 +38,7 @@ function duplicateNameError(name: string) {
 const TargetKindSchema = z.enum(['bucket', 'prefix', 'file'])
 
 export const TagAssignmentBody = z.object({
-  bucket: z.string().min(1),
+  bucket: BucketName,
   kind: TargetKindSchema,
   path: z.string(),
   tagId: z.string().min(1),
@@ -53,6 +55,34 @@ interface TagRow {
   id: string
   name: string
   color: string
+}
+
+// 監査の詳細に「項目: 前 → 後」で残す項目の名前。Tags の設定の画面の項目名にそろえる。
+const TAG_FIELD_LABELS = { name: '名前', color: '色' } as const
+
+function tagChanges(before: Pick<TagRow, 'name' | 'color'>, after: Pick<TagRow, 'name' | 'color'>): AuditChange[] {
+  return (['name', 'color'] as const)
+    .filter(field => before[field] !== after[field])
+    .map(field => ({ field, label: TAG_FIELD_LABELS[field], before: before[field], after: after[field] }))
+}
+
+/** 割り当ての監査は、対象を場所に、付けた・外したタグを「タグ: 前 → 後」にする。 */
+async function describeTagAssignment(c: Context, deps: StorageTagsDeps, input: {
+  connectionId: string
+  assignment: z.infer<typeof TagAssignmentBody>
+  assigned: boolean
+}): Promise<void> {
+  const { connectionId, assignment, assigned } = input
+  const tag = await deps.pools.ro.query<{ name: string }>('SELECT name FROM storage_tags WHERE id = $1', [assignment.tagId])
+  const tagName = tag.rows[0]?.name ?? assignment.tagId
+  describeAuditActivity(c, {
+    target: {
+      displayName: await describeStorageLocation(deps.pools.ro, {
+        connectionId, bucket: assignment.bucket, path: normalizePath(assignment.kind, assignment.path),
+      }),
+    },
+    changes: [{ field: 'tag', label: 'タグ', before: assigned ? null : tagName, after: assigned ? tagName : null }],
+  })
 }
 
 export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
@@ -78,6 +108,7 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
          RETURNING id, name, color`,
         [id, name, color],
       )
+      describeAuditActivity(c, { target: { displayName: name } })
       return c.json(r.rows[0])
     } catch (e) {
       const msg = (e as Error).message
@@ -109,11 +140,14 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
     }
     values.push(id)
     try {
-      const r = await deps.pools.rw.query<TagRow>(
-        `UPDATE storage_tags SET ${sets.join(', ')} WHERE id = $${i}
+      // 監査に前後の値を残すため、変える前の値も同じ文で読む (CTE は更新前の表を見る)。
+      const r = await deps.pools.rw.query<TagRow & { previous_name: string; previous_color: string }>(
+        `WITH previous AS (SELECT name, color FROM storage_tags WHERE id = $${i})
+         UPDATE storage_tags SET ${sets.join(', ')} WHERE id = $${i}
            AND (${u.name !== undefined ? `name IS DISTINCT FROM $1` : 'FALSE'}
                 OR ${u.color !== undefined ? `color IS DISTINCT FROM $${u.name !== undefined ? 2 : 1}` : 'FALSE'})
-         RETURNING id, name, color`,
+         RETURNING id, name, color,
+                   (SELECT name FROM previous) AS previous_name, (SELECT color FROM previous) AS previous_color`,
         values,
       )
       if (!r.rows[0]) {
@@ -124,7 +158,12 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
         markAuditNoChange(c)
         return c.json(current.rows[0])
       }
-      return c.json(r.rows[0])
+      const { previous_name: previousName, previous_color: previousColor, ...updated } = r.rows[0]
+      describeAuditActivity(c, {
+        target: { displayName: updated.name },
+        changes: tagChanges({ name: previousName, color: previousColor }, updated),
+      })
+      return c.json(updated)
     } catch (e) {
       const msg = (e as Error).message
       if (msg.includes('storage_tags_name_key') || msg.includes('duplicate key')) {
@@ -137,8 +176,10 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
 
   app.delete('/tags/:id', async c => {
     const id = c.req.param('id')
-    const r = await deps.pools.rw.query(`DELETE FROM storage_tags WHERE id = $1`, [id])
-    if (r.rowCount === 0) return c.json(apiError('not_found', 'not found'), 404)
+    // 消したあとは名前を引けないので、消した行の名前を監査に残す。
+    const r = await deps.pools.rw.query<{ name: string }>(`DELETE FROM storage_tags WHERE id = $1 RETURNING name`, [id])
+    if (!r.rows[0]) return c.json(apiError('not_found', 'not found'), 404)
+    describeAuditActivity(c, { target: { displayName: r.rows[0].name } })
     return c.json({ ok: true })
   })
 
@@ -178,6 +219,7 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
       [tagId, connectionId, bucket, kind, normalizePath(kind, path)],
     )
     if ((result.rowCount ?? 0) === 0) markAuditNoChange(c)
+    else await describeTagAssignment(c, deps, { connectionId, assignment: parsed.data, assigned: true })
     return c.json({ ok: true })
   })
 
@@ -193,6 +235,7 @@ export function mountStorageTagsRoutes(app: Hono, deps: StorageTagsDeps): void {
       [tagId, connectionId, bucket, kind, normalizePath(kind, path)],
     )
     if ((result.rowCount ?? 0) === 0) markAuditNoChange(c)
+    else await describeTagAssignment(c, deps, { connectionId, assignment: parsed.data, assigned: false })
     return c.json({ ok: true })
   })
 

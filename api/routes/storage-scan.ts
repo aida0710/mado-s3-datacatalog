@@ -1,7 +1,8 @@
 import type { Hono } from 'hono'
 import type { JobStore } from '../lib/jobs.js'
 import type { ConnectionConfig } from '../storage.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
+import { storageLocationName } from '../lib/audit-targets.js'
 import { apiError } from '../lib/api-error.js'
 
 // 走査ジョブの投入 (spec: 2026-08-18-directory-scan-design.md)。
@@ -21,6 +22,8 @@ export interface StorageScanDeps {
    *  getConnectionConfig は S3Client と同じ 1 行にキャッシュされるので、
    *  投入のたびに DB を引かない。 */
   getConnectionConfig: (connectionId: string) => Promise<ConnectionConfig>
+  /** 監査の対象に出す接続の名前 (lib/audit-targets.ts の readConnectionName)。 */
+  readConnectionName: (connectionId: string) => Promise<string>
 }
 
 export function mountStorageScanRoutes(app: Hono, deps: StorageScanDeps): void {
@@ -42,6 +45,10 @@ export function mountStorageScanRoutes(app: Hono, deps: StorageScanDeps): void {
       { connectionId, bucket, prefix },
     )
     if (!result.created) markAuditNoChange(c)
+    else {
+      const connectionName = await deps.readConnectionName(connectionId)
+      describeAuditActivity(c, { target: { displayName: storageLocationName({ connectionName, bucket, path: prefix }) } })
+    }
     return c.json({ jobId: result.id })
   })
 }

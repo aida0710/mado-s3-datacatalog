@@ -1,8 +1,10 @@
 import type { Context, Hono } from 'hono'
 import type { JobStore } from '../lib/jobs.js'
 import type { ConnectionConfig } from '../storage.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
+import { storageLocationName } from '../lib/audit-targets.js'
 import { SCAN_KIND } from './storage-scan.js'
+import { PRICING_CATALOG_NAME, PRICING_REFRESH_KIND } from './pricing.js'
 import { getRequestPrincipal } from '../lib/rbac.js'
 import { coversAllConnections } from '../lib/access-token-authority.js'
 import { apiError } from '../lib/api-error.js'
@@ -16,12 +18,24 @@ export interface JobRoutesDeps {
   canAccessConnection: (c: Context, connectionId: string) => Promise<boolean>
   /** 走査の結果にはサブディレクトリ名が入るので、接続の「一覧」の権限が無効なら見せない。 */
   getConnectionConfig: (connectionId: string) => Promise<ConnectionConfig>
+  /** 監査の対象に出す接続の名前 (lib/audit-targets.ts の readConnectionName)。 */
+  readConnectionName: (connectionId: string) => Promise<string>
 }
 
 function connectionIdOf(job: { payload?: unknown }): string | null {
   if (!job.payload || typeof job.payload !== 'object') return null
   const connectionId = (job.payload as Record<string, unknown>).connectionId
   return typeof connectionId === 'string' ? connectionId : null
+}
+
+/** 中止したジョブの監査に残す対象の名前。走査は場所、単価の更新は料金表の名前。 */
+async function jobTargetName(job: { kind: string; payload?: unknown }, deps: JobRoutesDeps): Promise<string> {
+  if (job.kind === PRICING_REFRESH_KIND) return PRICING_CATALOG_NAME
+  const connectionId = connectionIdOf(job)
+  const payload = job.payload as { bucket?: unknown; prefix?: unknown } | undefined
+  if (job.kind !== SCAN_KIND || connectionId === null || typeof payload?.bucket !== 'string') return job.kind
+  const path = typeof payload.prefix === 'string' ? payload.prefix : ''
+  return storageLocationName({ connectionName: await deps.readConnectionName(connectionId), bucket: payload.bucket, path })
 }
 
 async function canReadJob(c: Context, job: { kind: string; payload?: unknown }, deps: JobRoutesDeps): Promise<boolean> {
@@ -67,6 +81,7 @@ export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
     const job = await deps.store.get(id)
     if (!job || !await canReadJob(c, job, deps)) return c.json(apiError('not_found', 'not found'), 404)
     if (!await deps.store.cancel(id)) markAuditNoChange(c)
+    else describeAuditActivity(c, { target: { displayName: await jobTargetName(job, deps) } })
     return c.json({ ok: true })
   })
 }

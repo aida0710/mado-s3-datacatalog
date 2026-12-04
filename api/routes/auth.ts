@@ -13,7 +13,7 @@ import {
 } from '../lib/auth-oidc-provisioning.js'
 import { isPlausibleOpaqueToken, randomToken } from '../lib/auth-crypto.js'
 import { AuthRateLimiter } from '../lib/auth-rate-limit.js'
-import { requirePasswordChangeComplete, requireSession } from '../lib/auth-middleware.js'
+import { ACCOUNT_DISABLED_MESSAGE, requirePasswordChangeComplete, requireSession } from '../lib/auth-middleware.js'
 import { oidcTransactionCookieName, sessionCookieName } from '../lib/auth-types.js'
 import { getSessionPrincipal } from '../lib/rbac.js'
 import { requestMetadata } from '../lib/request-metadata.js'
@@ -165,7 +165,7 @@ export function mountAuthRoutes(app: Hono, deps: AuthRouteDeps): void {
     // 無効にされたことは、正しいパスワードを入れた人にだけ伝える。パスワードを知らない人には
     // 上と同じ応答を返すので、アカウントの有無や状態を外から確かめる手がかりにはならない。
     if (credential.status !== 'active') {
-      return c.json(apiError('account_disabled', 'this account is disabled. Ask an administrator to enable it'), 403)
+      return c.json(apiError('account_disabled', ACCOUNT_DISABLED_MESSAGE), 403)
     }
 
     // 検証の間にパスワードが変わっていたら、古いパスワードで session を作らない。

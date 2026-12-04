@@ -21,6 +21,7 @@ mountStorageCapacityRoutes(app, {
   jobs: { enqueueWithResult } as Pick<JobStore, 'enqueueWithResult'>,
   getConnectionConfig: async () => ({ scanEnabled, capacityMetricsEnabled } as ConnectionConfig),
   listBuckets,
+  readConnectionName: async () => 'example-connection',
 })
 
 beforeEach(() => {
