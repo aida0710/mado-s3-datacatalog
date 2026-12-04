@@ -54,13 +54,14 @@ function SettingsNav() {
   )
 }
 
+// 機能の切り替えを上に置く。タグが多いと、タグの管理の下にある切り替えまでスクロールしないと届かないため。
 function FeaturesPage() {
   useLocale()
   const tagsEnabled = useTagsEnabled()
   return (
     <div className="settings-stack">
-      {tagsEnabled && <TagsSettings />}
       <FeatureSettings />
+      {tagsEnabled && <TagsSettings />}
     </div>
   )
 }

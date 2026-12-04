@@ -4,6 +4,7 @@ import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../lib/auth-context'
 import { api } from '../lib/api/client'
+import { tagSettingsClient } from '../lib/api/tag-settings-client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import SettingsPage from './SettingsPage'
 import { SignedInAs } from '../tests/SignedInAs'
@@ -100,5 +101,15 @@ describe('SettingsPage', () => {
     const nav = screen.getByRole('navigation', { name: 'Settings' })
     expect(nav).toHaveTextContent('Connections')
     expect(nav).not.toHaveTextContent('Access')
+  })
+
+  it('Features では「タグを表示する」をタグの管理より上に出す (タグが多くても切り替えに届く)', async () => {
+    vi.spyOn(api, 'settings').mockResolvedValue({})
+    vi.spyOn(tagSettingsClient, 'tagsWithUsage').mockResolvedValue([])
+    renderInDataRouter('/settings/features')
+
+    const toggle = await screen.findByRole('checkbox', { name: 'タグを表示する' })
+    const tagsHeading = await screen.findByRole('heading', { name: 'タグの管理' })
+    expect(toggle.compareDocumentPosition(tagsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
