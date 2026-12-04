@@ -41,7 +41,7 @@ function mockAuditApi(events: unknown[]) {
 }
 
 function requestedQuery(fetchMock: ReturnType<typeof mockAuditApi>, call: number) {
-  return new URL(String(fetchMock.mock.calls[call][0]), 'http://localhost').searchParams
+  return new URL(String(fetchMock.mock.calls[call]?.[0]), 'http://localhost').searchParams
 }
 
 // 権限の列のような広い画面の列を出すかどうか。テストの matchMedia は既定でどのクエリにも一致する（= 狭い画面）。
@@ -94,7 +94,7 @@ describe('AuditPage', () => {
 
     expect(await screen.findByText('設定を変更')).toBeInTheDocument()
     expect(screen.getByText('アクセストークンを変更')).toBeInTheDocument()
-    const query = new URL(String(fetchMock.mock.calls[2][0]), 'http://localhost').searchParams
+    const query = new URL(String(fetchMock.mock.calls[2]?.[0]), 'http://localhost').searchParams
     expect(query.get('cursor')).toBe('next-page')
     expect(query.get('category')).toBe('accessTokens')
     expect(screen.queryByRole('button', { name: 'さらに表示' })).not.toBeInTheDocument()

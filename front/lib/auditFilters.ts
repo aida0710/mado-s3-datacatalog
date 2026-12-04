@@ -22,7 +22,8 @@ export interface AuditQuery {
 
 // その日の、この端末の時刻帯での 0 時。終了日はその日の終わりまで含めたいので、翌日の 0 時を使う。
 function startOfLocalDay(date: string, dayOffset = 0): string {
-  const [year, month, day] = date.split('-').map(Number)
+  // input type="date" の値は YYYY-MM-DD と決まっている。
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
   return new Date(year, month - 1, day + dayOffset).toISOString()
 }
 

@@ -48,7 +48,7 @@ function mockUsersApi(users: ManagedUserFixture[], handle?: (url: string, init: 
     if (!init?.method || init.method === 'GET') return json({ users: users.map(fullUser), ssoRoleMapping: {} })
     const handled = handle?.(url, init)
     if (handled) return handled
-    const user = users.find(candidate => url.includes(candidate.id)) ?? users[0]
+    const user = users.find(candidate => url.includes(candidate.id)) ?? admin
     return json({ user: fullUser(user) })
   })
 }

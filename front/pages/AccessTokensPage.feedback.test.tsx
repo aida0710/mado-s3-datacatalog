@@ -125,8 +125,8 @@ describe('Access Tokens の一覧と操作の結果', () => {
 
     await user.click(within(notice).getByRole('button', { name: '元に戻す' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('「ML Tracking」を有効にしました。'))
-    const undo = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')[1]
-    expect(JSON.parse(String(undo[1]!.body))).toEqual({ status: 'active', expectedRevision: 2 })
+    const [, undo] = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')
+    expect(JSON.parse(String(undo?.[1]?.body))).toEqual({ status: 'active', expectedRevision: 2 })
 
     await openActions('ML Tracking')
     await user.click(screen.getByRole('button', { name: '削除' }))

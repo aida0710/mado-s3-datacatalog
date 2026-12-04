@@ -71,9 +71,15 @@ export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
 }
 
 // 状態は、それぞれの一覧の札と同じ表記にする。
-const USER_STATUS_LABEL_KEYS: Record<string, string> = { active: 'adminPage.active', disabled: 'adminPage.disabled' }
-const TOKEN_STATUS_LABEL_KEYS: Record<string, string> = {
-  active: 'accessTokens.active', disabled: 'accessTokens.disabled', expired: 'accessTokens.expired',
+const USER_STATUS_LABEL_KEYS = { active: 'adminPage.active', disabled: 'adminPage.disabled' } as const
+const TOKEN_STATUS_LABEL_KEYS = { active: 'accessTokens.active', disabled: 'accessTokens.disabled', expired: 'accessTokens.expired' } as const
+type StatusLabelKey = (typeof USER_STATUS_LABEL_KEYS)[keyof typeof USER_STATUS_LABEL_KEYS]
+  | (typeof TOKEN_STATUS_LABEL_KEYS)[keyof typeof TOKEN_STATUS_LABEL_KEYS]
+
+function statusLabel(resourceType: string | null, status: string): string | null {
+  const labels: Partial<Record<string, StatusLabelKey>> = resourceType === 'access_token' ? TOKEN_STATUS_LABEL_KEYS : USER_STATUS_LABEL_KEYS
+  const key = labels[status]
+  return key ? translate(key) : null
 }
 
 function isInternalApiPermission(value: unknown): value is InternalApiPermission {
@@ -98,10 +104,7 @@ export function formatAuditChangeValue(input: { resourceType: string | null; fie
   if (field === 'roles') return values.map(role => roleName(String(role))).join(', ')
   if (field === 'connections' && values.includes('*')) return translate('accessTokens.allConnections')
   if (field === 'expiresAt' && typeof value === 'string') return fmtDateTime(value)
-  if (field === 'status' && typeof value === 'string') {
-    const key = (resourceType === 'access_token' ? TOKEN_STATUS_LABEL_KEYS : USER_STATUS_LABEL_KEYS)[value]
-    if (key) return translate(key)
-  }
+  if (field === 'status' && typeof value === 'string') return statusLabel(resourceType, value) ?? value
   return formatPlainValue(value)
 }
 
