@@ -693,7 +693,7 @@ export const englishMessages = {
   "tagsSettings.thisIsNotAMadoTagExportFile": "This is not a mado S3 Data Catalog tag export file.",
   "tarEntryModal.closeEntry": "Close entry",
   "tarEntryModal.copyUrl": "Copy URL",
-  "tarEntryModal.rows": "{value0} rows",
+  "tarEntryModal.addedToPlayer": "Added to player",
   "textPreview.copyShownPart": "Copy the shown {value0}",
   "textPreview.emptyFile": "This file is empty ({value0}).",
   "textPreview.lines": "{value0} lines",
@@ -760,7 +760,6 @@ export const singularEnglishMessages: Partial<Record<keyof typeof japaneseMessag
   "pager.items": " · {value0} item",
   "previewArchive.items": " item · ",
   "previewArchive.requests": " · {value0} request",
-  "tarEntryModal.rows": "{value0} row",
   "textPreview.lines": "{value0} line",
   "transferWarnings.minDuration": "Minimum retention: {value0} day. Deleting within {value0} day still incurs charges for {value0} day."
 }

@@ -692,7 +692,7 @@ export const japaneseMessages = {
   "tagsSettings.thisIsNotAMadoTagExportFile": "mado S3 Data Catalogのタグのエクスポートファイルではありません。",
   "tarEntryModal.closeEntry": "エントリを閉じる",
   "tarEntryModal.copyUrl": "URL をコピー",
-  "tarEntryModal.rows": "{value0} 行",
+  "tarEntryModal.addedToPlayer": "同期プレイヤーに追加済み",
   "textPreview.copyShownPart": "表示中の{value0}をコピー",
   "textPreview.emptyFile": "空のファイルです（{value0}）。",
   "textPreview.lines": "{value0}行",
