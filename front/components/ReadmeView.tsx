@@ -10,6 +10,8 @@ import { fmtDateTime } from '../lib/format'
 import { CacheBanner } from './storage/CacheBanner'
 import { MarkdownView } from './MarkdownView'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useHasPermission } from '../lib/useHasPermission'
+import { canRetryReadmeLoad, isReadmeLocationUnavailable } from './readmeLoadFailure'
 import { createRevalidationReceiver } from '../lib/revalidationReceiver'
 import { loadFailedMessage } from '../i18n/loadFailedMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -45,6 +47,10 @@ interface Props {
 export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: Props) {
   useLocale()
   const caps = useCapabilities(connectionId)
+  // 作成・編集・履歴からの書き戻しは、接続で編集を許していて、かつユーザーが readmes:write を持つとき
+  // (どちらも API が確かめる)。
+  const canWriteReadme = useHasPermission('readmes:write')
+  const canEdit = caps.readmeWrite && canWriteReadme
   // 取得の失敗は「README なし」と分けて持つ。失敗を「なし」と見せると「作成」から
   // 書き始めて、既存の README を保存で上書きしてしまうため。
   const [readmeState, setReadmeState] = useState<ReadmeState>(LOADING)
@@ -123,13 +129,14 @@ export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: P
   // 読み込みが無効なら README セクションごと出さない。
   if (!caps.readmeRead) return null
   if (readmeState.status === 'loading') return null
+  if (readmeState.status === 'failed' && isReadmeLocationUnavailable(readmeState.error)) return null
 
   // 編集ページへの URL — bucket は単一セグメントなので encodeURIComponent で十分。
   // prefix は `/` を含み得るので encPath で path segment ごとに encode。
   const editHref = `/storage/${encodeURIComponent(connectionId)}/edit-readme/${encodeURIComponent(bucket)}/${encPath(prefix)}`
 
   const pathHasNoObjects = directoryIsEmpty === true && prefix !== ''
-  const canCreate = caps.readmeWrite && !pathHasNoObjects
+  const canCreate = canEdit && !pathHasNoObjects
   // オブジェクトの無いパスで、README も履歴も無ければ、出すものが無いので欄ごと出さない。
   if (data && !data.exists && pathHasNoObjects && !data.has_history) return null
 
@@ -152,7 +159,7 @@ export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: P
         </div>
         <div className="readme-panel__actions">
           <span className="readme-panel__icons">
-            {caps.readmeWrite && data?.exists && (
+            {canEdit && data?.exists && (
               <Link
                 className="icon-button"
                 to={editHref}
@@ -187,7 +194,7 @@ export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: P
         {readmeState.status === 'failed' ? (
           <ErrorNotice
             message={loadFailedMessage({ subject: 'README', error: readmeState.error })}
-            retry={retryAfterFailure}
+            retry={canRetryReadmeLoad(readmeState.error) ? retryAfterFailure : undefined}
             retryLabel={translate('common.retry')}
           />
         ) : data?.exists && data.body.trim() === '' ? (
@@ -226,7 +233,7 @@ export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: P
             bucket={bucket}
             prefix={prefix}
             currentBody={data?.exists ? data.body : null}
-            canEdit={caps.readmeWrite}
+            canEdit={canEdit}
             onClose={() => setHistoryOpen(false)}
           />
         </Suspense>

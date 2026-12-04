@@ -6,6 +6,8 @@ import { clearAllCaches } from '../lib/api/cache'
 import { ConnectionContext } from '../lib/connectionContext'
 import { connectionFixture } from '../tests/connectionFixture'
 import ReadmeEditPage from './ReadmeEditPage'
+import { SignedInAs } from '../tests/SignedInAs'
+import { type BuiltInRole } from '../tests/authAsRole'
 
 // Monaco は jsdom で動かないので、本文を見られる textarea に差し替える。
 vi.mock('../components/MonacoMarkdownEditor', () => ({
@@ -48,15 +50,17 @@ function stubServer(readmeResponses: Array<() => Response>, versionResponse?: ()
 }
 
 // EditorShell の useBlocker は data router を要求する。
-function renderReadmeEditPage(url = '/storage/c/edit-readme/b/docs/') {
+function renderReadmeEditPage(url = '/storage/c/edit-readme/b/docs/', role: BuiltInRole = 'curator') {
   const router = createMemoryRouter(
     [{ path: '/storage/c/edit-readme/:bucket/*', element: <ReadmeEditPage connectionId="c" /> }],
     { initialEntries: [url] },
   )
   return render(
-    <ConnectionContext.Provider value={connectionFixture('c')}>
-      <RouterProvider router={router} />
-    </ConnectionContext.Provider>,
+    <SignedInAs role={role}>
+      <ConnectionContext.Provider value={connectionFixture('c')}>
+        <RouterProvider router={router} />
+      </ConnectionContext.Provider>
+    </SignedInAs>,
   )
 }
 
@@ -102,6 +106,25 @@ describe('ReadmeEditPage — 編集の元にする本文', () => {
     await user.click(await screen.findByRole('button', { name: '再試行' }))
 
     expect(await screen.findByLabelText('README 本文 (Markdown)')).toHaveValue('既存の本文')
+  })
+
+  it('バケットが無いなど送り直しても直らない失敗には、再試行を出さない', async () => {
+    stubServer([() => json(404, { error: 'bucket not found', code: 'bucket_not_found' })])
+    renderReadmeEditPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bucket not found')
+    expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ReadmeEditPage — 権限', () => {
+  it('README を編集できないユーザーが URL を直に開くと、本文を読まずに要る権限を知らせる', async () => {
+    const fetchMock = stubServer([() => json(200, readmeBody('既存の本文'))])
+    renderReadmeEditPage('/storage/c/edit-readme/b/docs/', 'viewer')
+
+    expect(screen.getByRole('status')).toHaveTextContent('この操作には「README: 編集」の権限が必要です。')
+    expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([input]) => String(input).split('?')[0])).not.toContain(README_PATH)
   })
 })
 

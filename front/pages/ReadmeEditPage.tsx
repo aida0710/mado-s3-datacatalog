@@ -14,9 +14,12 @@ import { api } from '../lib/api/client'
 import { fmtDateTime } from '../lib/format'
 import { encPath } from '../lib/route'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useHasPermission } from '../lib/useHasPermission'
+import { canRetryReadmeLoad } from '../components/readmeLoadFailure'
 import { useConnection } from '../lib/connectionContext'
 import type { Crumb } from '../components/Breadcrumb'
 import { EditorPageHeader, EditorShell } from '../components/EditorShell'
+import { PermissionRequiredNotice } from '../components/PermissionNotice'
 import { InsertableFileList, type InsertableEntry } from '../components/InsertableFileList'
 import { linkInsertionText, markdownLink, readmeRelativeHref } from '../lib/readmeLinks'
 import {
@@ -41,15 +44,18 @@ export default function ReadmeEditPage({ connectionId }: Props) {
   const navigate = useNavigate()
   const connection = useConnection()
   const caps = useCapabilities(connectionId)
+  // 保存 (PUT) は readmes:write (API の検査と同じ)。接続で編集を許していても、権限が無ければ編集を始めない。
+  const canWriteReadme = useHasPermission('readmes:write')
+  const canEdit = caps.readmeWrite && canWriteReadme
   const editorRef = useRef<MonacoMarkdownEditorHandle>(null)
   const [searchParams] = useSearchParams()
   const versionParam = searchParams.get('version')
   const versionId = versionParam === null ? null : Number(versionParam)
   const versionIdIsValid = versionId === null || (Number.isSafeInteger(versionId) && versionId > 0)
 
-  // 編集できない (バケットが無い・接続で編集が無効) 間は読まない。
+  // 編集できない (バケットが無い・接続で編集が無効・権限が無い) 間は読まない。
   const readme = useQuery({
-    key: bucket && caps.readmeWrite ? `readme:${connectionId}:${bucket}:${prefix}` : null,
+    key: bucket && canEdit ? `readme:${connectionId}:${bucket}:${prefix}` : null,
     load: () => {
       // キャッシュ（最大 6 時間前）の本文から編集を始めると、その間にほかの人が保存した
       // 更新を、保存で黙って上書きしてしまう。編集の元は必ずサーバーから取り直す。
@@ -58,7 +64,7 @@ export default function ReadmeEditPage({ connectionId }: Props) {
     },
   })
   const version = useQuery({
-    key: bucket && caps.readmeWrite && versionId !== null && versionIdIsValid ? `readme-version:${connectionId}:${versionId}` : null,
+    key: bucket && canEdit && versionId !== null && versionIdIsValid ? `readme-version:${connectionId}:${versionId}` : null,
     load: () => api.readmeHistoryVersion(connectionId, versionId ?? 0),
   })
 
@@ -80,6 +86,14 @@ export default function ReadmeEditPage({ connectionId }: Props) {
 
   // 導線は ReadmeView 側で隠しているが、URL を直に開かれた場合の受け皿。
   // 実際の遮断は API 側 (PUT が 403) が担う。
+  if (!canWriteReadme) {
+    return (
+      <>
+        <EditorPageHeader title={title} crumbs={crumbs} />
+        <PermissionRequiredNotice permission="readmes:write" />
+      </>
+    )
+  }
   if (!caps.readmeWrite) {
     return (
       <>
@@ -94,7 +108,7 @@ export default function ReadmeEditPage({ connectionId }: Props) {
         <EditorPageHeader title={title} crumbs={crumbs} />
         <ErrorNotice
           message={loadFailedMessage({ subject: 'README', error: readme.error })}
-          retry={readme.reload}
+          retry={canRetryReadmeLoad(readme.error) ? readme.reload : undefined}
           retryLabel={translate('common.retry')}
           detail={translate('common.editingIsDisabledUntilTheContentLoadsTo')}
         />
@@ -118,7 +132,7 @@ export default function ReadmeEditPage({ connectionId }: Props) {
         <EditorPageHeader title={title} crumbs={crumbs} />
         <ErrorNotice
           message={loadFailedMessage({ subject: translate('readmeEditPage.theVersion'), error: version.error })}
-          retry={version.reload}
+          retry={canRetryReadmeLoad(version.error) ? version.reload : undefined}
           retryLabel={translate('common.retry')}
         />
       </>
