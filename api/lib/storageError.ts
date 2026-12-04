@@ -22,9 +22,23 @@ export interface ExplainedError {
 const BLOCKED_ENDPOINT_MESSAGE =
   "this connection's endpoint points to an address that connections are not allowed to use; fix the endpoint in the connection settings"
 
+// ストレージがキーを受け付けない (403) ときの文。S3 の停止 (storage service error) と見分けがつかないと、
+// 管理者は接続設定を直せばよいことに気づけない。S3 のエラーの名前は決まった識別子なので文に入れる。
+// AccessDenied はキーが正しくても権限が足りないときにも出るので、キーの誤りとは書かない。
+const ACCESS_DENIED_MESSAGES = new Map([
+  ['InvalidAccessKeyId',
+    "the storage does not recognize this connection's access key ID (InvalidAccessKeyId); check the access key ID in the connection settings"],
+  ['SignatureDoesNotMatch',
+    "the storage rejected the signature made with this connection's secret access key (SignatureDoesNotMatch); check the secret access key in the connection settings"],
+  ['AccessDenied',
+    "the storage denied this request (AccessDenied); check that this connection's access key is allowed to access this bucket"],
+])
+const OTHER_ACCESS_DENIED_MESSAGE =
+  "the storage refused this request (HTTP 403); check this connection's access key in the connection settings and the key's permissions on the storage"
+
 // 我々が返す status。upstream の失敗は 502 に寄せる (404 だけは素通し) —
 // クライアントから見て「mado の不具合」と「ストレージ側の応答」を
-// 取り違えないようにするため。
+// 取り違えないようにするため。403 も 502 にする: 403 で返すと mado 自身が断ったように読める。
 function mapStatus(upstream: number | undefined): ExplainedError['status'] {
   if (upstream === 404) return 404
   if (upstream != null && upstream >= 500) return 502
@@ -48,6 +62,12 @@ export function explainStorageError(e: unknown): ExplainedError | null {
   }
 
   const status = mapStatus(upstream)
+  if (upstream === 403) {
+    const message = ACCESS_DENIED_MESSAGES.get(err.name ?? '') ?? OTHER_ACCESS_DENIED_MESSAGE
+    return { status, code: 'storage_access_denied', message }
+  }
+  // バケットが無いのは、URL の打ち間違いか消されたバケット。オブジェクトが無いのとは直し方が違うので分ける。
+  if (status === 404 && err.name === 'NoSuchBucket') return { status, code: 'bucket_not_found', message: 'bucket not found' }
   if (status === 404) return { status, code: 'not_found', message: 'storage object not found' }
   if (status === 502) return { status, code: 'storage_unavailable', message: 'storage service error' }
   return { status, code: 'storage_request_failed', message: 'storage request failed' }
