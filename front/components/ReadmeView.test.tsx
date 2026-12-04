@@ -106,14 +106,12 @@ describe('ReadmeView - 取得の失敗', () => {
     expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
   })
 
-  it('バケットが無いなど場所そのものを開けない失敗は、一覧の側で 1 つにまとめて出すので、README の欄を出さない', async () => {
-    readmeMock.mockRejectedValue(new ApiError({ status: 404, code: 'bucket_not_found', message: 'bucket not found' }))
-    const { container } = renderView()
+  it('キーが通らないなど接続の設定を直すまで直らない失敗には、5xx でも再試行を出さない', async () => {
+    readmeMock.mockRejectedValue(new ApiError({ status: 502, code: 'storage_access_denied', message: 'access denied by storage' }))
+    renderView()
 
-    await waitFor(() => expect(readmeMock).toHaveBeenCalled())
-    await act(async () => { await readmeMock.mock.results[0]?.value.catch(() => {}) })
-    expect(container.querySelector('.readme-panel')).toBeNull()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('access denied by storage')
+    expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
   })
 })
 

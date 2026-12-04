@@ -11,7 +11,7 @@ import { CacheBanner } from './storage/CacheBanner'
 import { MarkdownView } from './MarkdownView'
 import { useCapabilities } from '../lib/useCapabilities'
 import { useHasPermission } from '../lib/useHasPermission'
-import { canRetryReadmeLoad, isReadmeLocationUnavailable } from './readmeLoadFailure'
+import { canRetryReadmeLoad } from './readmeLoadFailure'
 import { createRevalidationReceiver } from '../lib/revalidationReceiver'
 import { loadFailedMessage } from '../i18n/loadFailedMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -129,7 +129,6 @@ export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: P
   // 読み込みが無効なら README セクションごと出さない。
   if (!caps.readmeRead) return null
   if (readmeState.status === 'loading') return null
-  if (readmeState.status === 'failed' && isReadmeLocationUnavailable(readmeState.error)) return null
 
   // 編集ページへの URL — bucket は単一セグメントなので encodeURIComponent で十分。
   // prefix は `/` を含み得るので encPath で path segment ごとに encode。
