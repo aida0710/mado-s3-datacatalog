@@ -78,29 +78,58 @@ export function basename(path: string): string {
   return path.split('/').pop() || path
 }
 
-/** 年月日と時分の絶対表示 (2026/09/18 03:40)。履歴一覧のように「いつ」を正確に示す場所で使う。
- *  ISO 文字列が解釈できなければそのまま返す。 */
-/** 秒まで含めた日時。監査ログや取得時刻など、記録した時刻をそのまま見せるときに使う。 */
-export function fmtDateTimeWithSeconds(value: string | number | Date): string {
-  return new Date(value).toLocaleString(getIntlLocale(), { hourCycle: 'h23' })
+// 日時は表示言語によらず ISO 8601 と同じ並び (2026-09-18 03:40) で書く。言語ごとの書き方
+// (2026/9/18 3:40 や 09/18/2026, 03:40) に任せると、同じ画面の中や日本語と英語の画面で形がばらつき、
+// 同じ日かどうかを読み替える手間がかかるため。時刻はブラウザの時間帯で出す (toISOString の UTC ではない)。
+interface LocalDateTimeParts {
+  /** 2026-09-18 */
+  date: string
+  /** 09-18 */
+  monthDay: string
+  /** 03:40 */
+  time: string
+  /** 07 */
+  seconds: string
 }
 
-export function fmtDateTime(value: string | Date): string {
+function twoDigits(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function localDateTimeParts(d: Date): LocalDateTimeParts {
+  const monthDay = `${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}`
+  return {
+    date: `${d.getFullYear()}-${monthDay}`,
+    monthDay,
+    time: `${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}`,
+    seconds: twoDigits(d.getSeconds()),
+  }
+}
+
+/** 解釈できない値は、文字列ならそのまま、それ以外は空文字にする (画面に Invalid Date を出さない)。 */
+function formatValidDate(value: string | number | Date, format: (parts: LocalDateTimeParts) => string): string {
   const d = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(d.getTime())) return typeof value === 'string' ? value : ''
-  return d.toLocaleString(getIntlLocale(), {
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  })
+  return format(localDateTimeParts(d))
 }
 
-// 一覧ヘッダ上の CacheBanner 用。「2026/08/18 16:14(2時間前)」のように
+/** 年月日と時分 (2026-09-18 03:40)。一覧・履歴・次回の予定など、日時を出すときはこれを使う。 */
+export function fmtDateTime(value: string | number | Date): string {
+  return formatValidDate(value, ({ date, time }) => `${date} ${time}`)
+}
+
+/** 秒まで含めた日時 (2026-09-18 03:40:07)。fmtDateTime と同じ形に秒を足す。同じ分に並ぶ記録の前後を見分けたいときに使う。 */
+export function fmtDateTimeWithSeconds(value: string | number | Date): string {
+  return formatValidDate(value, ({ date, time, seconds }) => `${date} ${time}:${seconds}`)
+}
+
+// 一覧ヘッダ上の CacheBanner などで使う。「2026-08-18 16:14(2時間前)」のように
 // 絶対時刻と相対時刻を併記する。絶対時刻だけだと「古いのか」が瞬時に分からず、
 // 相対時刻だけだと正確な時点が分からないので両方出す。
 //
 // now を引数に取るのはテストのため。呼び出し側は省略してよい。
 export interface CacheAgeOptions {
-  /** 日付を省いて狭い場所に収める。同日なら HH:mm、日跨ぎなら MM/DD HH:mm。 */
+  /** 日付を省いて狭い場所に収める。同日なら HH:mm、日跨ぎなら MM-DD HH:mm。 */
   compact?: boolean
 }
 
@@ -112,12 +141,9 @@ export function fmtCacheAge(d: Date, now: Date = new Date(), opts: CacheAgeOptio
 
   // compact でも日を跨いだら日付を出す。時刻だけでは「昨日の 22:13」と
   // 区別が付かず、古いデータを新しいと誤読させてしまう。
+  const { monthDay, time } = localDateTimeParts(d)
   const abs = opts.compact
-    ? (sameDay
-        ? d.toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-        : d.toLocaleString(getIntlLocale(), {
-            month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-          }))
+    ? (sameDay ? time : `${monthDay} ${time}`)
     : fmtDateTime(d)
 
   // 経過時間はデザインシステムの formatRelativeTime (「5 分前」「昨日」など)。
