@@ -566,11 +566,9 @@ tr.selected .storage-meter {
 /* ── 配下の集計のダイアログ (ScanModal・EstimatePanel) ─────────────── */
 /* 中央寄せだと、タブや走査の前後で高さが変わるたびに上端が動き、タブとボタンの位置がずれる。
    上端をそろえる。ダイアログの高さの上限は画面から 48px 引いた値なので、上を 24px 空ければ下端も収まる。
-   640px 未満では画面いっぱいに広がるので、そのままにする。 */
-@media (width >= 640px) {
-  .dialog.scan-dialog {
-    margin-block: 24px auto;
-  }
+   640px 未満では Dialog が画面いっぱいに広がるので、下の @media (width < 640px) で余白を戻す。 */
+.dialog.scan-dialog {
+  margin-block: 24px auto;
 }
 .scan-tabs {
   margin-bottom: 18px;
@@ -1310,6 +1308,10 @@ tr.capacity-trend-row:hover > td {
 }
 
 @media (width < 640px) {
+  /* Dialog の fullscreen-on-narrow で画面いっぱいに広げる幅なので、上の余白を付けない。 */
+  .dialog.scan-dialog {
+    margin-block: 0;
+  }
   /* 見出しが縦に積まれる幅では、接続先の一覧を見出しの操作の行いっぱいに開く。
      (右端に揃えると、行の左寄りにあるボタンから開いたときに画面の外へはみ出す。) */
   .page-actions:has(> .connection-switcher) {
