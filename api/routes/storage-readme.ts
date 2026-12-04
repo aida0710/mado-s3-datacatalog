@@ -190,7 +190,7 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
       }
       describeAuditActivity(c, {
         target: { displayName: await describeStorageLocation(deps.pools.ro, { connectionId, bucket, path: Key }) },
-        changes: [{ field: 'sizeBytes', label: 'サイズ (バイト)', before: previousSizeBytes, after: deleting ? null : buf.byteLength }],
+        changes: [{ field: 'sizeBytes', label: 'サイズ(バイト)', before: previousSizeBytes, after: deleting ? null : buf.byteLength }],
       })
 
       // README.md が一覧に現れる / 消えるので、S3 PUT直後にcacheを捨てる。

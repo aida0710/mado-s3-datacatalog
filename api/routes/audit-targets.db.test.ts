@@ -176,7 +176,7 @@ describe('監査の対象の名前', () => {
       { action: 'storage.favorite.remove', target: 'Research storage: s3://example-bucket/', changes: undefined },
       {
         action: 'storage.readme.update', target: 'Research storage: s3://example-bucket/raw/README.md',
-        changes: [{ field: 'sizeBytes', label: 'サイズ (バイト)', before: null, after: 6 }],
+        changes: [{ field: 'sizeBytes', label: 'サイズ(バイト)', before: null, after: 6 }],
       },
       { action: 'storage.scan.start', target: 'Research storage: s3://example-bucket/raw/', changes: undefined },
       { action: 'job.cancel', target: 'Research storage: s3://example-bucket/raw/', changes: undefined },
