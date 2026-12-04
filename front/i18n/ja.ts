@@ -695,7 +695,7 @@ export const japaneseMessages = {
   "tagSearchView.selectATagToListItsLocations": "タグを選ぶと、付いている場所を一覧します。",
   "tagSearchView.skipCreatingTags": "作成しない",
   "tagSearchView.skipMissingTargets": "取り込まない",
-  "tagSearchView.someItemsCannotBeReadAsTargets": "s3://で始まらない対象は読めません: {value0}",
+  "tagSearchView.someItemsCannotBeReadAsTargets": "s3://バケット/パスの形でない対象は読めません: {value0}",
   "tagSearchView.someTagsAreNotRegistered": "未登録のタグがあります",
   "tagSearchView.someTargetsAreNotInThisConnection": "この接続に無い対象があります",
   "tagSearchView.tagAssignments": "タグ割り当て",

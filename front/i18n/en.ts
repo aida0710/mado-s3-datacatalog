@@ -696,7 +696,7 @@ export const englishMessages = {
   "tagSearchView.selectATagToListItsLocations": "Select a tag to list its locations.",
   "tagSearchView.skipCreatingTags": "Skip creating tags",
   "tagSearchView.skipMissingTargets": "Skip them",
-  "tagSearchView.someItemsCannotBeReadAsTargets": "Targets must start with s3://: {value0}",
+  "tagSearchView.someItemsCannotBeReadAsTargets": "Targets must be written as s3://bucket/path: {value0}",
   "tagSearchView.someTagsAreNotRegistered": "Some tags are not registered",
   "tagSearchView.someTargetsAreNotInThisConnection": "Some targets aren't in this connection",
   "tagSearchView.tagAssignments": "Tag assignments",

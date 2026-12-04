@@ -233,7 +233,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
       assignments: [{ tag: '処理前', target: 'training-data/corpus-a' }],
     })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('s3://で始まらない対象は読めません: training-data/corpus-a')
+    expect(await screen.findByRole('alert')).toHaveTextContent('s3://バケット/パスの形でない対象は読めません: training-data/corpus-a')
     expect(assign).not.toHaveBeenCalled()
   })
 
