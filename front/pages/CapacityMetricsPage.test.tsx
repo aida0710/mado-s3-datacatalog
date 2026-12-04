@@ -112,7 +112,24 @@ describe('CapacityMetricsPage', () => {
     await user.click(await screen.findByRole('button', { name: '今すぐ全バケットを計測' }))
     expect(screen.getByRole('link', { name: '接続設定' })).toBeInTheDocument()
     await waitFor(() => expect(start).toHaveBeenCalledWith('c1'))
-    expect(screen.getByText('2バケットの計測を開始しました。完了すると順次反映されます。')).toBeInTheDocument()
+  })
+
+  it('今すぐ計測で始めた計測が終わったら、開始のお知らせを「計測が終わりました」に替える', async () => {
+    const running: CapacityScanJob = {
+      jobId: 9, bucket: 'archive', status: 'running', objectCount: 10,
+      createdAt: '2026-09-10T00:00:00Z', startedAt: new Date().toISOString(),
+    }
+    vi.spyOn(api, 'startCapacityScan').mockResolvedValue({ jobs: [{ bucket: 'archive', jobId: 9 }, { bucket: 'example-bucket', jobId: 10 }] })
+    const user = userEvent.setup()
+    mount({ permissions: ['storage:read', 'connections:manage'] })
+    const overview = vi.mocked(api.capacityOverview)
+    const finished = await overview.mock.results[0]!.value as CapacityOverview
+    overview.mockResolvedValueOnce({ ...finished, scan: { jobs: [running] } })
+
+    await user.click(await screen.findByRole('button', { name: '今すぐ全バケットを計測' }))
+    expect(await screen.findByText('2バケットの計測を開始しました。完了すると順次反映されます。')).toBeInTheDocument()
+    expect(await screen.findByText('計測が終わりました。', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText(/計測を開始しました/)).toBeNull()
   })
 
   it('走査中のbucket・経過時間・object数を表示して再実行を無効にする', async () => {

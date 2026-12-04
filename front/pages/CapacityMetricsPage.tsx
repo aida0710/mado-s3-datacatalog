@@ -27,7 +27,8 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   const [loading, setLoading] = useState(true)
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  /** 「今すぐ全バケットを計測」で始めた計測のバケット数。終わったかどうかは scan.jobs から読む。 */
+  const [startedScan, setStartedScan] = useState<{ bucketCount: number } | null>(null)
   const [clock, setClock] = useState(() => Date.now())
   const auth = useAuth()
   const connection = useConnection()
@@ -97,11 +98,13 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
 
   const scanAll = async () => {
     setScanning(true)
-    setNotice(null)
+    setStartedScan(null)
     try {
       const result = await api.startCapacityScan(connectionId)
-      setNotice(translate('capacityMetricsPage.startedMeasuringBucketsResultsAppearAsEachMeasurement', { value0: fmtCount(result.jobs.length) }))
-      setOverview(await api.capacityOverview(connectionId, days))
+      // 計測中のジョブを含む一覧と一緒に出す。先に出すと、古い一覧では計測が終わったように見える。
+      const nextOverview = await api.capacityOverview(connectionId, days)
+      setStartedScan({ bucketCount: result.jobs.length })
+      setOverview(nextOverview)
       setClock(Date.now())
       setError(null)
     } catch (cause) {
@@ -182,7 +185,12 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
       </div>
 
       {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
-      {notice && <p className="notice">{localizeMessage(notice)}</p>}
+      {startedScan && (scanActive ? (
+        <p className="notice">
+          {translate('capacityMetricsPage.startedMeasuringBucketsResultsAppearAsEachMeasurement', { value0: fmtCount(startedScan.bucketCount) })}</p>
+      ) : (
+        <p className="notice success">{translate('capacityMetricsPage.measurementFinished')}</p>
+      ))}
       {error && <p className="notice error">{localizeMessage(error)}</p>}
       {loading && !overview && <p className="state-message">{translate('common.loading')}</p>}
       {!loading && overview?.buckets.length === 0 && <p className="state-message">{translate('common.noBucketsFound')}</p>}

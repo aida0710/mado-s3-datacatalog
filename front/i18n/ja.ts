@@ -215,6 +215,7 @@ export const japaneseMessages = {
   "capacityMetricsPage.measureAllBucketsEveryHours": "{value0}時間ごとに全バケットを計測",
   "capacityMetricsPage.measureAllBucketsNow": "今すぐ全バケットを計測",
   "capacityMetricsPage.measurementCoverage": "集計範囲",
+  "capacityMetricsPage.measurementFinished": "計測が終わりました。",
   "capacityMetricsPage.measuring": "計測中…",
   "capacityMetricsPage.nextRun": "次回 {value0}",
   "capacityMetricsPage.periodicMeasurementsStopped": "定期計測は停止中",

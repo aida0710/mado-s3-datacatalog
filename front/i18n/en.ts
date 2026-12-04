@@ -217,6 +217,7 @@ export const englishMessages = {
   "capacityMetricsPage.measureAllBucketsEveryHours": "Measure all buckets every {value0} hours",
   "capacityMetricsPage.measureAllBucketsNow": "Measure all buckets now",
   "capacityMetricsPage.measurementCoverage": "Measurement coverage",
+  "capacityMetricsPage.measurementFinished": "Measurement finished.",
   "capacityMetricsPage.measuring": "Measuring…",
   "capacityMetricsPage.nextRun": "next run {value0}",
   "capacityMetricsPage.periodicMeasurementsStopped": "Periodic measurements stopped",
