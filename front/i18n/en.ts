@@ -492,6 +492,7 @@ export const englishMessages = {
   "http.couldNotReachTheServer": "Could not reach the server.",
   "http.theServerReturnedAnUnexpectedResponse": "The server returned an unexpected response ({value0}).",
   "http.yourSessionHasExpiredSignInAgainAnd": "Your session has expired. Sign in again and retry.",
+  "imageView.showActualSize": "View {value0} at actual size",
   "importExportButtons.addItemsFromTheFileExistingItemsAre": "— Add items from the file. Existing items are kept.",
   "importExportButtons.append": "Append",
   "importExportButtons.existingItemsMissingFromTheFileWillBe": "Existing items missing from the file will be deleted.",

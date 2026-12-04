@@ -178,6 +178,35 @@
   border: 1px solid var(--border);
   background: var(--surface);
 }
+/* 押すと原寸のダイアログを開く。ボタンの枠は出さず、拡大できることはカーソルで示す。 */
+.preview-image-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+/* 原寸のダイアログ。ほかのダイアログと同じ余白を残して画面いっぱいに広げ、画像は縮めずに
+   枠の中で縦横にスクロールする (ダイアログごとスクロールすると、横のスクロールバーが
+   画像の下端まで行かないと出ない)。 */
+.dialog.image-actual-size-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 48px);
+  overflow: hidden;
+}
+.image-actual-size {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+.image-actual-size img {
+  display: block;
+  max-width: none;
+}
 .preview-video {
   display: block;
   width: 100%;

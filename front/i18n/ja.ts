@@ -490,6 +490,7 @@ export const japaneseMessages = {
   "http.couldNotReachTheServer": "サーバーに接続できませんでした。",
   "http.theServerReturnedAnUnexpectedResponse": "サーバーの応答の形が想定と違います（{value0}）。",
   "http.yourSessionHasExpiredSignInAgainAnd": "セッションが切れました。ログインし直してから、もう一度お試しください。",
+  "imageView.showActualSize": "{value0}を原寸で見る",
   "importExportButtons.addItemsFromTheFileExistingItemsAre": "— ファイルにあるものを足します。既存はそのまま残ります。",
   "importExportButtons.append": "追記",
   "importExportButtons.existingItemsMissingFromTheFileWillBe": "ファイルに無い既存は削除されます。",
