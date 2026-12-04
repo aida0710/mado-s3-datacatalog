@@ -7,7 +7,7 @@ import { api } from '../lib/api/client'
 import { AUTH_FIXTURE } from '../lib/auth-fixture'
 import { AuthContext } from '../lib/auth-context'
 import { ConnectionContext } from '../lib/connectionContext'
-import type { CapacityScanJob, Connection } from '../lib/api/types'
+import type { CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import CapacityMetricsPage from './CapacityMetricsPage'
 
@@ -26,7 +26,16 @@ const point = (totalBytes: number, objectCount: number, collectedAt: string) => 
 
 afterEach(() => vi.restoreAllMocks())
 
-function mount(permissions: string[] | null = null, scanJobs: CapacityScanJob[] = []) {
+interface MountOptions {
+  /** null なら AuthContext を置かない (権限の無い利用者)。 */
+  permissions?: string[] | null
+  scanJobs?: CapacityScanJob[]
+  initialEntry?: string
+  /** 一覧の応答の上書き。 */
+  overview?: Partial<CapacityOverview>
+}
+
+function mount({ permissions = null, scanJobs = [], initialEntry = '/?view=capacity', overview = {} }: MountOptions = {}) {
   vi.spyOn(api, 'capacityOverview').mockResolvedValue({
     connectionId: 'c1', days: 90, capacityBytes: null,
     tracking: {
@@ -51,9 +60,10 @@ function mount(permissions: string[] | null = null, scanJobs: CapacityScanJob[] 
         prefixes: [],
       },
     ],
+    ...overview,
   })
   const content = (
-    <MemoryRouter initialEntries={['/?view=capacity']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <ConnectionContext.Provider value={connection}>
         <CapacityMetricsPage connectionId="c1" />
       </ConnectionContext.Provider>
@@ -98,7 +108,7 @@ describe('CapacityMetricsPage', () => {
       jobs: [{ bucket: 'archive', jobId: 9 }, { bucket: 'example-bucket', jobId: 10 }],
     })
     const user = userEvent.setup()
-    mount(['storage:read', 'connections:manage'])
+    mount({ permissions: ['storage:read', 'connections:manage'] })
     await user.click(await screen.findByRole('button', { name: '今すぐ全バケットを計測' }))
     expect(screen.getByRole('link', { name: '接続設定' })).toBeInTheDocument()
     await waitFor(() => expect(start).toHaveBeenCalledWith('c1'))
@@ -106,13 +116,13 @@ describe('CapacityMetricsPage', () => {
   })
 
   it('走査中のbucket・経過時間・object数を表示して再実行を無効にする', async () => {
-    mount(['storage:read', 'connections:manage'], [{
+    mount({ permissions: ['storage:read', 'connections:manage'], scanJobs: [{
       jobId: 9, bucket: 'archive', status: 'running', objectCount: 123_456,
       createdAt: '2026-09-10T00:00:00Z', startedAt: new Date().toISOString(),
     }, {
       jobId: 10, bucket: 'example-bucket', status: 'queued', objectCount: 0,
       createdAt: '2026-09-10T00:00:00Z', startedAt: null,
-    }])
+    }] })
 
     expect(await screen.findByText('archive を走査中…')).toBeInTheDocument()
     expect(screen.getByText(/現在 1分目 · 123,456 オブジェクト目 · 残り 1 バケット/)).toBeInTheDocument()
@@ -121,8 +131,22 @@ describe('CapacityMetricsPage', () => {
     expect(screen.getByRole('button', { name: '計測中…' })).toBeDisabled()
   })
 
+  it('バケットの一覧を取れなければ、API の文と接続設定へのリンクを出し、今すぐ計測は押せなくする', async () => {
+    vi.spyOn(api, 'capacityOverview').mockRejectedValue(new Error('storage service error'))
+    render(
+      <MemoryRouter initialEntries={['/?view=capacity']}>
+        <AuthContext.Provider value={AUTH_FIXTURE}><ConnectionContext.Provider value={connection}>
+          <CapacityMetricsPage connectionId="c1" />
+        </ConnectionContext.Provider></AuthContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('storage service error')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '接続設定' })).toHaveAttribute('href', '/settings/connections/c1')
+    expect(screen.getByRole('button', { name: '今すぐ全バケットを計測' })).toBeDisabled()
+  })
+
   it('閲覧userには設定導線と強制計測を表示しない', async () => {
-    mount(['storage:read'])
+    mount({ permissions: ['storage:read'] })
     await screen.findByRole('heading', { name: 'archive' })
     expect(screen.queryByRole('button', { name: '今すぐ全バケットを計測' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '接続設定' })).not.toBeInTheDocument()

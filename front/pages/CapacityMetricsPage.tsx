@@ -147,19 +147,22 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
           ))}
         </div>
         <div className="capacity-toolbar-end">
-          {overview && (
+          {/* 一覧を取れないとき (鍵の誤りなど) こそ直す場所が要るので、接続設定へのリンクは失敗しても出す。 */}
+          {(overview || canManage) && (
             <p className="muted">
-              {overview.tracking.enabled
+              {overview && (overview.tracking.enabled
                 ? translate('capacityMetricsPage.measureAllBucketsEveryHours', { value0: Math.round(overview.tracking.intervalSeconds / 3600) })
-                : translate('capacityMetricsPage.periodicMeasurementsStopped')}
-              {canManage && <> · <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link></>}
+                : translate('capacityMetricsPage.periodicMeasurementsStopped'))}
+              {overview && canManage && ' · '}
+              {canManage && <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link>}
             </p>
           )}
           {canManage && (
             <button
               type="button"
               className="button small"
-              disabled={scanning || scanActive || !connection.scanEnabled || connection.capacityMetricsEnabled === false}
+              // 一覧を取れていなければ、押しても計測するバケットが無い。
+              disabled={!overview || scanning || scanActive || !connection.scanEnabled || connection.capacityMetricsEnabled === false}
               onClick={() => void scanAll()}
             >
               {scanning ? translate('capacityMetricsPage.starting') : scanActive ? translate('capacityMetricsPage.measuring') : translate('capacityMetricsPage.measureAllBucketsNow')}
