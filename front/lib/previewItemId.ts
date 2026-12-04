@@ -1,10 +1,16 @@
-/** ドックに積むもの (ピン・デッキのトラック) が指すファイル。tar の中のエントリなら entryPath を持つ。 */
-export interface PreviewItemTarget {
-  connectionId: string
-  bucket: string
-  key: string
-  entryPath?: string
-}
+import { z } from 'zod'
+
+/**
+ * ドックに積むもの (ピン・デッキのトラック) が指すファイル。tar の中のエントリなら entryPath を持つ。
+ * 再読み込みのあとに sessionStorage から戻すときも、この形で確かめる。
+ */
+export const PreviewItemTargetSchema = z.object({
+  connectionId: z.string(),
+  bucket: z.string(),
+  key: z.string(),
+  entryPath: z.string().optional(),
+})
+export type PreviewItemTarget = z.infer<typeof PreviewItemTargetSchema>
 
 /**
  * ピンとデッキのトラックの ID。同じファイルを二重に積まないための比較と、積んであるかの判定に使う。

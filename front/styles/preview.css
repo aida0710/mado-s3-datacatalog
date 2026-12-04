@@ -391,6 +391,9 @@
 .deck-track-status {
   flex: none;
 }
+.deck-track-error {
+  color: var(--error);
+}
 .deck-track-wave {
   grid-area: wave;
   min-width: 0;

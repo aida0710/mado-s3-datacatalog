@@ -548,6 +548,7 @@ export const englishMessages = {
   "pinnedPreviewCard.unpin": "Unpin {value0}",
   "pinnedPreviewCard.unpin2": "Unpin",
   "playerDeck.checkingChannelCount": "Checking channel count",
+  "playerDeck.couldNotLoadAudio": "Could not load",
   "playerDeck.fetching": "Fetching",
   "playerDeck.fetching2": "Fetching…",
   "playerDeck.leftChannel": "Left channel",

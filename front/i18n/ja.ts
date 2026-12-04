@@ -546,6 +546,7 @@ export const japaneseMessages = {
   "pinnedPreviewCard.unpin": "{value0} のピン留めを解除",
   "pinnedPreviewCard.unpin2": "ピン留めを解除",
   "playerDeck.checkingChannelCount": "チャンネル数を調べています",
+  "playerDeck.couldNotLoadAudio": "読み込めませんでした",
   "playerDeck.fetching": "取得中",
   "playerDeck.fetching2": "取得中…",
   "playerDeck.leftChannel": "左チャンネル",

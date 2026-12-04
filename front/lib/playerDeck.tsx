@@ -1,5 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
-import { previewItemId } from './previewItemId'
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
+import { z } from 'zod'
+import { useAuth } from './auth-context'
+import { previewItemId, PreviewItemTargetSchema } from './previewItemId'
+import { useSessionStoredList } from './useSessionStoredList'
 
 export interface DeckTrack {
   id: string
@@ -19,18 +22,28 @@ interface PlayerDeckApi {
 
 const Ctx = createContext<PlayerDeckApi | null>(null)
 
-// ルーティングの外側 (App) に置く。Storage 内のページ遷移でもデッキは消えない。
-// リロードでは消える (v1 では永続化しない)。
+// 再読み込みのあとに戻すトラック。再生位置は戻さない。ID は指すファイルから作り直す。
+const StoredTrackSchema = PreviewItemTargetSchema.extend({ label: z.string() })
+  .transform(track => ({ ...track, id: previewItemId(track) }))
+// 利用者ごとに分ける (同じタブで別の利用者に切り替わっても、前の利用者のトラックを出さない)。
+const TRACKS_STORAGE_KEY_PREFIX = 'mado.dock.tracks'
+
+// ルーティングの外側 (App) に置く。Storage 内のページ遷移でもデッキは消えず、
+// 再読み込みしても同じタブなら戻る。
 export function PlayerDeckProvider({ children }: { children: ReactNode }) {
-  const [tracks, setTracks] = useState<DeckTrack[]>([])
+  const { user } = useAuth()
+  const [tracks, setTracks] = useSessionStoredList<DeckTrack>({
+    storageKey: user ? `${TRACKS_STORAGE_KEY_PREFIX}.${user.id}` : null,
+    itemSchema: StoredTrackSchema,
+  })
   const addTrack = useCallback((t: Omit<DeckTrack, 'id'>) => {
     const id = previewItemId(t)
     setTracks(cur => (cur.some(x => x.id === id) ? cur : [...cur, { ...t, id }]))
-  }, [])
+  }, [setTracks])
   const removeTrack = useCallback((id: string) => {
     setTracks(cur => cur.filter(t => t.id !== id))
-  }, [])
-  const clear = useCallback(() => setTracks([]), [])
+  }, [setTracks])
+  const clear = useCallback(() => setTracks([]), [setTracks])
   const api = useMemo(() => ({ tracks, addTrack, removeTrack, clear }), [tracks, addTrack, removeTrack, clear])
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

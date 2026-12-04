@@ -311,6 +311,13 @@ describe('PlayerDeck', () => {
     expect(b.currentTime).toBe(2)
   })
 
+  it('音声を読み込めなかったトラックには、鳴らない理由を出す (再読み込みで戻したファイルが消えていたときなど)', () => {
+    const { container } = setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.error(itemAt(container.querySelectorAll('audio'), 0))
+    expect(screen.getByText('読み込めませんでした')).toBeInTheDocument()
+  })
+
   it('トラックの波形を押すと全トラックがその時刻へシークする', () => {
     const { container } = setup()
     fireEvent.click(screen.getByText('add1'))

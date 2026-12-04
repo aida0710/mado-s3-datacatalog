@@ -17,6 +17,7 @@ import { usePlayerDeck, type DeckTrack } from '../lib/playerDeck'
 import { previewItemContexts, previewItemTitle } from '../lib/previewItemContext'
 import { useAudioSrc } from '../lib/useAudioSrc'
 import { formatPlaybackTime } from '../lib/playbackTime'
+import { withoutTrackEntry, withoutTrackId } from '../lib/trackStateRemoval'
 import { CopyablePath } from './CopyablePath'
 import { PreviewItemContextLine } from './PreviewItemContextLine'
 import { SeekSurface } from './SeekSurface'
@@ -34,14 +35,20 @@ function DeckAudio({
   register,
   onDuration,
   onArrive,
+  onLoadFailed,
 }: {
   track: DeckTrack
   register: (id: string, el: HTMLAudioElement | null) => void
   onDuration: (id: string, durationSec: number) => void
   onArrive: (id: string, el: HTMLAudioElement) => void
+  onLoadFailed: (id: string) => void
 }) {
   useLocale()
-  const { src } = useAudioSrc(track)
+  const { src, error } = useAudioSrc(track)
+  // tar の中のエントリを取り出せなかったとき。単体ファイルは <audio> の onError で拾う。
+  useEffect(() => {
+    if (error) onLoadFailed(track.id)
+  }, [error, onLoadFailed, track.id])
   const elRef = useRef<HTMLAudioElement | null>(null)
   // ref callback は識別子が安定していないと再レンダーのたびに detach(null) →
   // attach(el) され、その隙間で audioRefs から要素が消える。register を親が
@@ -77,6 +84,7 @@ function DeckAudio({
         const d = e.currentTarget.duration
         if (Number.isFinite(d)) onDuration(track.id, d)
       }}
+      onError={() => onLoadFailed(track.id)}
     />
   )
 }
@@ -127,6 +135,12 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
   // blob 取得が終わるまで <audio> が存在しないため、行の「取得中…」表示は
   // この集合の否定で導出する (単体ファイルはマウント直後に入る)。
   const [readyIds, setReadyIds] = useState<Set<string>>(new Set())
+  // 音声を読み込めなかったトラック ID。再読み込みで戻したトラックのファイルが消えていたときなどに、
+  // 鳴らない理由を行に出す。
+  const [failedIds, setFailedIds] = useState<Set<string>>(new Set())
+  const markLoadFailed = useCallback((id: string) => {
+    setFailedIds(cur => (cur.has(id) ? cur : new Set(cur).add(id)))
+  }, [])
 
   const audios = useCallback(
     () => tracks.map(t => audioRefs.current.get(t.id)).filter((a): a is HTMLAudioElement => a != null),
@@ -384,6 +398,7 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
             setMuted(new Set())
             setDurations({})
             setReadyIds(new Set())
+            setFailedIds(new Set())
             setChannelById({})
             setChannelsById({})
             // peaksById は「解析済みか」の番人も兼ねている。channelsById だけ捨てて
@@ -414,6 +429,7 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
           register={registerAudio}
           onDuration={(id, d) => setDurations(cur => ({ ...cur, [id]: d }))}
           onArrive={onTrackArrive}
+          onLoadFailed={markLoadFailed}
         />
       ))}
       {!collapsed && (
@@ -447,7 +463,9 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
                   <CopyablePath text={basename(t.label)} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
                   {/* tar 内エントリは blob 取得が終わるまで再生できない。無表示だと
                       再生を押しても鳴らない理由が見えないので、取得中を明示する。 */}
-                  {t.entryPath != null && !readyIds.has(t.id) && (
+                  {failedIds.has(t.id) ? (
+                    <span className="deck-track-status deck-track-error">{translate('playerDeck.couldNotLoadAudio')}</span>
+                  ) : t.entryPath != null && !readyIds.has(t.id) && (
                     <span className="deck-track-status muted">{translate('playerDeck.fetching2')}</span>
                   )}
                   <PreviewItemContextLine context={context} />
@@ -532,45 +550,17 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
                       // Web Audio ノードは reconcile effect でも拾えるが、ここでも
                       // 即座に畳んで <audio> より長生きさせない。
                       disposeGraph(t.id)
-                      setChannelById(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
-                      setChannelsById(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
+                      setChannelById(cur => withoutTrackEntry(cur, t.id))
+                      setChannelsById(cur => withoutTrackEntry(cur, t.id))
                       // peaksById は解析 effect の「解析済みか」の番人でもある。残すと
                       // 再追加時に skip され、チャンネル数が不明のまま L/R が無効になる。
-                      setPeaksById(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
+                      setPeaksById(cur => withoutTrackEntry(cur, t.id))
                       setSoloId(cur => (cur === t.id ? null : cur))
-                      setMuted(cur => {
-                        if (!cur.has(t.id)) return cur
-                        const next = new Set(cur)
-                        next.delete(t.id)
-                        return next
-                      })
-                      setDurations(cur => {
-                        if (!(t.id in cur)) return cur
-                        const next = { ...cur }
-                        delete next[t.id]
-                        return next
-                      })
-                      setReadyIds(cur => {
-                        if (!cur.has(t.id)) return cur
-                        const next = new Set(cur)
-                        next.delete(t.id)
-                        return next
-                      })
+                      setMuted(cur => withoutTrackId(cur, t.id))
+                      setDurations(cur => withoutTrackEntry(cur, t.id))
+                      setReadyIds(cur => withoutTrackId(cur, t.id))
+                      // 外して付け直したら読み込みからやり直すので、失敗の表示も消す。
+                      setFailedIds(cur => withoutTrackId(cur, t.id))
                     }}
                   >
                     <X size={16} aria-hidden="true" />
