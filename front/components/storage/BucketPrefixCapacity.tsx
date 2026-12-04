@@ -35,11 +35,10 @@ interface Props {
   bucketObjectCount: number
   prefixes: CapacityPrefixSummary[]
   days: number
-  intervalSeconds: number
 }
 
 export function BucketPrefixCapacity({
-  connectionId, bucket, bucketTotalBytes, bucketObjectCount, prefixes, days, intervalSeconds,
+  connectionId, bucket, bucketTotalBytes, bucketObjectCount, prefixes, days,
 }: Props) {
   useLocale()
   const [showAll, setShowAll] = useState(false)
@@ -85,7 +84,6 @@ export function BucketPrefixCapacity({
                 open={openPrefix === prefix.prefix}
                 onToggle={() => setOpenPrefix(current => current === prefix.prefix ? null : prefix.prefix)}
                 days={days}
-                intervalSeconds={intervalSeconds}
               />
             ))}
             {hiddenCount === 0 && restBytes > 0 && (
@@ -111,7 +109,7 @@ export function BucketPrefixCapacity({
   )
 }
 
-function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days, intervalSeconds }: {
+function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days }: {
   connectionId: string
   bucket: string
   prefix: CapacityPrefixSummary
@@ -119,7 +117,6 @@ function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days, 
   open: boolean
   onToggle: () => void
   days: number
-  intervalSeconds: number
 }) {
   useLocale()
   const trendId = useId()
@@ -162,7 +159,7 @@ function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days, 
           <td colSpan={COLUMN_COUNT}>
             <PrefixTrend
               connectionId={connectionId} bucket={bucket} prefix={prefix.prefix}
-              days={days} intervalSeconds={intervalSeconds}
+              days={days}
             />
           </td>
         </tr>
@@ -171,12 +168,11 @@ function PrefixRow({ connectionId, bucket, prefix, share, open, onToggle, days, 
   )
 }
 
-function PrefixTrend({ connectionId, bucket, prefix, days, intervalSeconds }: {
+function PrefixTrend({ connectionId, bucket, prefix, days }: {
   connectionId: string
   bucket: string
   prefix: string
   days: number
-  intervalSeconds: number
 }) {
   useLocale()
   const [points, setPoints] = useState<CapacityPoint[] | null>(null)
@@ -197,7 +193,7 @@ function PrefixTrend({ connectionId, bucket, prefix, days, intervalSeconds }: {
   }
   return (
     <Suspense fallback={<p className="capacity-chart-placeholder">{translate('common.loadingGraph')}</p>}>
-      <CapacityHistoryChart points={points} intervalSeconds={intervalSeconds} capacityBytes={null} label={`${bucket}/${prefix}`} />
+      <CapacityHistoryChart points={points} days={days} label={`${bucket}/${prefix}`} />
     </Suspense>
   )
 }

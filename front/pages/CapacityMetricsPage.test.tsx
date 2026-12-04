@@ -202,6 +202,17 @@ describe('CapacityMetricsPage', () => {
     expect(screen.getByRole('heading', { name: 'unmeasured' }).closest('article')).toHaveClass('focused')
   })
 
+  it('ずっと空のバケットは、グラフと直下の内訳の代わりに空だと書く', async () => {
+    mount({ overview: { buckets: [{
+      bucket: 'empty-bucket', lastSuccessAt: '2026-09-10T00:00:00Z', lastStatus: 'success', lastError: null,
+      points: [point(0, 0, '2026-09-09T00:00:00Z'), point(0, 0, '2026-09-10T00:00:00Z')],
+      prefixes: [],
+    }] } })
+    expect(await screen.findByText('空のバケットです。')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /容量推移グラフ/ })).toBeNull()
+    expect(screen.queryByText(/直下のディレクトリ別の内訳はありません/)).toBeNull()
+  })
+
   it('閲覧userには設定導線と強制計測を表示しない', async () => {
     mount({ permissions: ['storage:read'] })
     await screen.findByRole('heading', { name: 'archive' })

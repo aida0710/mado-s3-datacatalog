@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth-context'
 import { useConnection } from '../lib/connectionContext'
 import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
+import { ALL_TIME_DAYS } from '../lib/capacityChart'
 import { ViewBreadcrumb } from '../components/ViewBreadcrumb'
 import { BucketPrefixCapacity } from '../components/storage/BucketPrefixCapacity'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -14,7 +15,7 @@ import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 const CapacityHistoryChart = lazy(() => import('../components/storage/CapacityHistoryChart'))
-const DAYS = [7, 30, 90, 400] as const
+const DAYS = [7, 30, 90, ALL_TIME_DAYS] as const
 
 type CapacityTracking = CapacityOverview['tracking']
 
@@ -153,7 +154,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         <div className="capacity-period" role="group" aria-label={translate('capacityMetricsPage.timeRange')}>
           {DAYS.map(value => (
             <button key={value} type="button" className="button small" aria-pressed={days === value} onClick={() => updateDays(value)}>
-              {value === 400 ? translate('capacityMetricsPage.allTime') : translate('capacityMetricsPage.days', { value0: value })}
+              {value === ALL_TIME_DAYS ? translate('capacityMetricsPage.allTime') : translate('capacityMetricsPage.days', { value0: value })}
             </button>
           ))}
         </div>
@@ -209,7 +210,6 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
               connectionId={connectionId}
               history={bucket}
               days={days}
-              intervalSeconds={overview.tracking.intervalSeconds}
               scanJob={activeByBucket.get(bucket.bucket)}
               focused={bucket.bucket === focusedBucket}
             />
@@ -291,11 +291,10 @@ function ScanActivity({ jobs, now }: { jobs: CapacityScanJob[]; now: number }) {
   )
 }
 
-function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob, focused }: {
+function BucketMetrics({ connectionId, history, days, scanJob, focused }: {
   connectionId: string
   history: CapacityBucketHistory
   days: number
-  intervalSeconds: number
   scanJob?: CapacityScanJob
   /** URL の bucket で指されたカード。開いたときに 1 度だけそこまで移る。 */
   focused: boolean
@@ -330,15 +329,10 @@ function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob, 
       </dl>
       {history.lastError && !scanJob && <p className="notice error">{localizeMessage(history.lastError)}</p>}
       <div className="capacity-chart">
-        {history.points.length >= 2 ? (
-          <Suspense fallback={<p className="capacity-chart-placeholder">{translate('common.loadingGraph')}</p>}>
-            <CapacityHistoryChart points={history.points} intervalSeconds={intervalSeconds} capacityBytes={null} label={history.bucket} />
-          </Suspense>
-        ) : (
-          <p className="capacity-chart-empty">{translate('common.aGraphIsAvailableAfterTwoMeasurements')}</p>
-        )}
+        <BucketChart history={history} days={days} />
       </div>
-      {latest && (
+      {/* 空のバケットには直下のディレクトリも無いので、内訳の欄ごと出さない。 */}
+      {latest && latest.objectCount > 0 && (
         <BucketPrefixCapacity
           connectionId={connectionId}
           bucket={history.bucket}
@@ -346,10 +340,25 @@ function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob, 
           bucketObjectCount={latest.objectCount}
           prefixes={history.prefixes}
           days={days}
-          intervalSeconds={intervalSeconds}
         />
       )}
     </article>
+  )
+}
+
+/** バケットの容量推移。ずっと空のバケットは 0 の線だけのグラフになるので、代わりに空だと書く。 */
+function BucketChart({ history, days }: { history: CapacityBucketHistory; days: number }) {
+  useLocale()
+  if (history.points.length > 0 && history.points.every(point => point.objectCount === 0)) {
+    return <p className="capacity-chart-empty">{translate('capacityMetricsPage.emptyBucket')}</p>
+  }
+  if (history.points.length < 2) {
+    return <p className="capacity-chart-empty">{translate('common.aGraphIsAvailableAfterTwoMeasurements')}</p>
+  }
+  return (
+    <Suspense fallback={<p className="capacity-chart-placeholder">{translate('common.loadingGraph')}</p>}>
+      <CapacityHistoryChart points={history.points} days={days} label={history.bucket} />
+    </Suspense>
   )
 }
 

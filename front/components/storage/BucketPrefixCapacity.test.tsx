@@ -19,7 +19,7 @@ function mount(prefixes: CapacityPrefixSummary[], bucketTotalBytes = 2048) {
       <BucketPrefixCapacity
         connectionId="c1" bucket="example-bucket"
         bucketTotalBytes={bucketTotalBytes} bucketObjectCount={100}
-        prefixes={prefixes} days={30} intervalSeconds={86400}
+        prefixes={prefixes} days={30}
       />
     </MemoryRouter>,
   )
