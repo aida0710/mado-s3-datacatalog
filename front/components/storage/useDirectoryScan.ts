@@ -55,11 +55,12 @@ type ScanAction =
   | { type: 'startFailed'; target: string; message: string }
   | { type: 'polled'; target: string; job: Job; result: ScanResult | null }
 
-/** 開いた時点のジョブ。実行中なら見張りに戻り、終わっていれば結果を出す。 */
+/** 開いた時点のジョブ。実行中なら見張りに戻り、終わっていれば結果を、失敗していれば理由を出す。 */
 type LatestScan =
   | { kind: 'none' }
   | { kind: 'running'; jobId: number; scannedCount: number }
   | { kind: 'done'; result: ScanResult; scannedAt: string | null }
+  | { kind: 'failed'; error: string }
 
 function initialState(target: string): ScanState {
   return {
@@ -99,6 +100,7 @@ function applyLatest(state: ScanState, target: string, latest: LatestScan): Scan
     return { ...loaded, jobId: latest.jobId, running: true, scannedCount: latest.scannedCount }
   }
   if (latest.kind === 'done') return { ...loaded, result: latest.result, scannedAt: latest.scannedAt }
+  if (latest.kind === 'failed') return { ...loaded, error: latest.error }
   return loaded
 }
 
@@ -114,13 +116,18 @@ function applyPolledJob(state: ScanState, job: Job, result: ScanResult | null): 
   return { ...state, scannedCount }
 }
 
-/** 実行中は result が null なので、終わったジョブの結果だけを読む。 */
+/** 実行中・失敗・中止のジョブは result が null なので、成功したジョブの結果だけを読む。 */
 function readLatest(job: Job | null): LatestScan {
   if (!job) return { kind: 'none' }
   if (job.status === 'queued' || job.status === 'running') {
     return { kind: 'running', jobId: job.id, scannedCount: job.progress?.kind === 'count' ? job.progress.done : 0 }
   }
-  return { kind: 'done', result: ScanResultSchema.parse(job.result), scannedAt: job.finishedAt ?? null }
+  if (job.status === 'done') {
+    return { kind: 'done', result: ScanResultSchema.parse(job.result), scannedAt: job.finishedAt ?? null }
+  }
+  // 今の API は失敗・中止したジョブを最新として返さないが、返すようになったら失敗の理由を帯とダイアログに出す。
+  if (job.status === 'error') return { kind: 'failed', error: job.error ?? translate('scanModal.scanFailed') }
+  return { kind: 'none' }
 }
 
 export function useDirectoryScan(connectionId: string, bucket: string, prefix: string): DirectoryScan {

@@ -59,6 +59,14 @@ describe('useDirectoryScan', () => {
     await waitFor(() => expect(result.current.scannedCount).toBe(3))
   })
 
+  it('最新のジョブが失敗なら、未走査ではなく失敗の理由を持つ', async () => {
+    mock(api.latestScan).mockResolvedValue({ id: 3, status: 'error', result: null, error: 'storage service error' })
+    const { result } = renderHook(() => useDirectoryScan('c1', 'b1', 'p/'))
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    expect(result.current.error).toBe('storage service error')
+    expect(result.current.result).toBeNull()
+  })
+
   it('走査を始められなかったら、走査中を下ろして理由を持つ', async () => {
     mock(api.latestScan).mockResolvedValue(null)
     mock(api.startScan).mockRejectedValue(new Error('scan is disabled for this connection'))
