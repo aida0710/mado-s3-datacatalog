@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from 'react'
 import { api } from '../lib/api/client'
+import { announceTagsEnabled } from '../lib/useFeatureEnabled'
 import { SettingsSectionHeader } from './SettingsSectionHeader'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -7,11 +8,13 @@ import { translate } from '../i18n/translate'
 
 // 機能の全体トグル。app_settings の 1 行 = 1 機能で、値は 'true' / 'false' の文字列。
 // 「行が無い / 'false' 以外」は有効 — 設定行を消しても既存機能が消えないように。
+// announce: 切り替えた値を、いま開いている画面のその機能の hook へ知らせる。
 const FEATURES = [
   {
     key: 'tags_enabled',
     get label() { return translate('featureSettings.showTags') },
     get help() { return translate('featureSettings.disablingThisHidesTagBadgesFiltersSearchAnd') },
+    announce: announceTagsEnabled,
   },
 ] as const
 
@@ -74,13 +77,16 @@ export function FeatureSettings() {
     return () => { cancelled = true }
   }, [])
 
-  const toggle = async (key: FeatureKey, next: boolean) => {
+  const toggle = async (feature: (typeof FEATURES)[number], next: boolean) => {
     // 楽観更新。失敗したら元に戻してエラーを出す (TagPicker と同じ方針)。
-    dispatch({ type: 'set', key, value: next })
+    // 同じ画面のタグの管理なども、切り替えた時点で出し分ける。
+    dispatch({ type: 'set', key: feature.key, value: next })
+    feature.announce(next)
     try {
-      await api.putSetting(key, next ? 'true' : 'false')
+      await api.putSetting(feature.key, next ? 'true' : 'false')
     } catch (e) {
-      dispatch({ type: 'set', key, value: !next })
+      dispatch({ type: 'set', key: feature.key, value: !next })
+      feature.announce(!next)
       dispatch({ type: 'saveErr', error: (e as Error).message })
     }
   }
@@ -92,19 +98,19 @@ export function FeatureSettings() {
       {state.error && <p className="notice error">{localizeMessage(state.error)}</p>}
 
       <div className="choice-list">
-        {FEATURES.map(({ key, label, help }) => (
-          <label key={key} className="choice">
+        {FEATURES.map(feature => (
+          <label key={feature.key} className="choice">
             <input
               type="checkbox"
-              aria-label={label}
-              aria-describedby={`feature-${key}-help`}
-              checked={state.enabled[key]}
+              aria-label={feature.label}
+              aria-describedby={`feature-${feature.key}-help`}
+              checked={state.enabled[feature.key]}
               disabled={state.loading}
-              onChange={e => void toggle(key, e.target.checked)}
+              onChange={e => void toggle(feature, e.target.checked)}
             />
             <span>
-              <strong>{label}</strong>
-              <small id={`feature-${key}-help`}>{help}</small>
+              <strong>{feature.label}</strong>
+              <small id={`feature-${feature.key}-help`}>{feature.help}</small>
             </span>
           </label>
         ))}

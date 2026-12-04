@@ -1,5 +1,6 @@
 import { createTestAppWithPrincipal, testPrincipal } from '../lib/test-fixtures/request-principal.js'
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
@@ -104,7 +105,17 @@ describe('GET /storage/:connectionId/readme', () => {
       `/storage/${TEST_CONN_ID}/readme?bucket=b&prefix=missing/`,
     )
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ exists: false })
+    expect(await res.json()).toEqual({ exists: false, has_history: false })
+  })
+
+  it('README を消したあとも、履歴があれば has_history を返す', async () => {
+    await pools.rw.query(
+      `INSERT INTO storage_readme_history (connection_id, bucket, prefix, body, size_bytes, editor)
+       VALUES ($1, 'b', 'gone/', '', 0, 'tanaka')`,
+      [TEST_CONN_ID],
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/readme?bucket=b&prefix=gone/`)
+    expect(await res.json()).toEqual({ exists: false, has_history: true })
   })
 
   it('バケット直下 (空の prefix) でも扱える', async () => {
@@ -276,6 +287,47 @@ describe('PUT /storage/:connectionId/readme', () => {
   })
 })
 
+describe('PUT /storage/:connectionId/readme — 空の本文', () => {
+  const putBody = (body: string, editor = 'sato') => readmeApp(editor).request(`/storage/${TEST_CONN_ID}/readme`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bucket: 'b', prefix: 'p/', body }),
+  })
+
+  it('README が無い場所に空の本文を保存しても、0 バイトの README を作らない', async () => {
+    storageMock.on(PutObjectCommand).resolves({})
+    const res = await putBody('')
+    expect(await res.json()).toEqual({ ok: true, size_bytes: 0 })
+    expect(storageMock.commandCalls(PutObjectCommand)).toHaveLength(0)
+    expect(storageMock.commandCalls(DeleteObjectCommand)).toHaveLength(0)
+    const r = await pools.rw.query('SELECT count(*)::text AS count FROM storage_readme_history')
+    expect(r.rows[0].count).toBe('0')
+  })
+
+  it('ある README を空白だけの本文で保存すると、README を消して履歴に空の本文を残す', async () => {
+    storageMock.on(GetObjectCommand, { Bucket: 'b', Key: 'p/README.md' }).resolves({
+      Body: Readable.from(Buffer.from('# old')) as never,
+    })
+    storageMock.on(DeleteObjectCommand).resolves({})
+    await pools.rw.query(
+      `INSERT INTO storage_readme_meta(connection_id, bucket, prefix, last_editor, size_bytes)
+       VALUES($1,'b','p/','tanaka',5)`,
+      [TEST_CONN_ID],
+    )
+
+    const res = await putBody('  \n', 'sato')
+    expect(await res.json()).toEqual({ ok: true, size_bytes: 0 })
+    expect(storageMock.commandCalls(DeleteObjectCommand)).toHaveLength(1)
+    expect(storageMock.commandCalls(DeleteObjectCommand)[0].args[0].input).toEqual({ Bucket: 'b', Key: 'p/README.md' })
+    expect(storageMock.commandCalls(PutObjectCommand)).toHaveLength(0)
+
+    const history = await pools.rw.query(`SELECT body, size_bytes, editor FROM storage_readme_history`)
+    expect(history.rows).toEqual([{ body: '', size_bytes: 0, editor: 'sato' }])
+    // 最終編集は今ある README のものなので、消したら残さない。
+    const meta = await pools.rw.query('SELECT count(*)::text AS count FROM storage_readme_meta')
+    expect(meta.rows[0].count).toBe('0')
+  })
+})
+
 describe('PUT /storage/:connectionId/readme — 履歴記録', () => {
   it('PUT 成功時に storage_readme_history へ INSERT される (path 単位で append)', async () => {
     storageMock.on(PutObjectCommand).resolves({})
@@ -418,6 +470,33 @@ describe('GET /storage/:connectionId/readmes/search', () => {
   it('q が 1 文字以下で 400', async () => {
     const res = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=x`)
     expect(res.status).toBe(400)
+  })
+
+  it('ヒットに一致した行の抜粋と、その中の一致した所を添える', async () => {
+    await pools.rw.query(
+      `INSERT INTO storage_readme_history(connection_id, bucket, prefix, body, size_bytes, editor)
+       VALUES ($1, 'b', 'code/', $2, 60, 'c')`,
+      [TEST_CONN_ID, '# 読み込み例\n\nimport soundfile as sf\nprint(sf.read)'],
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=SoundFile`)
+    const body = (await res.json()) as { hits: Array<{ prefix: string; snippet: unknown }> }
+    expect(body.hits).toEqual([expect.objectContaining({
+      prefix: 'code/',
+      snippet: { text: 'import soundfile as sf', match_start: 7, match_length: 9 },
+    })])
+  })
+
+  it('% と _ は LIKE の記号ではなく文字として探す', async () => {
+    await pools.rw.query(
+      `INSERT INTO storage_readme_history(connection_id, bucket, prefix, body, size_bytes, editor)
+       VALUES ($1, 'b', 'rate/', '正解率 95% の版', 20, 'c')`,
+      [TEST_CONN_ID],
+    )
+    const percent = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=${encodeURIComponent('5%')}`)
+    expect(((await percent.json()) as { hits: Array<{ prefix: string }> }).hits.map(hit => hit.prefix)).toEqual(['rate/'])
+    // 「_」が任意の 1 文字に一致すると、p1/・p2/ も含めて何にでも当たる。
+    const underscore = await app.request(`/storage/${TEST_CONN_ID}/readmes/search?q=${encodeURIComponent('__')}`)
+    expect(((await underscore.json()) as { hits: unknown[] }).hits).toEqual([])
   })
 })
 

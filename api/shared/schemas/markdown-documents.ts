@@ -1,13 +1,15 @@
 // ディレクトリごとの README の応答: 本文、保存の結果、編集履歴、全文検索。
 import { z } from 'zod'
 
-export const ReadmeAbsent = z.object({ exists: z.literal(false) })
+// has_history: この接続でこの場所の README の編集履歴があるか。README を消したあとも残る。
+export const ReadmeAbsent = z.object({ exists: z.literal(false), has_history: z.boolean() })
 export const ReadmePresent = z.object({
   exists: z.literal(true),
   body: z.string(),
   last_editor: z.string().nullable(),
   last_edited_at: z.string().nullable(),
   size_bytes: z.number(),
+  has_history: z.boolean(),
 })
 export const Readme = z.union([ReadmeAbsent, ReadmePresent])
 
@@ -43,12 +45,19 @@ export const ReadmeHistoryVersion = z.object({
 })
 
 // 接続内 README 全文検索
+// snippet: 一致した行の抜粋。match_start と match_length は text の中の一致した所 (JavaScript の文字列の添字)。
+export const ReadmeSearchSnippet = z.object({
+  text: z.string(),
+  match_start: z.number(),
+  match_length: z.number(),
+})
 export const ReadmeSearchHit = z.object({
   bucket: z.string(),
   prefix: z.string(),
   editor: z.string(),
   edited_at: z.string(),
   size_bytes: z.number(),
+  snippet: ReadmeSearchSnippet,
 })
 export const ReadmeSearchResult = z.object({
   hits: z.array(ReadmeSearchHit),

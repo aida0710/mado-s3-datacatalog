@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import type { Tag } from '../lib/api/types'
 import { TagSearchView } from './TagSearchView'
+import { itemAt } from '../tests/itemAt'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -54,10 +55,34 @@ describe('TagSearchView', () => {
     expect(await screen.findByText('2 件')).toBeInTheDocument()
     const list = screen.getByRole('table')
     expect(within(list).getByText('a/b/')).toBeInTheDocument()
-    expect(within(list).getByText('(bucket root)')).toBeInTheDocument()
+    expect(within(list).getByText('(バケット直下)')).toBeInTheDocument()
     // 種別が分かるようにラベルを添える。
     expect(within(list).getByText('ディレクトリ')).toBeInTheDocument()
     expect(within(list).getByText('バケット')).toBeInTheDocument()
+  })
+
+  it('選んだタグが両方付いた場所は 1 行にまとめ、付いたタグを並べて件数は場所の数にする', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(api, 'tags').mockResolvedValue(tags)
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([
+      { tagId: 't1', bucket: 'bkt', kind: 'bucket', path: '' },
+      { tagId: 't2', bucket: 'bkt', kind: 'bucket', path: '' },
+      { tagId: 't1', bucket: 'bkt', kind: 'prefix', path: 'a/' },
+      { tagId: 't2', bucket: 'bkt', kind: 'prefix', path: 'a/' },
+      { tagId: 't2', bucket: 'bkt', kind: 'file', path: 'a' },
+    ])
+    renderView()
+
+    await user.click(await screen.findByRole('button', { name: '処理前' }))
+    await user.click(screen.getByRole('button', { name: '完了' }))
+
+    expect(await screen.findByText('3 件')).toBeInTheDocument()
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(3)
+    expect(within(itemAt(rows, 0)).getByText('(バケット直下)')).toBeInTheDocument()
+    expect(within(itemAt(rows, 0)).getByText('処理前')).toBeInTheDocument()
+    expect(within(itemAt(rows, 0)).getByText('完了')).toBeInTheDocument()
+    expect(within(itemAt(rows, 2)).queryByText('処理前')).not.toBeInTheDocument()
   })
 
   it('クリアで選択を解除する', async () => {
@@ -80,6 +105,27 @@ describe('TagSearchView', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings/features')
   })
 })
+
+const LIST_CACHE = { fetchedAt: '2026-10-07T00:00:00.000Z', expiresAt: '2026-10-08T00:00:00.000Z', hit: false }
+
+// 取り込む前の対象の確かめで読む一覧。existingKeys にあるキー (と、その上のディレクトリ) を「ある」とする。
+function stubStorage(bucketNames: string[], existingKeys: string[]) {
+  vi.spyOn(api, 'buckets').mockResolvedValue({
+    buckets: bucketNames.map(name => ({ name, creationDate: null })),
+    cache: LIST_CACHE,
+  })
+  return vi.spyOn(api, 'list').mockImplementation(async ({ bucket, prefix }) => {
+    const keys = existingKeys
+      .filter(uri => uri.startsWith(`s3://${bucket}/${prefix}`))
+      .map(uri => uri.slice(`s3://${bucket}/`.length))
+    return {
+      directories: [],
+      files: keys.map(key => ({ key, size: 1, lastModified: null })),
+      nextCursor: null,
+      cache: LIST_CACHE,
+    }
+  })
+}
 
 // 「どの場所にどのタグが付いているか」の持ち運び。
 describe('TagSearchView タグ割り当ての入出力', () => {
@@ -108,6 +154,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
       { tagId: 't1', bucket: 'bkt', kind: 'prefix', path: 'a/' },
     ])
     const assign = vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
+    stubStorage(['bkt', 'bkt2'], ['s3://bkt/b/c.txt'])
     renderView()
     await screen.findByLabelText('タグ割り当てをインポート')
 
@@ -134,6 +181,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])
     const create = vi.spyOn(api, 'createTag').mockResolvedValue({ id: 't9', name: '新タグ', color: '#123456' })
     const assign = vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
+    stubStorage(['bkt'], ['s3://bkt/x.txt'])
     renderView()
     await screen.findByLabelText('タグ割り当てをインポート')
 
@@ -170,5 +218,83 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     await waitFor(() => expect(screen.getByText(/失敗 1 件/)).toBeInTheDocument())
     expect(create).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('s3:// で始まらない対象は、ディレクトリの書き誤りかもしれないので取り込まず失敗に数える', async () => {
+    vi.spyOn(api, 'tags').mockResolvedValue(tags)
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+    const assign = vi.spyOn(api, 'assignTag')
+    stubStorage(['training-data'], [])
+    renderView()
+    await screen.findByLabelText('タグ割り当てをインポート')
+
+    await pickFile({
+      mado: 'tag-assignments', version: 1, tags: [],
+      assignments: [{ tag: '処理前', target: 'training-data/corpus-a' }],
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('s3://バケット/パスの形でない対象は読めません: training-data/corpus-a')
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('接続に無い対象は一覧で見せ、「取り込まない」なら入れずに失敗に数える', async () => {
+    vi.spyOn(api, 'tags').mockResolvedValue(tags)
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+    const assign = vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
+    stubStorage(['bkt'], ['s3://bkt/a/here.txt'])
+    renderView()
+    await screen.findByLabelText('タグ割り当てをインポート')
+
+    await pickFile({
+      mado: 'tag-assignments', version: 1, tags: [],
+      assignments: [
+        { tag: '処理前', target: 's3://bkt/a/here.txt' },
+        { tag: '処理前', target: 's3://bkt/a/gone.txt' },
+        { tag: '処理前', target: 's3://no-such-bucket/' },
+      ],
+    })
+
+    const dialog = await screen.findByRole('dialog', { name: 'この接続に無い対象があります' })
+    expect(within(dialog).getAllByRole('listitem').map(item => item.textContent))
+      .toEqual(['s3://bkt/a/gone.txt', 's3://no-such-bucket/'])
+    expect(assign).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: '取り込まない' }))
+
+    expect(await screen.findByText('追加 1 件 / スキップ 0 件 / 失敗 2 件')).toBeInTheDocument()
+    expect(assign).toHaveBeenCalledTimes(1)
+    expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'a/here.txt', tagId: 't1' })
+  })
+
+  it('接続に無い対象も「含めて取り込む」を選べば入れる', async () => {
+    vi.spyOn(api, 'tags').mockResolvedValue(tags)
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+    const assign = vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
+    stubStorage(['bkt'], [])
+    renderView()
+    await screen.findByLabelText('タグ割り当てをインポート')
+
+    await pickFile({
+      mado: 'tag-assignments', version: 1, tags: [],
+      assignments: [{ tag: '処理前', target: 's3://bkt/later/' }],
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: '含めて取り込む' }))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'prefix', path: 'later/', tagId: 't1' }))
+  })
+
+  it('対象を確かめている間は、何件目かを出す', async () => {
+    vi.spyOn(api, 'tags').mockResolvedValue(tags)
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+    stubStorage(['bkt'], [])
+    vi.spyOn(api, 'list').mockReturnValue(new Promise(() => {}))
+    renderView()
+    await screen.findByLabelText('タグ割り当てをインポート')
+
+    await pickFile({
+      mado: 'tag-assignments', version: 1, tags: [],
+      assignments: [{ tag: '処理前', target: 's3://bkt/a/' }, { tag: '処理前', target: 's3://bkt/b/' }],
+    })
+
+    expect(await screen.findByRole('status')).toHaveTextContent('対象を確認中 0 / 2')
   })
 })

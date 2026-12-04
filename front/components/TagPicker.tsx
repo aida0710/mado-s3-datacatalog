@@ -70,7 +70,7 @@ export function TagPicker({
 
   return (
     <Dialog
-      title={translate('common.editTags')}
+      title={translate('tagPicker.assignTags')}
       subtitle={label}
       onClose={onClose}
       // 下の「閉じる」ボタンと読み上げの名前が重ならないよう、×と背景には別の名前を付ける。

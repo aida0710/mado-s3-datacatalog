@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Check, FilePen } from 'lucide-react'
 import { Dialog } from '@mado/design-system/react'
 import { MarkdownView } from './MarkdownView'
 import { fmtDateTime, fmtSize } from '../lib/format'
@@ -11,17 +12,19 @@ import { translate } from '../i18n/translate'
 interface Props extends HistorySource {
   /** 見出しの下の小さな補足。履歴の対象 (ノートの名前や README の場所) を示す。 */
   subtitle: ReactNode
-  /** 何の履歴か ("README の履歴" など)。 */
+  /** 何の履歴か ("READMEの履歴" など)。 */
   title: ReactNode
-  /** 現在の本文。一致する版に「現在と一致」の注記を出す。null = 現在は本文なし。 */
+  /** 現在の本文。一致するバージョンに「現在と一致」の注記を出す。null = 現在は本文なし。 */
   currentBody: string | null
+  /** 選んだバージョンを編集ページに読み込む URL。編集できないときは渡さない。 */
+  editVersionHref?: (versionId: number) => string
   onClose: () => void
 }
 
-/** 編集履歴のダイアログ。左に版の一覧、右に選んだ版の Markdown を表示する。
- *  取得元は HistorySource で受け取る。 */
+/** 編集履歴のダイアログ。左にバージョンの一覧、右に選んだバージョンの Markdown を表示する。
+ *  取得元は HistorySource で受け取る。本文が空のバージョンは、README を消した記録。 */
 export function HistoryModal({
-  subtitle, title, currentBody, onClose, loadVersions, loadVersion,
+  subtitle, title, currentBody, editVersionHref, onClose, loadVersions, loadVersion,
 }: Props) {
   useLocale()
   const { state, selectVersion } = useHistoryVersions({ loadVersions, loadVersion })
@@ -71,13 +74,23 @@ export function HistoryModal({
                 <p className="state-message">{translate('common.loading')}</p>
               ) : (
                 <>
-                  {currentBody !== null && selectedBody.body === currentBody && (
+                  {currentBody !== null && selectedBody.body === currentBody ? (
                     <p className="notice history-match">
                       <Check size={14} aria-hidden="true" />
                       <span>{translate('historyModal.thisVersionMatchesTheCurrentContent')}</span>
                     </p>
+                  ) : editVersionHref && selectedBody.body !== '' && (
+                    // 戻す操作は編集ページで本文を確かめてから保存する形にし、ここから直接書き換えない。
+                    <div className="history-actions">
+                      <Link className="button small" to={editVersionHref(selectedBody.id)}>
+                        <FilePen size={14} aria-hidden="true" />
+                        {translate('historyModal.loadThisVersionIntoTheEditor')}
+                      </Link>
+                    </div>
                   )}
-                  <MarkdownView source={selectedBody.body} />
+                  {selectedBody.body === ''
+                    ? <p className="state-message">{translate('historyModal.theReadmeWasDeletedInThisVersion')}</p>
+                    : <MarkdownView source={selectedBody.body} />}
                 </>
               )}
             </div>

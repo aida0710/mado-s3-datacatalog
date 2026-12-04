@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
@@ -12,6 +13,7 @@ import { markAuditNoChange } from '../lib/audit-activity.js'
 import type { ResponseCache } from '../lib/storage-cache.js'
 import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
+import { escapeLikePattern, README_SEARCH_EXCERPT_MARGIN, readmeSearchSnippet } from '../lib/readme-search-snippet.js'
 
 export interface StorageReadmeDeps {
   getStorage: GetStorage
@@ -89,13 +91,17 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     // S3 GetObject と meta SELECT を並列に実行する (元は S3 → 成功時のみ DB の
     // sequential)。README が存在する prefix で 1 ラウンドトリップ分のレイテンシを
     // 削れるのと、ストレージが MinIO 等でローカル DB と同程度の RTT のときに効く。
+    // has_history: README が無くても (消したあとも) 履歴があれば、画面は履歴の入口を残す。
     type MetaRow = {
-      last_editor: string; last_edited_at: Date; size_bytes: number | null
+      last_editor: string | null; last_edited_at: Date | null; size_bytes: number | null; has_history: boolean
     }
     const metaQuery = deps.pools.ro.query<MetaRow>(
-      `SELECT last_editor, last_edited_at, size_bytes
-         FROM storage_readme_meta
-         WHERE connection_id=$1 AND bucket=$2 AND prefix=$3`,
+      `SELECT m.last_editor, m.last_edited_at, m.size_bytes,
+              EXISTS (SELECT 1 FROM storage_readme_history h
+                        WHERE h.connection_id=$1 AND h.bucket=$2 AND h.prefix=$3) AS has_history
+         FROM (SELECT 1) AS one
+         LEFT JOIN storage_readme_meta m
+           ON m.connection_id=$1 AND m.bucket=$2 AND m.prefix=$3`,
       [connectionId, bucket, prefix]
     )
     const s3Promise = storage
@@ -107,21 +113,25 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
         throw e
       })
     const [s3Result, metaResult] = await Promise.all([s3Promise, metaQuery])
-    if (s3Result.kind === 'absent') return c.json({ exists: false })
+    const m = metaResult.rows[0]
+    const hasHistory = m?.has_history ?? false
+    if (s3Result.kind === 'absent') return c.json({ exists: false, has_history: hasHistory })
     if (s3Result.kind === 'too_large') {
       return c.json(apiError('readme_too_large', `README.md is larger than ${README_MAX_BYTES} bytes, so it is not shown`), 413)
     }
     const body = s3Result.body
-    const m = metaResult.rows[0]
     return c.json({
       exists: true,
       body,
       last_editor: m?.last_editor ?? null,
       last_edited_at: m?.last_edited_at?.toISOString() ?? null,
       size_bytes: m?.size_bytes ?? Buffer.byteLength(body, 'utf-8'),
+      has_history: hasHistory,
     })
   })
 
+  // 本文が空 (空白だけを含む) なら README.md を消す。0 バイトの README を置いても画面に何も出ず、
+  // 「README がある」ことにだけなって紛らわしいため。消したことも履歴に空の本文として残す。
   app.put('/storage/:connectionId/readme', async c => {
     const r = await resolveStorageOrFail(c, deps.getStorage)
     if (r instanceof Response) return r
@@ -131,11 +141,13 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     if (!parsed.success) {
       return c.json(invalidRequest(parsed.error), 400)
     }
-    const { bucket, prefix, body } = parsed.data
+    const { bucket, prefix } = parsed.data
     const principal = getRequestPrincipal(c)
     if (!principal) return c.json(apiError('authentication_required', 'unauthorized'), 401)
     const editor = principalEditor(principal)
     const actorUserId = principalUserId(principal)
+    const deleting = parsed.data.body.trim() === ''
+    const body = deleting ? '' : parsed.data.body
     const Key = prefix + 'README.md'
     const buf = Buffer.from(body, 'utf-8')
     return withReadmeWriteLock(`${connectionId}\0${bucket}\0${Key}`, async () => {
@@ -143,20 +155,23 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
       // 直列化し、本文が同じならS3・履歴・監査をいずれも増やさない。
       try {
         let currentBody: string | null = null
+        let exists = true
         try {
           const current = await storage.send(new GetObjectCommand({ Bucket: bucket, Key }))
           // 上限を超える今の README は、保存する本文 (上限以内) と同じではありえないので比べずに上書きする。
           currentBody = await readReadmeBody(current)
         } catch (e) {
           if (!(e instanceof NoSuchKey)) throw e
+          exists = false
         }
-        if (currentBody === body) {
+        // 無い README を消す・同じ本文で保存するのは、何も変えない。
+        if (deleting ? !exists : currentBody === body) {
           markAuditNoChange(c)
           return c.json({ ok: true, size_bytes: buf.byteLength })
         }
-        await storage.send(new PutObjectCommand({
-          Bucket: bucket, Key, Body: buf, ContentType: 'text/markdown',
-        }))
+        await storage.send(deleting
+          ? new DeleteObjectCommand({ Bucket: bucket, Key })
+          : new PutObjectCommand({ Bucket: bucket, Key, Body: buf, ContentType: 'text/markdown' }))
       } catch (e) {
         console.error('storage README write failed', {
           name: e instanceof Error ? e.name : 'unknown',
@@ -169,6 +184,7 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
       await deps.cache.invalidateScope(connectionId, bucket, prefix)
 
       // S3 I/O後にだけDB connectionを借り、historyとmetaを一緒に更新する。
+      // meta は今ある README の最終編集なので、消したら行ごと消す。
       const client = await deps.pools.rw.connect()
       try {
         await client.query('BEGIN')
@@ -178,17 +194,24 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
            VALUES($1,$2,$3,$4,$5,$6,$7)`,
           [connectionId, bucket, prefix, body, buf.byteLength, editor, actorUserId]
         )
-        await client.query(
-          `INSERT INTO storage_readme_meta
-             (connection_id, bucket, prefix, last_editor, last_editor_user_id, last_edited_at, size_bytes)
-           VALUES($1,$2,$3,$4,$5, now(), $6)
-           ON CONFLICT (connection_id, bucket, prefix) DO UPDATE
-             SET last_editor    = EXCLUDED.last_editor,
-                 last_editor_user_id = EXCLUDED.last_editor_user_id,
-                 last_edited_at = EXCLUDED.last_edited_at,
-                 size_bytes     = EXCLUDED.size_bytes`,
-          [connectionId, bucket, prefix, editor, actorUserId, buf.byteLength]
-        )
+        if (deleting) {
+          await client.query(
+            `DELETE FROM storage_readme_meta WHERE connection_id=$1 AND bucket=$2 AND prefix=$3`,
+            [connectionId, bucket, prefix]
+          )
+        } else {
+          await client.query(
+            `INSERT INTO storage_readme_meta
+               (connection_id, bucket, prefix, last_editor, last_editor_user_id, last_edited_at, size_bytes)
+             VALUES($1,$2,$3,$4,$5, now(), $6)
+             ON CONFLICT (connection_id, bucket, prefix) DO UPDATE
+               SET last_editor    = EXCLUDED.last_editor,
+                   last_editor_user_id = EXCLUDED.last_editor_user_id,
+                   last_edited_at = EXCLUDED.last_edited_at,
+                   size_bytes     = EXCLUDED.size_bytes`,
+            [connectionId, bucket, prefix, editor, actorUserId, buf.byteLength]
+          )
+        }
         await client.query('COMMIT')
       } catch (e) {
         await client.query('ROLLBACK').catch(() => {})
@@ -279,21 +302,25 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     // ILIKE をかける (WHERE を先に効かせると古い版が拾われる)。
     // id DESC を tiebreaker に置く: 同一 transaction で複数 INSERT して
     // edited_at が同値になっても、より大きい id (= 後の INSERT) が最新扱い。
+    // 入力の % _ は LIKE の記号ではなく文字として探す。
+    // excerpt: 一致の前後だけを切り出して返す (抜粋はそこから作る。本文を丸ごと運ばない)。
     const r = await deps.pools.ro.query<{
       bucket: string; prefix: string; editor: string;
-      edited_at: Date; size_bytes: number
+      edited_at: Date; size_bytes: number; excerpt: string
     }>(
-      `SELECT bucket, prefix, editor, edited_at, size_bytes FROM (
-         SELECT DISTINCT ON (bucket, prefix)
-                bucket, prefix, body, editor, edited_at, size_bytes
-           FROM storage_readme_history
-           WHERE connection_id = $1
-           ORDER BY bucket, prefix, edited_at DESC, id DESC
-       ) latest
-       WHERE body ILIKE '%' || $2 || '%'
+      `SELECT bucket, prefix, editor, edited_at, size_bytes,
+              substr(body, greatest(strpos(lower(body), lower($2)) - $5, 1), char_length($2) + 2 * $5) AS excerpt
+         FROM (
+           SELECT DISTINCT ON (bucket, prefix)
+                  bucket, prefix, body, editor, edited_at, size_bytes
+             FROM storage_readme_history
+             WHERE connection_id = $1
+             ORDER BY bucket, prefix, edited_at DESC, id DESC
+         ) latest
+       WHERE body ILIKE '%' || $3 || '%' ESCAPE '\\'
        ORDER BY edited_at DESC
-       LIMIT $3`,
-      [connectionId, q, limit]
+       LIMIT $4`,
+      [connectionId, q, escapeLikePattern(q), limit, README_SEARCH_EXCERPT_MARGIN]
     )
     return c.json({
       hits: r.rows.map(row => ({
@@ -302,6 +329,7 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
         editor: row.editor,
         edited_at: row.edited_at.toISOString(),
         size_bytes: row.size_bytes,
+        snippet: readmeSearchSnippet(row.excerpt, q),
       })),
     })
   })

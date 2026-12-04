@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,8 @@ import { EditorShell } from './EditorShell'
 // MemoryRouter ではなく createMemoryRouter で wrap する。
 function shellWith(props: {
   initialBody?: string
+  /** 省略時は initialBody (サーバーの本文から編集を始めた形)。 */
+  savedBody?: string | null
   onSave?: (body: string) => Promise<void>
   onSaved?: () => void
   onCancel?: () => void
@@ -21,6 +23,7 @@ function shellWith(props: {
 }) {
   const {
     initialBody = '',
+    savedBody = initialBody,
     onSave = async () => {},
     onSaved = () => {},
     onCancel = () => {},
@@ -33,6 +36,12 @@ function shellWith(props: {
       element: (
         <EditorShell
           title="Edit"
+          crumbs={[
+            { label: 'lab-storage', to: '/storage/c/' },
+            { label: 'example-bucket', to: '/storage/c/example-bucket/' },
+            { label: 'docs', to: '/storage/c/example-bucket/docs/' },
+          ]}
+          savedBody={savedBody}
           initialBody={initialBody}
           onSave={onSave}
           onSaved={onSaved}
@@ -84,10 +93,60 @@ describe('EditorShell — saving', () => {
     expect(await screen.findByText(/boom/)).toBeTruthy()
   })
 
-  it('アカウントの署名名が編集不可で表示される', () => {
+  it('保存に記録する署名と、変える場所へのリンクを文で出す', () => {
     render(shellWith({ initialBody: '' }))
-    expect(screen.getByLabelText('編集者名')).toHaveValue('tanaka')
-    expect(screen.getByLabelText('編集者名')).toHaveAttribute('readonly')
+    expect(screen.getByText(/^署名:/)).toHaveTextContent('署名: tanaka（Settings › Accountで変更）')
+    expect(screen.getByRole('link', { name: 'Settings › Account' })).toHaveAttribute('href', '/settings/account')
+    expect(screen.queryByRole('textbox', { name: '編集者名' })).not.toBeInTheDocument()
+  })
+
+  it('見出しの上に接続・バケット・ディレクトリのパンくずを出す', () => {
+    render(shellWith({ initialBody: '' }))
+    const crumbs = screen.getByRole('navigation', { name: 'パンくず' })
+    expect(within(crumbs).getAllByRole('link').map(link => link.textContent)).toEqual(['lab-storage', 'example-bucket', 'docs'])
+  })
+})
+
+describe('EditorShell — 空の本文', () => {
+  it('README がまだ無いと、空のままでは保存できない', async () => {
+    const onSave = vi.fn()
+    render(shellWith({ initialBody: '', savedBody: null, onSave }))
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+    expect(screen.getByText('本文を書くと保存できます。')).toBeInTheDocument()
+
+    await userEvent.setup().type(screen.getByLabelText('Markdown body'), '# docs')
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
+  })
+
+  it('ある README の本文を空にして保存すると、確かめてから空の本文を渡して README を消す', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    const onSaved = vi.fn()
+    const user = userEvent.setup()
+    render(shellWith({ initialBody: '# old', onSave, onSaved }))
+
+    await user.clear(screen.getByLabelText('Markdown body'))
+    await user.type(screen.getByLabelText('Markdown body'), '  ')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(onSave).not.toHaveBeenCalled()
+
+    const dialog = await screen.findByRole('dialog', { name: 'READMEを削除' })
+    expect(dialog).toHaveTextContent('保存するとREADME.mdを削除します。')
+    await user.click(within(dialog).getByRole('button', { name: '削除' }))
+    expect(onSave).toHaveBeenCalledWith('')
+    expect(onSaved).toHaveBeenCalled()
+  })
+})
+
+describe('EditorShell — 履歴のバージョンから始める', () => {
+  it('読み込んだバージョンが今の本文と違えば、何も変えなくても変更ありとして扱う', async () => {
+    const onCancel = vi.fn()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(shellWith({ initialBody: '# old version', savedBody: '# current', onCancel }))
+
+    expect(screen.getByLabelText('Markdown body')).toHaveValue('# old version')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(onCancel).not.toHaveBeenCalled()
   })
 })
 

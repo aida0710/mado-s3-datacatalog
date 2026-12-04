@@ -8,6 +8,8 @@ import { api } from './api/client'
 import { clearAllCaches } from './api/cache'
 import { AuthGate } from './auth'
 import type { AuthUser } from './auth-context'
+import { ConnectionContext } from './connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 // Monaco は jsdom で動かないので、本文を見られる textarea に差し替える。
 vi.mock('../components/MonacoMarkdownEditor', () => ({
@@ -27,7 +29,7 @@ const otherUser: AuthUser = {
 
 const LOCAL_LOGIN_CONFIG = { localEnabled: true, oidc: { enabled: false } }
 const SSO_ONLY_CONFIG = { localEnabled: false, oidc: { enabled: true, id: 'authentik', label: 'Authentik' } }
-const SAVED_README = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 21 }
+const SAVED_README = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 21, has_history: true }
 const README_PATH = '/api/internal/storage/c/readme'
 const README_EDITOR_URL = '/storage/c/edit-readme/b/docs/'
 const README_BODY_LABEL = 'README 本文 (Markdown)'
@@ -71,7 +73,14 @@ function renderGate() {
 function renderReadmeEditorInGate() {
   const router = createMemoryRouter(
     [
-      { path: '/storage/c/edit-readme/:bucket/*', element: <AuthGate><ReadmeEditPage connectionId="c" /></AuthGate> },
+      {
+        path: '/storage/c/edit-readme/:bucket/*',
+        element: (
+          <AuthGate>
+            <ConnectionContext.Provider value={connectionFixture('c')}><ReadmeEditPage connectionId="c" /></ConnectionContext.Provider>
+          </AuthGate>
+        ),
+      },
       { path: '*', element: <AuthGate><p>保存後の画面</p></AuthGate> },
     ],
     { initialEntries: [README_EDITOR_URL] },
@@ -327,7 +336,7 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
       { timeout: SESSION_CHECK_TIMEOUT_MS },
     )
     expect(screen.queryByDisplayValue(DRAFT)).not.toBeInTheDocument()
-    expect(screen.getByLabelText('編集者名')).toHaveValue(otherUser.signatureName)
+    expect(screen.getByText(/^署名:/)).toHaveTextContent(`署名: ${otherUser.signatureName}`)
   })
 
   it('SSO は新しいタブでログインさせ、このタブへ戻ったときに入り直せていれば、画面をそのまま戻す', async () => {

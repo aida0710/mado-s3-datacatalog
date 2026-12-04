@@ -12621,10 +12621,14 @@
           "exists": {
             "type": "boolean",
             "const": false
+          },
+          "has_history": {
+            "type": "boolean"
           }
         },
         "required": [
-          "exists"
+          "exists",
+          "has_history"
         ],
         "additionalProperties": false
       },
@@ -12703,6 +12707,9 @@
           },
           "size_bytes": {
             "type": "number"
+          },
+          "has_history": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12710,7 +12717,8 @@
           "body",
           "last_editor",
           "last_edited_at",
-          "size_bytes"
+          "size_bytes",
+          "has_history"
         ],
         "additionalProperties": false
       },
@@ -12731,6 +12739,9 @@
           },
           "size_bytes": {
             "type": "number"
+          },
+          "snippet": {
+            "$ref": "#/components/schemas/ReadmeSearchSnippet"
           }
         },
         "required": [
@@ -12738,7 +12749,8 @@
           "prefix",
           "editor",
           "edited_at",
-          "size_bytes"
+          "size_bytes",
+          "snippet"
         ],
         "additionalProperties": false
       },
@@ -12754,6 +12766,26 @@
         },
         "required": [
           "hits"
+        ],
+        "additionalProperties": false
+      },
+      "ReadmeSearchSnippet": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "match_start": {
+            "type": "number"
+          },
+          "match_length": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text",
+          "match_start",
+          "match_length"
         ],
         "additionalProperties": false
       },

@@ -243,8 +243,9 @@ tr.selected .storage-meter {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  /* 白に近い色でも点が見えるよう、細い縁を付ける。 */
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+  /* 地に近い色 (明るいテーマの白、暗いテーマの #204060 など) でも点の形と色が分かるよう、
+     文字色を半分混ぜた縁を付ける。22% では暗いテーマのバッジの地とほぼ同じ明るさになり、溶けていた。 */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 50%, transparent);
 }
 /* 選択を切り替えるタグ (絞り込み・タグ検索)。押した状態はアクセントの地と枠。 */
 .tag-chip {
@@ -289,6 +290,46 @@ tr.selected .storage-meter {
 }
 .tag-picker-list li + li {
   border-top: 1px solid var(--border);
+}
+/* Settings のタグの追加・変更 (TagForm)。名前の欄の上に「n / 32」、色の欄の横に候補の色、
+   下にバッジの見本を出す。 */
+.tag-form__label-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.tag-form__colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tag-form__preset {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 50%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tag-form__preset[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tag-form__preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: var(--font-size-sm);
+}
+/* Settings のタグの一覧の割り当ての数。 */
+.tags-table__count {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── フォルダの画面 (StorageBucket) ─────────────────────────────────── */
@@ -967,9 +1008,41 @@ tr.est-detail:hover > td {
 .tag-search .toolbar {
   margin-bottom: 16px;
 }
+/* タグのチップは帯の幅で折り返す。共通の .toolbar-item は縮まないので、タグが多いと
+   1 行のまま画面の外まで伸び、チップを押すたびにページが横へ動いていた。 */
+.tag-search .tag-search-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 割り当ての入出力も同じく縮める。取り込みの結果 (失敗の理由) が長いと、1 行のまま画面の外へ伸びていた。 */
+.tag-search .storage-toolbar-end {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tag-search-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .tag-search-prompt {
   margin: 0;
   line-height: 1.6;
+}
+/* 割り当てを取り込む前に対象を確かめている間の進み具合。 */
+.tag-search-progress {
+  margin: 0 0 12px;
+}
+/* 接続に無い対象の一覧。数が多くてもダイアログの高さに収める。 */
+.tag-search-missing-targets {
+  max-height: 240px;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  list-style: none;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 .tag-search-path {
   font-family: var(--mono);
