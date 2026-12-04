@@ -448,12 +448,18 @@ td.row-actions .row-actions__buttons {
   font-weight: 500;
 }
 /* 監査ログの絞り込み: 広い画面では一行に並べ、狭い画面では折り返す。 */
+/* 欄の幅の下限。390px の画面でも 2 列に並び、日付の欄の mm/dd/yyyy と暦のボタンが収まる幅。 */
 .audit-filters {
+  --audit-filter-min-width: 160px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--audit-filter-min-width), 1fr));
   align-items: end;
-  gap: 8px 12px;
+  gap: 12px;
   margin-bottom: 12px;
+}
+/* 欄どうしの間は grid の gap で空ける。.field の下の余白が残ると、絞り込むのボタンが欄より下にずれる。 */
+.audit-filters > .field {
+  margin-bottom: 0;
 }
 .audit-filters__actions {
   display: flex;
