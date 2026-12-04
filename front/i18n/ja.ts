@@ -577,6 +577,7 @@ export const japaneseMessages = {
   "previewDisabledNotice.filePreviews": "ファイルのプレビュー",
   "previewDisabledNotice.openingArchives": "圧縮ファイルを開く機能",
   "previewDisabledNotice.operationDisabled": "この接続では{value0}が無効です。Settings → Connections で変更できます。",
+  "previewDrawer.backToList": "一覧へ戻る",
   "previewDrawer.closePreview": "プレビューを閉じる",
   "previewDrawer.pinned": "ピン留め済み",
   "previewDrawer.resetPreviewWidth": "プレビュー幅を既定に戻す",

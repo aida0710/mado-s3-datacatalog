@@ -1,11 +1,12 @@
 import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Download, Pin, RotateCcw, X } from 'lucide-react'
+import { ArrowUp, Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { previewItemId } from '../lib/previewItemId'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useStackedPreviewFocus } from '../lib/useStackedPreviewFocus'
 import { PreviewText } from './PreviewText'
 import { PreviewImage } from './PreviewImage'
 import { PreviewAudio } from './PreviewAudio'
@@ -49,9 +50,10 @@ export function PreviewDrawer({
   const caps = useCapabilities(connectionId)
   // 中身のプレビューが「対象が無い」と知らせてきたファイル。ファイルを切り替えたら自然に外れるよう、
   // 真偽ではなく対象を覚える。無いファイルにはピン留めもダウンロードも出さない。
-  const objectId = [connectionId, bucket, k ?? ''].join('|')
+  const objectId = previewItemId({ connectionId, bucket, key: k ?? '' })
   const [missingObjectId, setMissingObjectId] = useState<string | null>(null)
   const reportMissing = useCallback(() => setMissingObjectId(objectId), [objectId])
+  const { stacked, drawerRef, headingRef, returnToList } = useStackedPreviewFocus(k)
   if (!k) return null
   const missing = missingObjectId === objectId
   const kind = classify(k)
@@ -63,7 +65,7 @@ export function PreviewDrawer({
   const alreadyPinned = pins.some(p => p.id === previewItemId({ connectionId, bucket, key: k }))
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
   return (
-    <aside className="drawer">
+    <aside className="drawer" ref={drawerRef}>
       {onResizeStart && (
         <div
           className="drawer-resize-handle"
@@ -76,7 +78,14 @@ export function PreviewDrawer({
         />
       )}
       <header className="drawer-header">
-        <p className="drawer-path mono">{k}</p>
+        {/* 900px 未満は一覧の下に積まれ、一覧まで遠いので戻るボタンを置く。 */}
+        {stacked && (
+          <button type="button" className="button small drawer-back" onClick={returnToList}>
+            <ArrowUp size={14} aria-hidden="true" />
+            {translate('previewDrawer.backToList')}
+          </button>
+        )}
+        <h2 className="drawer-path mono" ref={headingRef} tabIndex={-1}>{k}</h2>
         <div className="drawer-actions">
           {onResetWidth && widthCustomized && (
             <button
