@@ -548,6 +548,10 @@ tr.selected .storage-meter {
 .entry-row-directory {
   cursor: pointer;
 }
+/* 接続の権限でプレビューできないファイルの行は、押しても開かない。 */
+.entry-row-file.no-preview {
+  cursor: default;
+}
 .entry-row-file:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

@@ -2,6 +2,7 @@ import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type P
 import { ArrowUp, Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
+import { canPinFile } from '../lib/canPinFile'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { previewItemId } from '../lib/previewItemId'
@@ -108,9 +109,8 @@ export function PreviewDrawer({
           {kind === 'audio' && access.content && !missing && (
             <AddToPlayerButton target={{ connectionId, bucket, key: k }} />
           )}
-          {/* tar アーカイブ自体はピン留め対象外 (個々のエントリのみピン留め可能)。
-              見せられるものが無い接続では、留めても理由しか出ないカードになるので出さない。 */}
-          {kind !== 'archive' && viewable && !missing && (
+          {/* 一覧の行のメニューと同じ判定 (tar アーカイブ自体と、見せられるものが無いファイルは留めない)。 */}
+          {canPinFile({ key: k, viewable }) && !missing && (
             <button
               type="button"
               className="icon-button"

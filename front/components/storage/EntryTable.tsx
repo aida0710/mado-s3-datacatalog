@@ -1,8 +1,10 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
 import { fmtSize } from '../../lib/format'
+import { hasViewablePreview, previewAccess } from '../../lib/previewAccess'
 import { isRowActivation } from '../../lib/rowClick'
+import { useCapabilities } from '../../lib/useCapabilities'
 import { useIsCompact } from '../../lib/useIsCompact'
 import { CopyMenu } from '../CopyMenu'
 import { EntryLabel } from './EntryLabel'
@@ -13,7 +15,8 @@ import { translate } from '../../i18n/translate'
 
 // 一覧の表 (共通の部品の table)。1 行 40px 前後に詰め、名前の列にアイコン・名前・タグ、
 // 右にサイズ・更新日、右端に操作のメニュー。行のどこを押しても、ディレクトリは開き、
-// ファイルはプレビューを開く (操作のメニューなど行の中のボタンは除く)。
+// ファイルはプレビューを開く (操作のメニューなど行の中のボタンは除く)。接続の権限で見せられるものが
+// 無いファイルは開かない。
 // 640px 未満は列を Name と操作だけにし、サイズ・更新日は名前の下の 1 行に回す。
 
 interface RowLayout {
@@ -36,6 +39,8 @@ interface FileEntryProps extends EntryTagProps, RowLayout {
   bucket: string
   /** プレビューで開いている行か (tr.selected)。 */
   selected: boolean
+  /** プレビューで見せられるものがあるか。無ければ行を押しても開かない。 */
+  previewable: boolean
   onSelectFile?: (key: string) => void
   onTagsChange?: (path: string, tagIds: string[]) => void
 }
@@ -74,21 +79,26 @@ const DirectoryRow = memo(function DirectoryRow(props: DirectoryEntryProps) {
   )
 })
 
+function fileRowClassName({ selected, previewable }: { selected: boolean; previewable: boolean }): string {
+  return ['entry-row-file', selected && 'selected', !previewable && 'no-preview'].filter(Boolean).join(' ')
+}
+
 const FileRow = memo(function FileRow(props: FileEntryProps) {
   useLocale()
-  const { file, connectionId, bucket, allTags, tagIds, onTagsChange, compact, selected } = props
+  const { file, connectionId, bucket, allTags, tagIds, onTagsChange, compact, selected, previewable } = props
   const entry = useFileEntryActions(props)
   const size = fmtSize(file.size)
   const modified = file.lastModified?.slice(0, 10) ?? ''
   return (
     <>
-      {/* 行全体がボタン (押す・Enter・Space でプレビュー)。 */}
+      {/* 見せられるものがあるファイルは、行全体がボタン (押す・Enter・Space でプレビュー)。
+          無ければ押しても開かない (開いても「この接続では無効」としか出ないため)。 */}
       <tr
-        className={selected ? 'entry-row-file selected' : 'entry-row-file'}
-        role="button"
+        className={fileRowClassName({ selected, previewable })}
+        role={previewable ? 'button' : undefined}
         tabIndex={0}
         aria-current={selected ? 'true' : undefined}
-        onClick={event => { if (isRowActivation(event)) entry.select() }}
+        onClick={event => { if (previewable && isRowActivation(event)) entry.select() }}
         onKeyDown={entry.onKeyDown}
       >
         <td>
@@ -136,6 +146,11 @@ export function EntryTable({
 }: Props) {
   useLocale()
   const compact = useIsCompact()
+  const capabilities = useCapabilities(connectionId)
+  const previewableKeys = useMemo(
+    () => new Set(files.filter(f => hasViewablePreview(previewAccess({ key: f.key }, capabilities))).map(f => f.key)),
+    [files, capabilities],
+  )
   const shared = { prefix, connectionId, bucket, allTags, onTagsChange, tagsEnabled, compact }
   return (
     <div className={compact ? 'table-scroll entry-table compact' : 'table-scroll entry-table'}>
@@ -158,6 +173,7 @@ export function EntryTable({
               file={f}
               tagIds={tagsByPath[f.key] ?? []}
               selected={f.key === selectedKey}
+              previewable={previewableKeys.has(f.key)}
               onSelectFile={onSelectFile}
               {...shared}
             />
