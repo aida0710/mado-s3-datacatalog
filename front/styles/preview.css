@@ -6,10 +6,11 @@
    既定の幅は画面に合わせる (clamp)。左端の境目をドラッグして広げると、一覧 (1fr) は
    既定の幅のまま、ドロワーが負の margin-left で一覧の上に重なる。狭めると列も縮めて
    一覧を広げる。実際の値は useDrawerResize が px の変数で書き込み、localStorage に覚える。
-   900〜1199px はサイドバーがアイコンだけなので、この幅でも一覧が狭くなりすぎない。
+   900〜1199px はサイドバーがアイコンだけなので、この幅でも一覧が狭くなりすぎない。下限の 360px は
+   音声の再生の部品のシークバーが指で合わせられる長さを残すため (useDrawerResize の DRAWER_MIN_W)。
    900px 未満は 1 列のまま、ドロワーを一覧の下に全幅で積む。 */
 .storage-list:has(.drawer) {
-  grid-template-columns: minmax(0, 1fr) var(--drawer-track, clamp(320px, 36%, 840px));
+  grid-template-columns: minmax(0, 1fr) var(--drawer-track, clamp(360px, 36%, 840px));
 }
 
 /* ── プレビューのドロワー ─────────────────────────────────────────────
@@ -168,25 +169,63 @@
   background: var(--code-background);
 }
 
-/* 音声: 再生の操作、波形とスペクトログラムを 1 つの枠に重ねた時間軸、情報の行。 */
+/* 音声: 再生の操作、波形とスペクトログラムを 1 つの枠に重ねた時間軸、情報の行。
+   枠 (.preview-audio-plot) 全体が SeekSurface で、その下に時間の目盛りを同じ幅で並べる。 */
 .preview-audio audio {
   display: block;
   width: 100%;
 }
 .preview-audio-timeline {
   display: grid;
+  gap: 2px;
+}
+.preview-audio-plot {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
+}
+.preview-spectrogram-frame {
+  position: relative;
+}
+.waveform + .preview-spectrogram-frame {
+  border-top: 1px solid var(--border);
 }
 .preview-spectrogram {
   display: block;
   width: 100%;
   height: auto;
 }
-.waveform + .preview-spectrogram {
-  border-top: 1px solid var(--border);
+/* 周波数の目盛りは画像の上に重ねる。左に余白を取ると、波形と画像の横の位置 (時刻) がずれるため。
+   スペクトログラムはどちらのテーマでも暗いので、目盛りもコードの表示と同じ暗い面の色にする。 */
+.preview-frequency-axis {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.preview-frequency-tick {
+  position: absolute;
+  left: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--code-background) 75%, transparent);
+  color: var(--code-text);
+  font-family: var(--mono);
+  font-size: var(--font-size-2xs);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.preview-time-axis {
+  position: relative;
+  height: 1.5em;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--font-size-2xs);
+}
+.preview-time-tick {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
 }
 .preview-audio-info {
   display: grid;
@@ -201,11 +240,28 @@
   display: block;
   width: 100%;
 }
-.waveform[tabindex='0'] {
-  cursor: pointer;
+
+/* 再生位置を動かす面 (SeekSurface)。横に引いてシークし、縦の動きはページのスクロールに渡す
+   (none にすると 900px 未満で面の上からスクロールできなくなる)。位置の線は面の全高に 1 本。 */
+.seek-surface {
+  position: relative;
 }
-.waveform:focus-visible {
+.seek-surface[role='slider'] {
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+.seek-surface:focus-visible {
   outline-offset: -2px;
+}
+.seek-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--error);
+  pointer-events: none;
 }
 
 /* ── tar の中身 ───────────────────────────────────────────────────── */

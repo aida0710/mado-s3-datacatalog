@@ -7,7 +7,7 @@ import { formatAudioInfoLines } from '../lib/audioInfo'
 import { previewAccess } from '../lib/previewAccess'
 import { useAudioSrc } from '../lib/useAudioSrc'
 import { useElapsedSeconds } from '../lib/useElapsedSeconds'
-import { Waveform } from './Waveform'
+import { AudioTimeline } from './AudioTimeline'
 import { useCapabilities } from '../lib/useCapabilities'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -134,19 +134,15 @@ export function PreviewAudio({ connectionId, bucket, k, entryPath, onMissing }: 
         <p className="muted">{translate('previewAudio.analyzing', { value0: analyzingSeconds })}</p>
       )}
       {failure && <p className="preview-error">{translate('previewAudio.couldNotDisplayWaveform')}{' '}{localizeMessage(failure.message)}</p>}
-      {(showWaveform || showSpectrogram) && (
-        <div className="preview-audio-timeline">
-          {showWaveform && (
-            <Waveform peaks={analyze.peaks} progress={progress} onSeek={access.content ? onSeek : undefined} />
-          )}
-          {showSpectrogram && (
-            <img
-              className="preview-spectrogram"
-              src={api.spectrogramUrl(connectionId, analyze.cacheKey)}
-              alt={translate('previewAudio.spectrogram')}
-            />
-          )}
-        </div>
+      {analyze && (showWaveform || showSpectrogram) && (
+        <AudioTimeline
+          peaks={showWaveform ? analyze.peaks : null}
+          spectrogramUrl={showSpectrogram ? api.spectrogramUrl(connectionId, analyze.cacheKey) : null}
+          durationSec={analyze.durationSec}
+          sampleRate={analyze.sampleRate}
+          progress={progress}
+          onSeek={access.content ? onSeek : undefined}
+        />
       )}
       {lines.length > 0 && (
         <div className="preview-audio-info">

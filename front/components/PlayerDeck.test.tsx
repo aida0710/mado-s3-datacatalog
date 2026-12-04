@@ -308,7 +308,7 @@ describe('PlayerDeck', () => {
     expect(b.currentTime).toBe(2)
   })
 
-  it('トラック波形クリックで全トラックがその時刻へシークする', () => {
+  it('トラックの波形を押すと全トラックがその時刻へシークする', () => {
     const { container } = setup()
     fireEvent.click(screen.getByText('add1'))
     fireEvent.click(screen.getByText('add2'))
@@ -322,13 +322,13 @@ describe('PlayerDeck', () => {
     fireEvent.loadedMetadata(a)
     fireEvent.loadedMetadata(b)
 
-    // 1 本目のトラック波形 (canvas role="slider", aria-label で master seek の
-    // range と区別) を全幅 100px の中央 (clientX=50) でクリック → ratio=0.5。
+    // 1 本目のトラックの波形の面 (role="slider", aria-label で master seek の
+    // range と区別) を全幅 100px の中央 (clientX=50) で押す → ratio=0.5。
     const waveforms = screen.getAllByRole('slider', { name: '再生位置' })
     vi.spyOn(itemAt(waveforms, 0), 'getBoundingClientRect').mockReturnValue(
       { left: 0, width: 100, top: 0, height: 28, right: 100, bottom: 28, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
     )
-    fireEvent.click(itemAt(waveforms, 0), { clientX: 50 })
+    fireEvent.pointerDown(itemAt(waveforms, 0), { clientX: 50, button: 0, pointerId: 1 })
 
     // seekAll(0.5 * 3 = 1.5): a は自分の長さ (1) でクランプ、b は 1.5 秒へ。
     // どのトラックの波形をクリックしても全トラックが同じマスター時刻へ揃う。

@@ -15,7 +15,9 @@ import { computeDriftAdjustments, masterTimeOf } from '../lib/driftSync'
 import { basename, fullEntryLabel } from '../lib/format'
 import { usePlayerDeck, type DeckTrack } from '../lib/playerDeck'
 import { useAudioSrc } from '../lib/useAudioSrc'
+import { formatPlaybackTime } from '../lib/playbackTime'
 import { CopyablePath } from './CopyablePath'
+import { SeekSurface } from './SeekSurface'
 import { Waveform } from './Waveform'
 import { api } from '../lib/api/client'
 import { useLocale } from '../i18n/useLocale'
@@ -351,8 +353,6 @@ export function PlayerDeck() {
   // durations には削除済みトラックの値が残りうる (外部からの removeTrack は
   // この component の削除ハンドラを通らない) ため、現在の tracks に限定して導出。
   const maxDuration = Math.max(0, ...tracks.map(t => durations[t.id] ?? 0))
-  const fmt = (s: number): string =>
-    `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   // L/R・ミュート・ソロの押した状態は aria-pressed で表し、見た目 (塗り) は
   // preview.css の .deck-button が aria-pressed から付ける。
 
@@ -447,13 +447,19 @@ export function PlayerDeck() {
                   )}
                 </div>
                 <div className="deck-track-wave">
-                  <Waveform
-                    peaks={peaksById[t.id] ?? []}
+                  <SeekSurface
                     progress={maxDuration > 0 ? masterTime / maxDuration : 0}
-                    durationRatio={maxDuration > 0 ? (durations[t.id] ?? 0) / maxDuration : 1}
+                    durationSec={maxDuration > 0 ? maxDuration : null}
                     onSeek={maxDuration > 0 ? ratio => seekAll(ratio * maxDuration) : undefined}
-                    height={touch ? TRACK_WAVEFORM_TOUCH_HEIGHT : TRACK_WAVEFORM_HEIGHT}
-                  />
+                    label={translate('waveform.playbackPosition')}
+                  >
+                    <Waveform
+                      peaks={peaksById[t.id] ?? []}
+                      progress={maxDuration > 0 ? masterTime / maxDuration : 0}
+                      durationRatio={maxDuration > 0 ? (durations[t.id] ?? 0) / maxDuration : 1}
+                      height={touch ? TRACK_WAVEFORM_TOUCH_HEIGHT : TRACK_WAVEFORM_HEIGHT}
+                    />
+                  </SeekSurface>
                 </div>
                 <div className="deck-track-controls">
                   {/* L / R: 既定は両チャンネル (どちらも非押下)。Web Audio 非対応の
@@ -581,7 +587,7 @@ export function PlayerDeck() {
             <button type="button" className="button small" aria-label={translate('playerDeck.stop')} title={translate('playerDeck.stop')} onClick={stopAll}>
               <Square size={14} aria-hidden="true" />
             </button>
-            <span className="deck-time muted mono">{fmt(masterTime)} / {fmt(maxDuration)}</span>
+            <span className="deck-time muted mono">{formatPlaybackTime(masterTime)} / {formatPlaybackTime(maxDuration)}</span>
             <input
               type="range"
               className="deck-seek"
