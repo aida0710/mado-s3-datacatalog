@@ -334,9 +334,25 @@
 }
 .dock-section-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+/* 畳んだ同期プレイヤーの見出しに出す再生・停止と時刻。見出しの名前のすぐ右に置く。 */
+.dock-section-header .deck-transport {
+  margin: 0 auto 0 0;
+  padding: 0;
+  border: 0;
+}
+/* まとめて消したあとの「元に戻す」。 */
+.undo-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
 }
 /* 区切りを畳む・開くボタン。見出しとして読める太さにし、枠は付けない。 */
 .dock-toggle {
@@ -394,6 +410,11 @@
 .deck-track-error {
   color: var(--error);
 }
+/* ミュートやソロで鳴らないトラックは、名前と波形を薄くする。 */
+.deck-track[data-silent='true'] .deck-track-name,
+.deck-track[data-silent='true'] .deck-track-wave {
+  opacity: 0.45;
+}
 .deck-track-wave {
   grid-area: wave;
   min-width: 0;
@@ -427,6 +448,12 @@
   border-color: var(--accent-strong);
   background: var(--accent-strong);
   color: var(--on-accent);
+}
+/* ソロのために鳴らないトラックのミュート。自分で押したミュート (塗り) と見分けられるよう、
+   塗らずに点線の枠で「ミュート中」を示す。 */
+.deck-button[data-silenced-by-solo='true'] {
+  border-style: dashed;
+  color: var(--muted);
 }
 /* 全トラックをまとめて動かす行: 再生・停止、時刻、位置のスライダー。 */
 .deck-transport {

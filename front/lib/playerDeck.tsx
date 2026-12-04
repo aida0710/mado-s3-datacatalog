@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useAuth } from './auth-context'
 import { previewItemId, PreviewItemTargetSchema } from './previewItemId'
 import { useSessionStoredList } from './useSessionStoredList'
+import { useUndoableClear } from './useUndoableClear'
 
 export interface DeckTrack {
   id: string
@@ -17,7 +18,11 @@ interface PlayerDeckApi {
   tracks: DeckTrack[]
   addTrack(t: Omit<DeckTrack, 'id'>): void
   removeTrack(id: string): void
+  /** 全部消す。しばらくは undoClear で戻せる。 */
   clear(): void
+  undoClear(): void
+  /** クリアしたあと、まだ戻せるトラックの数。戻せないときは 0。 */
+  clearedTrackCount: number
 }
 
 const Ctx = createContext<PlayerDeckApi | null>(null)
@@ -43,8 +48,16 @@ export function PlayerDeckProvider({ children }: { children: ReactNode }) {
   const removeTrack = useCallback((id: string) => {
     setTracks(cur => cur.filter(t => t.id !== id))
   }, [setTracks])
-  const clear = useCallback(() => setTracks([]), [setTracks])
-  const api = useMemo(() => ({ tracks, addTrack, removeTrack, clear }), [tracks, addTrack, removeTrack, clear])
+  const undoableClear = useUndoableClear(tracks, setTracks)
+  const api = useMemo(
+    () => ({
+      tracks, addTrack, removeTrack,
+      clear: undoableClear.clear,
+      undoClear: undoableClear.undo,
+      clearedTrackCount: undoableClear.undoableCount,
+    }),
+    [tracks, addTrack, removeTrack, undoableClear.clear, undoableClear.undo, undoableClear.undoableCount],
+  )
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }
 
@@ -57,6 +70,8 @@ const NOOP_DECK: PlayerDeckApi = {
   addTrack: () => {},
   removeTrack: () => {},
   clear: () => {},
+  undoClear: () => {},
+  clearedTrackCount: 0,
 }
 
 // Context + hook を同一ファイルに同居させているため react-refresh/only-export-components が

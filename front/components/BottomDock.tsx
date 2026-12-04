@@ -7,6 +7,7 @@ import { previewItemContexts } from '../lib/previewItemContext'
 import { useConnectionNames } from '../lib/useConnectionNames'
 import { PlayerDeck } from './PlayerDeck'
 import { PinnedPreviewCard } from './PinnedPreviewCard'
+import { UndoNotice } from './UndoNotice'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -34,12 +35,17 @@ function publishDockHeight(el: HTMLDivElement | null): (() => void) | undefined 
 // data-navigation を見て決める)。
 export function BottomDock() {
   useLocale()
-  const { tracks } = usePlayerDeck()
-  const { pins, clearPins } = usePinnedPreviews()
+  const { tracks, clearedTrackCount } = usePlayerDeck()
+  const { pins, clearPins, undoClearPins, clearedPinCount } = usePinnedPreviews()
   const [pinsCollapsed, setPinsCollapsed] = useState(false)
   const connectionNames = useConnectionNames(tracks.length > 0 || pins.length > 0)
   const pinContexts = useMemo(() => previewItemContexts(pins, connectionNames), [pins, connectionNames])
-  if (tracks.length === 0 && pins.length === 0) return null
+  // まとめて消した直後は空でも「元に戻す」を出しておくため、ドックを残す。
+  const undoPending = clearedTrackCount > 0 || clearedPinCount > 0
+  if (tracks.length === 0 && pins.length === 0 && !undoPending) return null
+  const pinsUndoNotice = clearedPinCount > 0 && (
+    <UndoNotice message={translate('bottomDock.unpinnedAll', { value0: clearedPinCount })} onUndo={undoClearPins} />
+  )
   return (
     <div ref={publishDockHeight} className="bottom-dock touch-targets">
       {/* ドック全体は最大高さ付きで縦スクロール。ピンを積んでも本文を覆い尽くさない。 */}
@@ -63,6 +69,7 @@ export function BottomDock() {
                 <PinOff size={14} aria-hidden="true" />
                 {translate('bottomDock.unpinAll')}</button>
             </div>
+            {pinsUndoNotice}
             {!pinsCollapsed && (
               <div className="pinned-grid">
                 {pins.map(item => (
@@ -83,6 +90,7 @@ export function BottomDock() {
             )}
           </section>
         )}
+        {pins.length === 0 && pinsUndoNotice && <section className="dock-section">{pinsUndoNotice}</section>}
       </div>
     </div>
   )

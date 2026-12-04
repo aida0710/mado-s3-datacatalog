@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
 import { PinnedPreviewsProvider, usePinnedPreviews } from '../lib/pinnedPreviews'
+import { UNDO_WINDOW_MS } from '../lib/useUndoableClear'
 import { BottomDock } from './BottomDock'
 
 // x.bin / y.bin のカードは中身をスニッフするようになったので、NUL を返して
@@ -101,14 +102,27 @@ describe('BottomDock - 表示分岐', () => {
 })
 
 describe('BottomDock - ピンセクション操作', () => {
-  it('カードがグリッドに描画され、「全部外す」で全ピンが消える (デッキ 0 ならドックごと消える)', async () => {
+  it('カードがグリッドに描画され、「全部外す」で全ピンが消える。しばらくは元に戻せ、過ぎるとドックごと消える', async () => {
     setup(<AddPinButton k="y.bin" />)
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
     fireEvent.click(screen.getByText('addPin:c:y.bin'))
     expect(screen.getByText(/ピン留め \(2\)/)).toBeInTheDocument()
     expect(await screen.findAllByText(/プレビュー非対応/)).toHaveLength(2)
-    fireEvent.click(screen.getByText('全部外す'))
-    expect(document.querySelector('.bottom-dock')).toBeNull()
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByText('全部外す'))
+      expect(screen.queryByText(/プレビュー非対応/)).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('ピンを全部外しました（2件）')
+      fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+      expect(screen.getByText(/ピン留め \(2\)/)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('全部外す'))
+      act(() => { vi.advanceTimersByTime(UNDO_WINDOW_MS) })
+      expect(document.querySelector('.bottom-dock')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('折りたたみトグルでカードが隠れる (ヘッダは残る)', async () => {

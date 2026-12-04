@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
+import { UNDO_WINDOW_MS } from '../lib/useUndoableClear'
 import { PlayerDeck } from './PlayerDeck'
 import { itemAt } from '../tests/itemAt'
 
@@ -99,6 +100,53 @@ describe('PlayerDeck', () => {
     // 押下状態は aria-pressed で明示される (反転チップ表示の判定と同じソース)
     expect(itemAt(screen.getAllByRole('button', { name: 'ソロ' }), 0)).toHaveAttribute('aria-pressed', 'true')
     expect(itemAt(screen.getAllByRole('button', { name: 'ソロ' }), 1)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('ソロで鳴らないトラックは行を薄くし、ミュートを押していなくても「ミュート中」の表示にする', () => {
+    const { container } = setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.click(screen.getByText('add2'))
+    fireEvent.click(itemAt(screen.getAllByRole('button', { name: 'ソロ' }), 0))
+    const rows = [...container.querySelectorAll('.deck-track')]
+    expect(itemAt(rows, 0)).not.toHaveAttribute('data-silent')
+    expect(itemAt(rows, 1)).toHaveAttribute('data-silent', 'true')
+    const otherMute = itemAt(screen.getAllByRole('button', { name: 'ミュート' }), 1)
+    expect(otherMute).toHaveAttribute('data-silenced-by-solo', 'true')
+    expect(otherMute).toHaveAttribute('title', 'ソロ中のため鳴りません')
+    // 自分で押したミュートではないので、押した状態にはしない
+    expect(otherMute).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('畳んだ見出しにも再生・停止と時刻を残し、畳んだまま止められる', () => {
+    setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.click(screen.getByText(/同期プレイヤー/))
+    fireEvent.click(screen.getByRole('button', { name: '一括再生' }))
+    expect(screen.getByRole('button', { name: '一時停止' })).toBeInTheDocument()
+    expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '停止' }))
+    expect(screen.getByRole('button', { name: '一括再生' })).toBeInTheDocument()
+    // 位置のスライダーは広げたときだけ
+    expect(screen.queryByLabelText('マスターシーク')).not.toBeInTheDocument()
+  })
+
+  it('「クリア」のあとしばらくは「元に戻す」でトラックを戻せ、過ぎると消える', () => {
+    vi.useFakeTimers()
+    try {
+      setup()
+      fireEvent.click(screen.getByText('add1'))
+      fireEvent.click(screen.getByText('add2'))
+      fireEvent.click(screen.getByText('クリア'))
+      expect(screen.getByRole('status')).toHaveTextContent('同期プレイヤーをクリアしました（2件）')
+      fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+      expect(screen.getByText(/同期プレイヤー \(2\)/)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('クリア'))
+      act(() => { vi.advanceTimersByTime(UNDO_WINDOW_MS) })
+      expect(screen.queryByRole('button', { name: '元に戻す' })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('折りたたんでも <audio> はアンマウントされない (再生継続)', () => {

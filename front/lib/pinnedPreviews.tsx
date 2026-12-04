@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import { useAuth } from './auth-context'
 import { previewItemId, PreviewItemTargetSchema } from './previewItemId'
 import { useSessionStoredList } from './useSessionStoredList'
+import { useUndoableClear } from './useUndoableClear'
 
 export interface PinnedItem {
   id: string          // connectionId|bucket|key|entryPath?? '' (重複ピンは無視)
@@ -15,7 +16,11 @@ interface PinnedPreviewsApi {
   pins: PinnedItem[]
   addPin(item: Omit<PinnedItem, 'id'>): void
   removePin(id: string): void
+  /** 全部外す。しばらくは undoClearPins で戻せる。 */
   clearPins(): void
+  undoClearPins(): void
+  /** 全部外したあと、まだ戻せるピンの数。戻せないときは 0。 */
+  clearedPinCount: number
 }
 
 const Ctx = createContext<PinnedPreviewsApi | null>(null)
@@ -40,10 +45,15 @@ export function PinnedPreviewsProvider({ children }: { children: ReactNode }) {
   const removePin = useCallback((id: string) => {
     setPins(cur => cur.filter(p => p.id !== id))
   }, [setPins])
-  const clearPins = useCallback(() => setPins([]), [setPins])
+  const undoableClear = useUndoableClear(pins, setPins)
   const api = useMemo(
-    () => ({ pins, addPin, removePin, clearPins }),
-    [pins, addPin, removePin, clearPins],
+    () => ({
+      pins, addPin, removePin,
+      clearPins: undoableClear.clear,
+      undoClearPins: undoableClear.undo,
+      clearedPinCount: undoableClear.undoableCount,
+    }),
+    [pins, addPin, removePin, undoableClear.clear, undoableClear.undo, undoableClear.undoableCount],
   )
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }
@@ -54,6 +64,8 @@ const NOOP_PINS: PinnedPreviewsApi = {
   addPin: () => {},
   removePin: () => {},
   clearPins: () => {},
+  undoClearPins: () => {},
+  clearedPinCount: 0,
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Headphones, Pause, Play, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Headphones, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
 import {
@@ -16,9 +16,10 @@ import { basename, fullEntryLabel } from '../lib/format'
 import { usePlayerDeck, type DeckTrack } from '../lib/playerDeck'
 import { previewItemContexts, previewItemTitle } from '../lib/previewItemContext'
 import { useAudioSrc } from '../lib/useAudioSrc'
-import { formatPlaybackTime } from '../lib/playbackTime'
 import { withoutTrackEntry, withoutTrackId } from '../lib/trackStateRemoval'
 import { CopyablePath } from './CopyablePath'
+import { DeckTransport } from './DeckTransport'
+import { UndoNotice } from './UndoNotice'
 import { PreviewItemContextLine } from './PreviewItemContextLine'
 import { SeekSurface } from './SeekSurface'
 import { Waveform } from './Waveform'
@@ -101,7 +102,7 @@ const TRACK_WAVEFORM_TOUCH_HEIGHT = 40
 // connectionNames は、トラックの名前の下に出す接続名を引くのに使う (ピンと同じ一覧を BottomDock が読む)。
 export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<string, string> }) {
   useLocale()
-  const { tracks, removeTrack, clear } = usePlayerDeck()
+  const { tracks, removeTrack, clear, undoClear, clearedTrackCount } = usePlayerDeck()
   const trackContexts = useMemo(() => previewItemContexts(tracks, connectionNames), [tracks, connectionNames])
   const touch = useMediaQuery(narrowerThan('md'))
   const audioRefs = useRef(new Map<string, HTMLAudioElement>())
@@ -269,7 +270,13 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
     }
   }, [])
 
-  if (tracks.length === 0) return null
+  const undoNotice = clearedTrackCount > 0 && (
+    <UndoNotice
+      message={translate('playerDeck.clearedTracks', { value0: clearedTrackCount })}
+      onUndo={undoClear}
+    />
+  )
+  if (tracks.length === 0) return undoNotice ? <section className="dock-section">{undoNotice}</section> : null
 
   // AudioContext のコンストラクタ。render 内で解決する (テストの stubGlobal を
   // 取りこぼさないため)。未対応ブラウザでは L/R ボタン自体を出さない。
@@ -388,6 +395,17 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
             : <ChevronDown size={16} aria-hidden="true" />}
           <span>{translate('playerDeck.synchronizedPlayer')}{tracks.length})</span>
         </button>
+        {/* 畳んでも止められるよう、見出しに再生・停止と時刻を残す。 */}
+        {collapsed && (
+          <DeckTransport
+            playing={playing}
+            masterTime={masterTime}
+            durationSec={maxDuration}
+            onPlay={playAll}
+            onPause={pauseAll}
+            onStop={stopAll}
+          />
+        )}
         <button
           type="button"
           className="button small"
@@ -417,6 +435,7 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
           <Trash2 size={14} aria-hidden="true" />
           {translate('common.clear')}</button>
       </div>
+      {undoNotice}
       {/* <audio> は折りたたみ状態に関わらず常にマウントする。
           {!collapsed && ...} の中に置くとたたんだ瞬間にアンマウントされて
           再生が止まり、再展開で currentTime=0 の新要素になってしまう
@@ -457,8 +476,10 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
                 : !channelsKnown ? translate('playerDeck.checkingChannelCount')
                 : !splittable ? translate('playerDeck.monoAudioCannotBeSplit')
                 : translate('playerDeck.playTheSelectedChannelThroughBothSpeakers')
+              // ソロで鳴らないトラックは、自分のミュートを押していなくても鳴らないことを見せる。
+              const silencedBySolo = effectiveSoloId != null && effectiveSoloId !== t.id
               return (
-              <li key={t.id} className="deck-track">
+              <li key={t.id} className="deck-track" data-silent={isMuted(t.id) ? 'true' : undefined}>
                 <div className="deck-track-name">
                   <CopyablePath text={basename(t.label)} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
                   {/* tar 内エントリは blob 取得が終わるまで再生できない。無表示だと
@@ -515,7 +536,8 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
                     className="deck-button"
                     aria-pressed={muted.has(t.id)}
                     aria-label={translate('playerDeck.mute')}
-                    title={translate('playerDeck.mute')}
+                    title={silencedBySolo ? translate('playerDeck.silencedBySolo') : translate('playerDeck.mute')}
+                    data-silenced-by-solo={silencedBySolo && !muted.has(t.id) ? 'true' : undefined}
                     onClick={() => setMuted(cur => {
                       const next = new Set(cur)
                       if (next.has(t.id)) next.delete(t.id)
@@ -523,7 +545,7 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
                       return next
                     })}
                   >
-                    {muted.has(t.id)
+                    {muted.has(t.id) || silencedBySolo
                       ? <VolumeX size={14} aria-hidden="true" />
                       : <Volume2 size={14} aria-hidden="true" />}
                   </button>
@@ -570,31 +592,15 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
               )
             })}
           </ul>
-          <div className="deck-transport">
-            {playing ? (
-              <button type="button" className="button small" aria-label={translate('playerDeck.pause')} title={translate('playerDeck.pause')} onClick={pauseAll}>
-                <Pause size={14} aria-hidden="true" />
-              </button>
-            ) : (
-              <button type="button" className="button small" aria-label={translate('playerDeck.playAll')} title={translate('playerDeck.playAll')} onClick={playAll}>
-                <Play size={14} aria-hidden="true" />
-              </button>
-            )}
-            <button type="button" className="button small" aria-label={translate('playerDeck.stop')} title={translate('playerDeck.stop')} onClick={stopAll}>
-              <Square size={14} aria-hidden="true" />
-            </button>
-            <span className="deck-time muted mono">{formatPlaybackTime(masterTime)} / {formatPlaybackTime(maxDuration)}</span>
-            <input
-              type="range"
-              className="deck-seek"
-              min={0}
-              max={maxDuration || 0}
-              step={0.1}
-              value={masterTime}
-              aria-label={translate('playerDeck.seekAllTracks')}
-              onChange={e => seekAll(Number(e.target.value))}
-            />
-          </div>
+          <DeckTransport
+            playing={playing}
+            masterTime={masterTime}
+            durationSec={maxDuration}
+            onPlay={playAll}
+            onPause={pauseAll}
+            onStop={stopAll}
+            onSeek={seekAll}
+          />
         </>
       )}
     </section>
