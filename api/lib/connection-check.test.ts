@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeCheckFailure } from './connection-check.js'
 
-const networkError = (code: string) => Object.assign(new Error(`connect ${code} 10.0.0.1:9000`), { code })
+const networkError = (code: string) => Object.assign(new Error(`connect ${code} 192.0.2.10:9000`), { code })
 
 describe('接続の確認の失敗の文', () => {
   it('ストレージがキーを拒んだら auth_failed で、HTTP の status と S3 のエラー名を添える', () => {
@@ -30,7 +30,7 @@ describe('接続の確認の失敗の文', () => {
   it('つながらないと unreachable で、Node のエラーコードだけを添える', () => {
     const result = describeCheckFailure(networkError('ECONNREFUSED'))
     expect(result).toEqual({ ok: false, reason: 'unreachable', message: 'could not connect to the endpoint (ECONNREFUSED)' })
-    expect(result.message).not.toContain('10.0.0.1')
+    expect(result.message).not.toContain('192.0.2.10')
   })
 
   it('名前が使えないアドレスにしか解決されないと blocked_endpoint', () => {
