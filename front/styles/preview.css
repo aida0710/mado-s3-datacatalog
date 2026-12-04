@@ -262,7 +262,9 @@
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
-.preview-select select {
+/* tar の一覧の絞り込みの欄も、表示件数・並び順の選択と同じ高さにそろえる。 */
+.preview-select select,
+.preview-archive-filter {
   width: auto;
   min-height: 29px;
   padding: 2px 8px;
@@ -273,6 +275,21 @@
 }
 .preview-archive-table tbody tr {
   cursor: pointer;
+}
+/* ディレクトリの行 ("./" など) は開けないので、押せる見た目にしない。 */
+.preview-archive-table tbody tr.preview-archive-directory {
+  cursor: default;
+  color: var(--muted);
+}
+.preview-archive-directory-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 今のページのエントリ名の絞り込み。帯の残りの幅を使う。 */
+.preview-archive-filter {
+  flex: 1 1 12rem;
+  font-size: var(--font-size-sm);
 }
 .preview-archive-table tbody tr:focus-visible {
   outline-offset: -2px;
@@ -520,6 +537,7 @@
     display: none;
   }
   .preview-select select,
+  .preview-archive-filter,
   .dock-toggle,
   .copyable-path {
     min-height: var(--tap-target);

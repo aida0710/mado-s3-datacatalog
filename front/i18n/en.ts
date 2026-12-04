@@ -562,7 +562,16 @@ export const englishMessages = {
   "playerDeck.stop": "Stop",
   "playerDeck.synchronizedPlayer": "Synchronized player (",
   "previewArchive.downloadThisEntry": "Download this entry",
-  "previewArchive.items": " items · ",
+  "previewArchive.bytesOfTotal": "{value0} / {value1} ({value2}%)",
+  "previewArchive.entriesOfTotal": "{value0} of {value1}",
+  "previewArchive.entriesOnPageWithMore": "{value0} / page {value1} (more)",
+  "previewArchive.entriesRead": "{value0} entries",
+  "previewArchive.filterThisPage": "Filter this page by name",
+  "previewArchive.noEntriesMatchOnThisPage": "No entries on this page contain “{value0}”.",
+  "previewArchive.order": "Sort",
+  "previewArchive.orderByName": "Name",
+  "previewArchive.orderBySize": "Largest first",
+  "previewArchive.orderInArchive": "Archive order",
   "previewArchive.itemsPerPage": "Items per page",
   "previewArchive.theByteLimitHasBeenReachedNoMore": "The byte limit has been reached. No more data can be loaded.",
   "previewAudio.analyzing": "Analyzing…",
@@ -735,8 +744,7 @@ export const englishMessages = {
   "previewArchive.fetchingParts": "Fetching parts",
   "previewArchive.decompressing": "Decompressing",
   "previewArchive.connecting": "Connecting",
-  "previewArchive.entriesOnPage": "{value0} / page {value1}",
-  "previewArchive.requests": " · {value0} requests",
+  "previewArchive.requests": "{value0} requests",
 } satisfies Record<keyof typeof japaneseMessages, string>
 
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。
@@ -758,8 +766,8 @@ export const singularEnglishMessages: Partial<Record<keyof typeof japaneseMessag
   "format.minutes": "minute",
   "format.seconds": "second",
   "pager.items": " · {value0} item",
-  "previewArchive.items": " item · ",
-  "previewArchive.requests": " · {value0} request",
+  "previewArchive.entriesRead": "{value0} entry",
+  "previewArchive.requests": "{value0} request",
   "textPreview.lines": "{value0} line",
   "transferWarnings.minDuration": "Minimum retention: {value0} day. Deleting within {value0} day still incurs charges for {value0} day."
 }

@@ -35,6 +35,7 @@ vi.mock('@mado/design-system/clipboard', () => ({
 }))
 
 import { copyText } from '@mado/design-system/clipboard'
+import { api } from '../lib/api/client'
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -220,5 +221,125 @@ describe('PreviewArchive - URL 駆動のエントリ開閉 (?entry=)', () => {
     await userEvent.click(screen.getByText('blob.bin'))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('blob.bin')).toBeInTheDocument()
+  })
+})
+
+describe('PreviewArchive - ページ送り', () => {
+  function page({ names, hasMore, truncated = false, offset = 0 }: {
+    names: string[]
+    hasMore: boolean
+    truncated?: boolean
+    offset?: number
+  }) {
+    return {
+      entries: names.map(name => ({ name, size: 1, type: 'file' })),
+      truncated,
+      hasMore,
+      offset,
+      limit: 50,
+    }
+  }
+
+  it('既定では 1 ページに 50 件を読む', async () => {
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" />)
+    await screen.findByText('notes.json')
+    expect(api.tarPreview).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, offset: 0 }))
+    expect(screen.getByLabelText('表示件数')).toHaveValue('50')
+  })
+
+  it('続きが無いページでは次へを押せず、全体の件数を出す', async () => {
+    vi.mocked(api.tarPreview).mockResolvedValueOnce(page({ names: ['a.txt', 'b.txt', 'c.txt'], hasMore: false }))
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
+    expect(await screen.findByText('1-3 / 全3件')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
+  })
+
+  it('続きがあるページでは次へを押せ、全体の件数の代わりに続きがあることを出す', async () => {
+    vi.mocked(api.tarPreview).mockResolvedValueOnce(page({ names: ['a.txt', 'b.txt'], hasMore: true }))
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
+    expect(await screen.findByText('1-2 / ページ1（続きあり）')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次のページへ' })).toBeEnabled()
+  })
+
+  it('バイト上限で止まったページは、続きがあっても次へを押せない', async () => {
+    vi.mocked(api.tarPreview).mockResolvedValueOnce(page({ names: ['a.txt'], hasMore: true, truncated: true }))
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
+    expect(await screen.findByText('1-1 / ページ1（続きあり）')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
+  })
+})
+
+describe('PreviewArchive - 今のページの絞り込みと並べ替え', () => {
+  // ファイルの行は押せるよう role="button" にしているので、表の行は要素で拾う。
+  const rowNames = () => [...document.querySelectorAll('.preview-archive-table tbody tr')]
+    .map(row => row.querySelector('.preview-archive-name')?.textContent)
+
+  it('名前に語を含むエントリだけを出し、合うものが無ければそう伝える', async () => {
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" />)
+    await screen.findByText('notes.json')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'このページを名前で絞り込み' }), 'TRACK')
+    expect(rowNames()).toEqual(['track.mp3'])
+
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'このページを名前で絞り込み' }))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'このページを名前で絞り込み' }), 'zzz')
+    expect(screen.getByText('このページに「zzz」を含むエントリはありません。')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('名前の順とサイズの大きい順に並べ替えられる', async () => {
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" />)
+    await screen.findByText('notes.json')
+    expect(rowNames()).toEqual(['notes.json', 'track.mp3', 'blob.bin'])
+    await userEvent.selectOptions(screen.getByLabelText('並び順'), '名前')
+    expect(rowNames()).toEqual(['blob.bin', 'notes.json', 'track.mp3'])
+    await userEvent.selectOptions(screen.getByLabelText('並び順'), 'サイズの大きい順')
+    expect(rowNames()).toEqual(['track.mp3', 'blob.bin', 'notes.json'])
+  })
+})
+
+describe('PreviewArchive - ディレクトリの行', () => {
+  it('ディレクトリの行は押せず、⋯ のメニューも出さない', async () => {
+    vi.mocked(api.tarPreview).mockResolvedValueOnce({
+      entries: [
+        { name: './', size: 0, type: 'directory' },
+        { name: './a.txt', size: 1, type: 'file' },
+      ],
+      truncated: false,
+      hasMore: false,
+      offset: 0,
+      limit: 50,
+    })
+    const onEntryChange = vi.fn()
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" onEntryChange={onEntryChange} />)
+    const directoryRow = (await screen.findByText('./')).closest('tr')!
+    expect(directoryRow).not.toHaveAttribute('role', 'button')
+    expect(within(directoryRow).queryByRole('button', { name: 'アクション' })).not.toBeInTheDocument()
+    await userEvent.click(directoryRow)
+    expect(onEntryChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('PreviewArchive - 読み込みの進み具合', () => {
+  it('全体の大きさが分かる圧縮の tar では、読んだ量を全体に対する割合で出す', async () => {
+    vi.mocked(api.tarPreview).mockImplementationOnce(({ onMode, onEntry, onProgress }) => {
+      onMode?.('stream')
+      onEntry?.({ name: 'a.txt', size: 1, type: 'file' })
+      // API は totalBytes を送るが、TarPreviewCallbacks の型にはまだ無いので、変数にして渡す。
+      const progress = { bytes: 12 * 1024 * 1024, totalBytes: 30 * 1024 * 1024 }
+      onProgress?.(progress)
+      return new Promise(() => {})
+    })
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.gz" />)
+    expect(await screen.findByText('解凍中… · 1件 · 12.0 MiB / 30.0 MiB（40%） · 0.0s')).toBeInTheDocument()
+  })
+
+  it('無圧縮の tar では、読んだ量とリクエストの回数を出す', async () => {
+    vi.mocked(api.tarPreview).mockImplementationOnce(({ onMode, onProgress }) => {
+      onMode?.('range')
+      onProgress?.({ bytes: 2048, requests: 3 })
+      return new Promise(() => {})
+    })
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" />)
+    expect(await screen.findByText('部分取得中… · 0件 · 2.0 KiB · リクエスト3回 · 0.0s')).toBeInTheDocument()
   })
 })
