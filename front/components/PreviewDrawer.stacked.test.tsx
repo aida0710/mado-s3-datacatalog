@@ -27,11 +27,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function ListAndDrawer({ k }: { k: string | null }) {
+function ListAndDrawer({ k, onClose = () => {} }: { k: string | null; onClose?: () => void }) {
   return (
     <>
       <button type="button">config.yaml の行</button>
-      <PreviewDrawer connectionId="c" bucket="b" k={k} onClose={() => {}} />
+      <PreviewDrawer connectionId="c" bucket="b" k={k} onClose={onClose} />
     </>
   )
 }
@@ -48,16 +48,31 @@ describe('PreviewDrawer - 900px 未満 (一覧の下に積まれる)', () => {
     expect(heading).toHaveFocus()
   })
 
-  it('「一覧へ戻る」で押した行へ戻り、フォーカスも戻す', () => {
+  it('「一覧へ戻る」はプレビューを閉じて、押した行へ戻り、フォーカスも戻す (同じ行をもう一度押せば開き直せる)', () => {
     setViewportStacked(true)
-    const { rerender } = render(<ListAndDrawer k={null} />)
+    const onClose = vi.fn()
+    const { rerender } = render(<ListAndDrawer k={null} onClose={onClose} />)
     const row = screen.getByText('config.yaml の行')
     row.focus()
-    rerender(<ListAndDrawer k="samples/config.yaml" />)
+    rerender(<ListAndDrawer k="samples/config.yaml" onClose={onClose} />)
 
     fireEvent.click(screen.getByRole('button', { name: '一覧へ戻る' }))
+    expect(onClose).toHaveBeenCalled()
     expect(row).toHaveFocus()
     expect(row.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  })
+
+  it('閉じるボタンでも、押した行へ戻る', () => {
+    setViewportStacked(true)
+    const onClose = vi.fn()
+    const { rerender } = render(<ListAndDrawer k={null} onClose={onClose} />)
+    const row = screen.getByText('config.yaml の行')
+    row.focus()
+    rerender(<ListAndDrawer k="samples/config.yaml" onClose={onClose} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'プレビューを閉じる' }))
+    expect(onClose).toHaveBeenCalled()
+    expect(row).toHaveFocus()
   })
 
   it('URL から直接開いたとき (戻る行が無い) は、一覧の先頭へ戻る', () => {

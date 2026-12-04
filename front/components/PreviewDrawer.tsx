@@ -64,6 +64,12 @@ export function PreviewDrawer({
   // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしの ID で比較する。
   const alreadyPinned = pins.some(p => p.id === objectId)
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
+  // 900px 未満では、閉じたら押した行へ戻す。開いたままだと同じ行をもう一度押しても開いている
+  // ファイルが変わらず、プレビューへ送られないので、「一覧へ戻る」も閉じて戻る。
+  const closeAndReturnToList = (): void => {
+    returnToList()
+    onClose()
+  }
   return (
     <aside className="drawer" ref={drawerRef}>
       {onResizeStart && (
@@ -80,7 +86,7 @@ export function PreviewDrawer({
       <header className="drawer-header">
         {/* 900px 未満は一覧の下に積まれ、一覧まで遠いので戻るボタンを置く。 */}
         {stacked && (
-          <button type="button" className="button small drawer-back" onClick={returnToList}>
+          <button type="button" className="button small drawer-back" onClick={closeAndReturnToList}>
             <ArrowUp size={14} aria-hidden="true" />
             {translate('previewDrawer.backToList')}
           </button>
@@ -131,7 +137,7 @@ export function PreviewDrawer({
           <button
             type="button"
             className="icon-button"
-            onClick={onClose}
+            onClick={stacked ? closeAndReturnToList : onClose}
             aria-label={translate('previewDrawer.closePreview')}
             title={translate('common.close')}
           >
