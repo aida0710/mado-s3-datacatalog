@@ -52,8 +52,10 @@ const TAR_ENTRY_ERRORS = [
   ...routeError(413, 'archive_index_too_large', 'preview_limit_exceeded'),
 ]
 const STORAGE_READ_ERRORS = [
-  ...routeError(403, 'capability_disabled', 'blocked_endpoint'),
-  ...routeError(502, 'storage_request_failed', 'storage_unavailable'),
+  ...routeError(403, 'capability_disabled'),
+  ...routeError(404, 'bucket_not_found'),
+  ...routeError(409, 'blocked_endpoint'),
+  ...routeError(502, 'storage_request_failed', 'storage_unavailable', 'storage_access_denied'),
   ...routeError(503, 'request_queue_full'),
 ]
 const OBJECT_READ_ERRORS = [

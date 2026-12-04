@@ -17,10 +17,43 @@ describe('explainStorageError', () => {
   it('403の生messageをclientへ漏らさない', () => {
     const r = explainStorageError({
       name: 'AccessDenied',
-      message: 'Access Denied',
+      message: 'Access Denied for arn:aws:iam::000000000000:user/example',
       $metadata: { httpStatusCode: 403 },
     })
-    expect(r).toEqual({ status: 502, code: 'storage_unavailable', message: 'storage service error' })
+    expect(r?.message).not.toContain('arn:')
+  })
+
+  it('キーIDが違うと、S3 の停止と見分けられるコードとキーを直す案内になる', () => {
+    const r = explainStorageError({ name: 'InvalidAccessKeyId', $metadata: { httpStatusCode: 403 } })
+    expect(r?.status).toBe(502)
+    expect(r?.code).toBe('storage_access_denied')
+    expect(r?.message).toContain('(InvalidAccessKeyId)')
+    expect(r?.message).toContain('access key ID in the connection settings')
+  })
+
+  it('シークレットが違うと、シークレットを直す案内になる', () => {
+    const r = explainStorageError({ name: 'SignatureDoesNotMatch', $metadata: { httpStatusCode: 403 } })
+    expect(r?.code).toBe('storage_access_denied')
+    expect(r?.message).toContain('secret access key in the connection settings')
+  })
+
+  it('AccessDenied はキーの誤りと決めつけず、バケットへの権限を確かめる案内になる', () => {
+    const r = explainStorageError({ name: 'AccessDenied', $metadata: { httpStatusCode: 403 } })
+    expect(r?.code).toBe('storage_access_denied')
+    expect(r?.message).toContain('(AccessDenied)')
+    expect(r?.message).toContain('allowed to access this bucket')
+  })
+
+  it('名前の分からない403は、上流の名前を文に入れずに403だと伝える', () => {
+    const r = explainStorageError({ name: '<script>', $metadata: { httpStatusCode: 403 } })
+    expect(r?.code).toBe('storage_access_denied')
+    expect(r?.message).toContain('(HTTP 403)')
+    expect(r?.message).not.toContain('<script>')
+  })
+
+  it('バケットが無い404は、オブジェクトが無い404と別のコードにする', () => {
+    const r = explainStorageError({ name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } })
+    expect(r).toEqual({ status: 404, code: 'bucket_not_found', message: 'bucket not found' })
   })
 
   // 実機 (R2 に不正な資格情報) で出た形。助言を足すと実態とずれるので出さない。

@@ -2255,7 +2255,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -2270,7 +2269,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -2297,7 +2310,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -2445,7 +2459,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -2460,7 +2473,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -2487,7 +2514,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -2993,7 +3021,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3008,7 +3035,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3061,7 +3102,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3180,7 +3222,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3195,7 +3236,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3248,7 +3303,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3367,7 +3423,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3382,7 +3437,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3435,7 +3504,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3565,7 +3635,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3580,7 +3649,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3633,7 +3716,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3763,7 +3847,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3778,7 +3861,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3831,7 +3928,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3973,7 +4071,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3988,7 +4085,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4041,7 +4152,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4204,7 +4316,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4219,7 +4330,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4286,7 +4411,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4417,7 +4543,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4432,7 +4557,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4499,7 +4638,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4626,7 +4766,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4641,7 +4780,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4707,7 +4860,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4959,7 +5113,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4974,7 +5127,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -5014,7 +5181,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -5139,7 +5307,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "invalid_origin",
               "forbidden",
               "password_change_required"
@@ -5155,7 +5322,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -5182,7 +5363,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -7361,7 +7543,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -7376,7 +7557,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -7403,7 +7598,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -7655,7 +7851,6 @@
               "scan_disabled",
               "bucket_metrics_disabled",
               "capability_disabled",
-              "blocked_endpoint",
               "invalid_origin",
               "forbidden",
               "password_change_required"
@@ -7671,6 +7866,7 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
             ],
             "content": {
@@ -7684,7 +7880,8 @@
           "409": {
             "description": "今の状態と衝突する",
             "x-mado-error-codes": [
-              "capacity_scan_running"
+              "capacity_scan_running",
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -7711,7 +7908,8 @@
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
               "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -10552,6 +10750,8 @@
               "blocked_endpoint",
               "storage_unavailable",
               "storage_request_failed",
+              "storage_access_denied",
+              "bucket_not_found",
               "object_changed",
               "range_not_satisfiable",
               "request_queue_full",

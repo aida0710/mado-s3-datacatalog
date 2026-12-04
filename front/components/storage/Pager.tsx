@@ -9,30 +9,31 @@ interface Props {
   hasNext: boolean
   cursorStuck: boolean
   loading: boolean
-  isEmpty: boolean
-  totalLabel: string
-  entryCount: number
+  /** 表示中のページの最初の行が、ディレクトリの先頭から何件目か。 */
+  firstEntryNumber: number
+  /** 表示中のページの件数。 */
+  pageEntryCount: number
+  /** タグの絞り込みのあとに残った件数。絞り込んでいなければ pageEntryCount と同じ。 */
+  shownEntryCount: number
   onPrev: () => void
   onNext: () => void
   onGoto: (idx: number) => void
 }
 
-// 表の下の帯 (.table-footer): 左に現ページと件数、右に 前 / 訪問済みのページ番号 / 次。
+// 表の下の帯 (.table-footer): 左に何件目から何件目か、右に 前 / 訪問済みのページ番号 / 次。
 // 再読み込みは表の上の CacheBanner が持つ (取得時刻と同じ場所に集約)。
 // S3 は前方向 cursor しか返さないので任意ページジャンプは「訪問済み」のみ。
+// S3 は総数を返さないので、ディレクトリ全体の件数に見えないよう、このページが何件目から
+// 何件目かと、続きがあるかを書く。
 export function Pager({
-  pageIdx, history, hasNext, cursorStuck, loading, isEmpty,
-  totalLabel, entryCount, onPrev, onNext, onGoto,
+  pageIdx, history, hasNext, cursorStuck, loading,
+  firstEntryNumber, pageEntryCount, shownEntryCount, onPrev, onNext, onGoto,
 }: Props) {
   useLocale()
   return (
     <>
       <div className="table-footer storage-pager">
-        {/* 空のディレクトリのときは件数を出さない。 */}
-        <span className="storage-pager-summary">
-          {translate('pager.page')}{' '}{totalLabel}
-          {!isEmpty && translate('pager.items', { value0: entryCount })}
-        </span>
+        <span className="storage-pager-summary">{pagerSummary({ loading, firstEntryNumber, pageEntryCount, shownEntryCount, hasNext })}</span>
         <nav className="storage-pager-nav" aria-label={translate('pager.pagination')}>
           <button
             type="button"
@@ -88,4 +89,21 @@ export function Pager({
       )}
     </>
   )
+}
+
+// 読み込み中は前のページの件数を出さない。空のときは表の中の文が理由を書くので、ここには何も出さない。
+function pagerSummary({ loading, firstEntryNumber, pageEntryCount, shownEntryCount, hasNext }: {
+  loading: boolean
+  firstEntryNumber: number
+  pageEntryCount: number
+  shownEntryCount: number
+  hasNext: boolean
+}): string {
+  if (loading) return translate('common.loading')
+  if (pageEntryCount === 0) return ''
+  const range = { value0: firstEntryNumber, value1: firstEntryNumber + pageEntryCount - 1 }
+  const summary = shownEntryCount < pageEntryCount
+    ? translate('pager.shownOfEntryRange', { ...range, value2: shownEntryCount })
+    : translate('pager.entryRange', range)
+  return hasNext ? summary + translate('pager.moreOnNextPage') : summary
 }

@@ -1,10 +1,12 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { Gauge } from 'lucide-react'
 import { Breadcrumb } from '../components/Breadcrumb'
 import { StorageBrowser } from '../components/StorageBrowser'
 import { ReadmeView } from '../components/ReadmeView'
 import { PreviewDrawer } from '../components/PreviewDrawer'
+import { StorageLocationUnavailable } from '../components/storage/StorageLocationUnavailable'
+import type { ListingFailure } from '../components/storage/listingFailure'
 import { fileLinkToDirRedirect } from '../lib/route'
 import { useDrawerResize } from '../lib/useDrawerResize'
 import { useLocale } from '../i18n/useLocale'
@@ -17,6 +19,20 @@ export default function StorageBucket({ connectionId }: Props) {
   const params = useParams<{ bucket: string; '*': string }>()
   const bucket = decodeURIComponent(params.bucket ?? '')
   const prefix = params['*'] ?? ''
+  // 開いている場所。README と一覧はこれを key にして、移動したら取得・検索語・絞り込みをまとめて捨てる。
+  // 検索語やタグの絞り込みを持ち越すと、移動先に一致する行が無いだけなのに空のディレクトリに見える。
+  const locationKey = JSON.stringify([connectionId, bucket, prefix])
+
+  // 一覧がこの場所を開けない失敗 (バケットが無い、キーが通らないなど) を返したら、README・検索・一覧を
+  // まとめて 1 つの案内に置き換える。どれも同じ理由で失敗するので、同じ文を何度も並べない。
+  // 場所ごとに持ち、別の場所へ移ったら案内を捨てる。残すと、元の場所へ戻ったときに取り直さず古い案内を出す。
+  const [unavailable, setUnavailable] = useState<{ locationKey: string; failure: ListingFailure } | null>(null)
+  if (unavailable && unavailable.locationKey !== locationKey) setUnavailable(null)
+  const locationFailure = unavailable?.locationKey === locationKey ? unavailable.failure : null
+  const reportLocationUnavailable = useCallback(
+    (failure: ListingFailure) => setUnavailable({ locationKey, failure }),
+    [locationKey],
+  )
 
   // 選択中ファイルは URL の ?preview=<key> で表現する。tar アーカイブを開いている
   // ときは、その中のどのエントリを開いているかを &entry=<エントリ名> で足す。
@@ -82,7 +98,7 @@ export default function StorageBucket({ connectionId }: Props) {
         connectionId={connectionId}
         bucket={bucket}
         prefix={prefix}
-        description={prefix === '' && (
+        description={prefix === '' && !locationFailure && (
           <Link
             className="storage-header-link"
             to={`/storage/${encodeURIComponent(connectionId)}/?view=capacity&bucket=${encodeURIComponent(bucket)}`}
@@ -91,38 +107,45 @@ export default function StorageBucket({ connectionId }: Props) {
             {translate('storageBucket.viewBucketCapacityMetrics')}</Link>
         )}
       />
-      {/* README はリスト幅に依存させない (常に full width)。identity を key にして、
-          ディレクトリ遷移時は旧 README の取得・展開状態をまとめて破棄する。 */}
-      <ReadmeView
-        key={JSON.stringify([connectionId, bucket, prefix])}
-        connectionId={connectionId}
-        bucket={bucket}
-        prefix={prefix}
-      />
-      {/* リスト + preview drawer を横並び。drawer 幅は drawer 左端のハンドルで
-          リサイズでき、広げるとリストを圧縮せず上に重なる (useDrawerResize)。
-          ハンドルは drawer 内に置き、その高さに収める。README には影響しない。 */}
-      <div className="storage-list" ref={containerRef}>
-        <StorageBrowser
-          connectionId={connectionId}
-          bucket={bucket}
-          prefix={prefix}
-          onSelectFile={setSelected}
-          selectedKey={selected}
-        />
-        <PreviewDrawer
-          connectionId={connectionId}
-          bucket={bucket}
-          k={selected}
-          entry={selectedEntry}
-          onEntryChange={setSelectedEntry}
-          onClose={() => setSelected(null)}
-          onResizeStart={onResizeStart}
-          onResizeKeyDown={onResizeKeyDown}
-          onResetWidth={resetWidth}
-          widthCustomized={widthCustomized}
-        />
-      </div>
+      {locationFailure ? (
+        <StorageLocationUnavailable connectionId={connectionId} failure={locationFailure} />
+      ) : (
+        <>
+          {/* README はリスト幅に依存させない (常に full width)。 */}
+          <ReadmeView
+            key={locationKey}
+            connectionId={connectionId}
+            bucket={bucket}
+            prefix={prefix}
+          />
+          {/* リスト + preview drawer を横並び。drawer 幅は drawer 左端のハンドルで
+              リサイズでき、広げるとリストを圧縮せず上に重なる (useDrawerResize)。
+              ハンドルは drawer 内に置き、その高さに収める。README には影響しない。 */}
+          <div className="storage-list" ref={containerRef}>
+            <StorageBrowser
+              key={locationKey}
+              connectionId={connectionId}
+              bucket={bucket}
+              prefix={prefix}
+              onSelectFile={setSelected}
+              selectedKey={selected}
+              onLocationUnavailable={reportLocationUnavailable}
+            />
+            <PreviewDrawer
+              connectionId={connectionId}
+              bucket={bucket}
+              k={selected}
+              entry={selectedEntry}
+              onEntryChange={setSelectedEntry}
+              onClose={() => setSelected(null)}
+              onResizeStart={onResizeStart}
+              onResizeKeyDown={onResizeKeyDown}
+              onResetWidth={resetWidth}
+              widthCustomized={widthCustomized}
+            />
+          </div>
+        </>
+      )}
     </section>
   )
 }

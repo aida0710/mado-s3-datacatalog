@@ -60,6 +60,8 @@ export const API_ERROR_CODES = [
   'blocked_endpoint',
   'storage_unavailable',
   'storage_request_failed',
+  'storage_access_denied',
+  'bucket_not_found',
   'object_changed',
   'range_not_satisfiable',
   'request_queue_full',
