@@ -6,6 +6,7 @@ import { describeAuditActivity, markAuditNoChange, type AuditChange } from '../l
 import { describeStorageLocation } from '../lib/audit-targets.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
 import { TAG_NAME_MAX_LENGTH } from '../shared/schemas/tag-settings.js'
+import { BucketName } from './_storageRequest.js'
 
 // 認証と操作権限は internal-app.ts の共通ガードで検証する。
 
@@ -37,7 +38,7 @@ function duplicateNameError(name: string) {
 const TargetKindSchema = z.enum(['bucket', 'prefix', 'file'])
 
 export const TagAssignmentBody = z.object({
-  bucket: z.string().min(1),
+  bucket: BucketName,
   kind: TargetKindSchema,
   path: z.string(),
   tagId: z.string().min(1),

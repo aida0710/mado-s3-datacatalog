@@ -220,6 +220,19 @@ describe('タグ割り当て', () => {
     expect(await res.json()).toEqual({ 'x.txt': [tag.id] })
   })
 
+  it('バケット名になりえない文字列 (URL など) には、理由を書いた 400 を返して割り当てない', async () => {
+    const tag = await createTag('URL')
+    const res = await app.request('/storage/conn000001/tags', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'http://example.com', kind: 'bucket', path: '', tagId: tag.id }),
+    })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      code: 'invalid_request', error: 'bucket: bucket names cannot contain spaces or any of : / ? # \\',
+    })
+  })
+
   it('kind=bucket のとき path は "" に正規化される', async () => {
     const tag = await createTag('C')
     await app.request('/storage/conn000001/tags', {

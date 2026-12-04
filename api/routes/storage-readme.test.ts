@@ -240,6 +240,46 @@ describe('PUT /storage/:connectionId/readme', () => {
     expect(r.rows[0].count).toBe('0')
   })
 
+  it('鍵に書き込みの権限が無い (403) と、一覧と同じ storage_access_denied で理由を返す', async () => {
+    storageMock.on(PutObjectCommand).rejects(Object.assign(new Error('Access Denied'), {
+      name: 'AccessDenied', $metadata: { httpStatusCode: 403 },
+    }))
+    const res = await readmeApp('sato').request(`/storage/${TEST_CONN_ID}/readme`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'b', prefix: 'voice/jp/', body: 'new' }),
+    })
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ code: 'storage_access_denied', error: expect.stringContaining('AccessDenied') })
+  })
+
+  it('バケットが無いと bucket_not_found を返す', async () => {
+    storageMock.on(GetObjectCommand).rejects(Object.assign(new Error('The specified bucket does not exist'), {
+      name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 },
+    }))
+    const res = await readmeApp('sato').request(`/storage/${TEST_CONN_ID}/readme`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'missing-bucket', prefix: '', body: 'new' }),
+    })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toMatchObject({ code: 'bucket_not_found' })
+  })
+
+  it('バケット名になりえない文字列 (URL など) には、S3 に送らず理由を書いた 400 を返す', async () => {
+    const put = await readmeApp('sato').request(`/storage/${TEST_CONN_ID}/readme`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'http://example.com', prefix: '', body: 'new' }),
+    })
+    expect(put.status).toBe(400)
+    expect(await put.json()).toMatchObject({ code: 'invalid_request', error: expect.stringContaining('bucket: bucket names cannot contain') })
+    const get = await readmeApp('sato').request(`/storage/${TEST_CONN_ID}/readme?bucket=${encodeURIComponent('http:')}`)
+    expect(get.status).toBe(400)
+    expect(await get.json()).toMatchObject({ code: 'invalid_request', error: expect.stringContaining('invalid bucket name "http:"') })
+    expect(storageMock.calls()).toHaveLength(0)
+  })
+
   it('壊れた JSON body は 400', async () => {
     const res = await app.request(`/storage/${TEST_CONN_ID}/readme`, {
       method: 'PUT',

@@ -8,6 +8,7 @@ import {
   mediaCacheKey,
 } from '../lib/media-cache.js'
 import { resolveObjectOrFail, type GetStorage } from './_storageRequest.js'
+import { objectNotFoundMessage } from './_storageResponse.js'
 import { apiError } from '../lib/api-error.js'
 
 export interface StorageMediaDeps {
@@ -45,7 +46,7 @@ export function mountStorageMediaRoutes(app: Hono, deps: StorageMediaDeps): void
         err.$metadata?.httpStatusCode === 404
       ) {
         // 共有 URL の先が消えたときに、何が無いのかを画面でそのまま読めるようにする。
-        return c.json(apiError('not_found', `object not found: s3://${bucket}/${key}`), 404)
+        return c.json(apiError('not_found', objectNotFoundMessage({ bucket, key })), 404)
       }
       throw e
     }
@@ -76,7 +77,7 @@ export function mountStorageMediaRoutes(app: Hono, deps: StorageMediaDeps): void
     const cacheKey = c.req.query('cacheKey')
     if (!cacheKey) return c.json(apiError('invalid_request', 'cacheKey required'), 400)
     const png = await getCachedSpectrogram(deps.pools.ro, { cacheKey, connectionId: c.req.param('connectionId') })
-    if (!png) return c.json(apiError('not_found', 'not found'), 404)
+    if (!png) return c.json(apiError('not_found', 'spectrogram not found'), 404)
     const body = new Uint8Array(png.byteLength)
     body.set(png)
     return new Response(body, {

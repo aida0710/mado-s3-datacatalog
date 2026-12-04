@@ -11,8 +11,9 @@ import { getRequestPrincipal } from '../lib/rbac.js'
 import { principalEditor, principalUserId } from '../lib/principal-actor.js'
 import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
 import { describeStorageLocation } from '../lib/audit-targets.js'
+import { explainStorageError } from '../lib/storageError.js'
 import type { ResponseCache } from '../lib/storage-cache.js'
-import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
+import { BucketName, rejectImpossibleBucketName, resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import { apiError, invalidRequest } from '../lib/api-error.js'
 import { escapeLikePattern, README_SEARCH_EXCERPT_MARGIN, readmeSearchSnippet } from '../lib/readme-search-snippet.js'
 
@@ -32,7 +33,7 @@ const README_BODY_MAX_LENGTH = 1_000_000
 export const README_MAX_BYTES = README_BODY_MAX_LENGTH * 3
 
 export const ReadmePutBody = z.object({
-  bucket: z.string().min(1),
+  bucket: BucketName,
   prefix: z.string(),       // '' (ルート) または '/' で終わる
   body: z.string().max(README_BODY_MAX_LENGTH),
 }).strict()
@@ -86,6 +87,8 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
     const connectionId = c.req.param('connectionId')
     const bucket = c.req.query('bucket')
     if (!bucket) return c.json(apiError('invalid_request', 'bucket is required'), 400)
+    const invalidBucket = rejectImpossibleBucketName(c, bucket)
+    if (invalidBucket) return invalidBucket
     const prefix = c.req.query('prefix') ?? ''
     const Key = prefix + 'README.md'
 
@@ -177,10 +180,12 @@ export function mountStorageReadmeRoutes(app: Hono, deps: StorageReadmeDeps): vo
           ? new DeleteObjectCommand({ Bucket: bucket, Key })
           : new PutObjectCommand({ Bucket: bucket, Key, Body: buf, ContentType: 'text/markdown' }))
       } catch (e) {
-        console.error('storage README write failed', {
-          name: e instanceof Error ? e.name : 'unknown',
-          status: (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode,
-        })
+        const status = (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode
+        console.error('storage README write failed', { name: e instanceof Error ? e.name : 'unknown', status })
+        // 鍵が書き込みを許さない (403)・バケットが無いなどは、一覧や README の取得と同じコードと文で返す。
+        // この try の中はどれも S3 とのやり取りなので、見分けられない失敗も storage_request_failed にする。
+        const explained = explainStorageError(e)
+        if (explained) return c.json(apiError(explained.code, explained.message), explained.status)
         return c.json(apiError('storage_request_failed', 'storage request failed'), 500)
       }
       describeAuditActivity(c, {

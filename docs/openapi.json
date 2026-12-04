@@ -2734,6 +2734,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -2747,7 +2748,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -2938,6 +2938,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -2951,7 +2952,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -3426,6 +3426,20 @@
                   "contentMediaType": "text/plain; charset=utf-8"
                 }
               }
+            },
+            "headers": {
+              "X-Preview-Truncated": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "先頭で打ち切ったときに 1。全体を返したときは付かない"
+              },
+              "X-Preview-Total-Bytes": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "全体のバイト数 (tar-entry ではエントリの大きさ)。ストレージが大きさを返さないときは付かない"
+              }
             }
           },
           "400": {
@@ -3526,6 +3540,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3539,7 +3554,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -3727,6 +3741,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3740,7 +3755,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -3928,6 +3942,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3941,7 +3956,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -4140,6 +4154,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4153,7 +4168,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -4352,6 +4366,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4365,7 +4380,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -4467,7 +4481,7 @@
         ],
         "responses": {
           "200": {
-            "description": "1 行 1 つの JSON。{\"mode\"} → {\"entry\"} の並び → {\"done\":{truncated,hasMore,offset,limit}}。途中の失敗は {\"error\"}",
+            "description": "1 行 1 つの JSON。{\"mode\"} → {\"entry\"} の並び → {\"done\":{truncated,hasMore,offset,limit}}。途中で {\"progress\":{bytes,requests?,totalBytes?}} (totalBytes は圧縮の tar の全体のバイト数) を挟む。途中の失敗は {\"error\",\"code\"}",
             "content": {
               "application/x-ndjson; charset=utf-8": {
                 "schema": {
@@ -4576,6 +4590,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4589,7 +4604,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -4690,13 +4704,27 @@
         ],
         "responses": {
           "200": {
-            "description": "エントリの中身",
+            "description": "エントリの中身 (maxBytes を付けたときは先頭)",
             "content": {
               "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "contentMediaType": "application/octet-stream"
                 }
+              }
+            },
+            "headers": {
+              "X-Preview-Truncated": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "先頭で打ち切ったときに 1。全体を返したときは付かない"
+              },
+              "X-Preview-Total-Bytes": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "全体のバイト数 (tar-entry ではエントリの大きさ)。ストレージが大きさを返さないときは付かない"
               }
             }
           },
@@ -4835,6 +4863,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4848,7 +4877,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -5062,6 +5090,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -5075,7 +5104,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -5284,6 +5312,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -5297,7 +5326,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -5605,6 +5633,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -5618,7 +5647,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -5787,6 +5815,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -5800,7 +5829,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -6282,7 +6310,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TagList"
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      },
+                      "assignment_count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color",
+                      "assignment_count"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               }
             }
@@ -8022,6 +8074,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -8035,7 +8088,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -8332,6 +8384,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -8345,7 +8398,6 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
               "storage_unavailable",
               "storage_access_denied"
             ],
@@ -13428,12 +13480,6 @@
           "items": {
             "type": "string"
           }
-        }
-      },
-      "TagList": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/Tag"
         }
       },
       "TagSearchHit": {

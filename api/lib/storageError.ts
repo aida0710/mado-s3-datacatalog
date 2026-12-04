@@ -33,6 +33,12 @@ const ACCESS_DENIED_MESSAGES = new Map([
   ['AccessDenied',
     "the storage denied this request (AccessDenied); check that this connection's access key is allowed to access this bucket"],
 ])
+// ストレージが入力を受け付けない (400) うち、送った値を直せば済むと分かるもの。ほかの 400 (署名の地域の誤りなど) は
+// 接続設定の問題でありうるので、入力の誤りとは書かずに storage_request_failed のままにする。
+const INVALID_INPUT_MESSAGES = new Map([
+  ['InvalidBucketName', 'the storage does not accept this bucket name (InvalidBucketName)'],
+  ['KeyTooLongError', 'the object key is longer than the storage allows (KeyTooLongError)'],
+])
 const OTHER_ACCESS_DENIED_MESSAGE =
   "the storage refused this request (HTTP 403); check this connection's access key in the connection settings and the key's permissions on the storage"
 
@@ -61,6 +67,8 @@ export function explainStorageError(e: unknown): ExplainedError | null {
     return null
   }
 
+  const invalidInputMessage = upstream === 400 ? INVALID_INPUT_MESSAGES.get(err.name ?? '') : undefined
+  if (invalidInputMessage) return { status: 400, code: 'invalid_request', message: invalidInputMessage }
   const status = mapStatus(upstream)
   if (upstream === 403) {
     const message = ACCESS_DENIED_MESSAGES.get(err.name ?? '') ?? OTHER_ACCESS_DENIED_MESSAGE

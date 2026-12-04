@@ -23,6 +23,8 @@ export type RouteAccess =
 export interface NonJsonContent {
   contentType: string
   description: string
+  /** 本文と一緒に返すヘッダーの名前と説明。 */
+  headers?: Readonly<Record<string, string>>
 }
 
 export type SuccessStatus = 200 | 201 | 202 | 204 | 206 | 302 | 303
