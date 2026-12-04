@@ -399,6 +399,11 @@ td.row-actions .row-actions__buttons {
 .user-name strong {
   overflow-wrap: anywhere;
 }
+/* 一覧の自分の行の目印。名前より弱く出す。 */
+.user-name__self {
+  color: var(--muted);
+  font-weight: 400;
+}
 /* 行を開いた中の、ユーザーの編集欄。 */
 .admin-user-form {
   display: grid;
@@ -434,6 +439,19 @@ td.row-actions .row-actions__buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* 自分の行で変えられない項目の説明など、編集欄の中の一文。 */
+.admin-user-form__note {
+  margin: 0 0 12px;
+  font-size: var(--font-size-xs);
+}
+.admin-user-form__actions + .admin-user-form__note {
+  margin: 8px 0 0;
+}
+/* 送信の結果は、押したボタンのすぐ上に出す。 */
+.admin-user-form .form-result,
+.admin-create-form .form-result {
+  margin: 0 0 12px;
 }
 /* 一覧の下の、追加・発行のフォーム。 */
 .admin-section {
@@ -540,9 +558,46 @@ td.row-actions .row-actions__buttons {
   color: var(--text);
   font-weight: 500;
 }
+/* 監査ログの絞り込み: 広い画面では一行に並べ、狭い画面では折り返す。 */
+/* 欄の幅の下限。390px の画面でも 2 列に並び、日付の欄の mm/dd/yyyy と暦のボタンが収まる幅。 */
+.audit-filters {
+  --audit-filter-min-width: 160px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--audit-filter-min-width), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+/* 欄どうしの間は grid の gap で空ける。.field の下の余白が残ると、絞り込むのボタンが欄より下にずれる。 */
+.audit-filters > .field {
+  margin-bottom: 0;
+}
+.audit-filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audit-toolbar {
+  justify-content: space-between;
+}
+.audit-toolbar__note {
+  margin: 0;
+}
 /* 監査ログ: 名前は一行に収め、対象と詳細の側で折り返す。 */
 .audit-label {
   white-space: nowrap;
+}
+/* 狭い画面の操作の列: 操作の下に、何についての操作かを小さく出す。名前の無い操作は
+   storage.capacity.scan.start のような区切りの無い名前のまま出るので、どこでも折り返して表を広げない。 */
+.audit-action {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.audit-action__target {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .audit-change {
   display: flex;

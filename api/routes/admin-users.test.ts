@@ -44,11 +44,15 @@ describe('ユーザー管理 route', () => {
   })
 
   it('最後のactive adminを無効化できない', async () => {
-    const res = await app.request(`/users/${adminId}`, {
+    // 自分の無効化は別の理由で断るので、操作する人の DB の Role を外して、相手を最後の admin にする。
+    const other = await users.createUser({ username: 'other-admin', displayName: 'Other Admin', roles: ['admin'] })
+    await users.replaceUserRoles(adminId, ['viewer'], null)
+    const res = await app.request(`/users/${other.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'disabled' }),
     })
     expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: 'last_active_admin' })
   })
 
   it('Local Userを作成し一時passwordを一度だけ返す', async () => {
@@ -67,11 +71,11 @@ describe('ユーザー管理 route', () => {
     expect(credential?.mustChangePassword).toBe(true)
   })
 
-  it('ユーザーを編集し変更前後をauditへ残すがemailは変更させない', async () => {
-    const user = await users.createUser({ username: 'before', email: 'fixed@example.com', displayName: 'Before', roles: ['viewer'] })
+  it('ユーザーを編集し変更前後をauditへ残す。Local Userのメールアドレスは足したり直したりできる', async () => {
+    const user = await users.createUser({ username: 'before', email: 'typo@example.com', displayName: 'Before', roles: ['viewer'] })
     const update = await app.request(`/users/${user.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'after', displayName: 'After' }),
+      body: JSON.stringify({ username: 'after', displayName: 'After', email: 'Fixed@example.com' }),
     })
     expect(update.status).toBe(200)
     expect(await update.json()).toMatchObject({ user: { username: 'after', email: 'fixed@example.com', displayName: 'After' } })
@@ -80,11 +84,67 @@ describe('ユーザー管理 route', () => {
     )
     expect(event.rows[0].details.changes).toEqual(expect.arrayContaining([
       expect.objectContaining({ field: 'username', before: 'before', after: 'after' }),
+      expect.objectContaining({ field: 'email', before: 'typo@example.com', after: 'fixed@example.com' }),
     ]))
-    expect((await app.request(`/users/${user.id}`, {
+    const removed = await app.request(`/users/${user.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'changed@example.com' }),
-    })).status).toBe(400)
+      body: JSON.stringify({ email: null }),
+    })
+    expect(await removed.json()).toMatchObject({ user: { email: null } })
+  })
+
+  it('SSOで入ったユーザーのメールアドレスはIdPが正本なので変えさせない', async () => {
+    const user = await users.createUser({ username: 'sso-user', email: 'sso@example.com', displayName: 'SSO', roles: ['viewer'] })
+    await pools.rw.query(
+      `INSERT INTO auth_oidc_identities (issuer, subject, user_id, email_at_login)
+       VALUES ('https://idp.example.com', 'subject-1', $1, 'sso@example.com')`, [user.id],
+    )
+    const res = await app.request(`/users/${user.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'other@example.com' }),
+    })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: 'sso_email_managed' })
+    expect((await users.getUser(user.id))?.email).toBe('sso@example.com')
+  })
+
+  it('ユーザーIDが決まりに合わなければ、項目と使える文字を返す', async () => {
+    const res = await app.request('/users', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'access bad id!', displayName: 'Bad', roles: ['viewer'] }),
+    })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      code: 'invalid_request',
+      error: 'username: must start with a letter or digit and contain only letters, digits, "_", "." and "-" (up to 64 characters)',
+    })
+    const good = await app.request('/users', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'good.id-01_a', displayName: 'Good', roles: ['viewer'] }),
+    })
+    expect(good.status).toBe(201)
+  })
+
+  it('自分の権限の変更と無効化は断り、自分では戻せない状態にしない', async () => {
+    const roles = await app.request(`/users/${adminId}/roles`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roles: ['viewer'] }),
+    })
+    expect(roles.status).toBe(409)
+    expect(await roles.json()).toMatchObject({ code: 'cannot_change_own_roles' })
+    const disable = await app.request(`/users/${adminId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'disabled' }),
+    })
+    expect(disable.status).toBe(409)
+    expect(await disable.json()).toMatchObject({ code: 'cannot_change_own_status' })
+    // 名前の変更は、権限・状態と同じ保存で送られても通す。
+    const rename = await app.request(`/users/${adminId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Renamed Admin', status: 'active' }),
+    })
+    expect(rename.status).toBe(200)
+    expect(await users.getUser(adminId)).toMatchObject({ roles: ['admin'], status: 'active', displayName: 'Renamed Admin' })
   })
 
   it('同じユーザー情報・権限の再保存はauditへ残さない', async () => {

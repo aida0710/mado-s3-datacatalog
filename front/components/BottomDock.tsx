@@ -33,12 +33,15 @@ function publishDockHeight(el: HTMLDivElement | null): (() => void) | undefined 
 // デッキ 0 トラック & ピン 0 件なら何も出さない。
 // 左端はサイドバーの右に揃える (preview.css の .bottom-dock が .app-shell の
 // data-navigation を見て決める)。
+const NO_CONNECTION_NAMES: ReadonlyMap<string, string> = new Map()
+
 export function BottomDock() {
   useLocale()
   const { tracks, clearedTrackCount } = usePlayerDeck()
   const { pins, clearPins, undoClearPins, clearedPinCount } = usePinnedPreviews()
   const [pinsCollapsed, setPinsCollapsed] = useState(false)
-  const connectionNames = useConnectionNames(tracks.length > 0 || pins.length > 0)
+  // 接続の一覧を読めないあいだは、接続名を出さずにバケットとフォルダだけを出す。
+  const connectionNames = useConnectionNames(tracks.length > 0 || pins.length > 0) ?? NO_CONNECTION_NAMES
   const pinContexts = useMemo(() => previewItemContexts(pins, connectionNames), [pins, connectionNames])
   // まとめて消した直後は空でも「元に戻す」を出しておくため、ドックを残す。
   const undoPending = clearedTrackCount > 0 || clearedPinCount > 0

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
 import type { AuditWriter } from './audit.js'
 import {
-  auditActivity, classifyActivity, markAuditChangeCommitted, markAuditNoChange, writeDedicatedAudit,
+  auditActivity, classifyActivity, describeAuditActivity, markAuditChangeCommitted, markAuditNoChange, writeDedicatedAudit,
 } from './audit-activity.js'
 import { setSessionPrincipal } from './rbac.js'
 
@@ -93,6 +93,25 @@ describe('監査の記録判定', () => {
     await app.request('/users', { method: 'POST' })
     expect(write).not.toHaveBeenCalled()
     expect(discard).toHaveBeenCalledWith(43)
+  })
+
+  it('routeが添えた対象の名前と変わった値を、成功の記録に足す', async () => {
+    const start = vi.fn().mockResolvedValue(46)
+    const finish = vi.fn().mockResolvedValue(undefined)
+    const app = new Hono()
+    app.use('*', async (c, next) => {
+      setSessionPrincipal(c, { kind: 'user', sessionId: 's', user })
+      await next()
+    })
+    app.use('*', auditActivity({ start, finish, discard: vi.fn(), write: vi.fn() } as unknown as AuditWriter))
+    app.delete('/connections/:id', c => {
+      describeAuditActivity(c, { target: { displayName: 'example-connection' } })
+      return c.json({ ok: true })
+    })
+    expect((await app.request('/connections/c1', { method: 'DELETE' })).status).toBe(200)
+    expect(finish).toHaveBeenCalledWith(46, 'success', expect.objectContaining({
+      status: 200, target: { displayName: 'example-connection' },
+    }))
   })
 
   it('成功応答でも実変更なしならintentを破棄する', async () => {

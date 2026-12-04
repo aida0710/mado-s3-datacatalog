@@ -240,6 +240,19 @@
               }
             }
           },
+          "403": {
+            "description": "権限がない、または接続で許可していない操作",
+            "x-mado-error-codes": [
+              "account_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
@@ -741,7 +754,7 @@
                   },
                   "username": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"
+                    "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63})$"
                   }
                 },
                 "required": [
@@ -9022,7 +9035,7 @@
                 "properties": {
                   "username": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"
+                    "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63})$"
                   },
                   "email": {
                     "anyOf": [
@@ -9201,7 +9214,19 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"
+                        "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 320,
+                        "format": "email"
                       },
                       {
                         "type": "null"
@@ -9297,7 +9322,9 @@
             "description": "今の状態と衝突する",
             "x-mado-error-codes": [
               "already_exists",
-              "last_active_admin"
+              "last_active_admin",
+              "cannot_change_own_status",
+              "sso_email_managed"
             ],
             "content": {
               "application/json": {
@@ -9596,7 +9623,8 @@
           "409": {
             "description": "今の状態と衝突する",
             "x-mado-error-codes": [
-              "last_active_admin"
+              "last_active_admin",
+              "cannot_change_own_roles"
             ],
             "content": {
               "application/json": {
@@ -10675,6 +10703,61 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "users",
+                "accessTokens",
+                "connections",
+                "tags",
+                "readme",
+                "features",
+                "storage"
+              ]
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
         ],
         "responses": {
@@ -11158,7 +11241,11 @@
               "unknown_role",
               "last_active_admin",
               "cannot_delete_self",
+              "cannot_change_own_roles",
+              "cannot_change_own_status",
               "sso_password_managed",
+              "sso_email_managed",
+              "account_disabled",
               "not_found",
               "already_exists",
               "unknown_connection",

@@ -112,7 +112,7 @@ describe('AdminPage', () => {
     const form = screen.getByRole('form', { name: '相田を編集' })
     expect(within(form).getByLabelText('表示名')).toHaveValue('相田')
     expect(within(form).getByLabelText('ユーザーID（ログインID）')).toHaveValue('aida')
-    expect(within(form).getByText('aida@example.jp')).toBeInTheDocument()
+    expect(within(form).getByLabelText('メールアドレス（任意）')).toHaveValue('aida@example.jp')
     expect(within(form).getByRole('button', { name: 'パスワードを再発行' })).toBeInTheDocument()
     expect(within(form).getByRole('button', { name: '削除' })).toBeInTheDocument()
 
@@ -275,8 +275,7 @@ describe('AdminPage', () => {
     expect(screen.queryByRole('heading', { name: '監査ログ' })).not.toBeInTheDocument()
     expect(screen.getByText('時刻')).toBeInTheDocument()
     expect(screen.getByText('ユーザーを変更')).toBeInTheDocument()
-    expect(screen.getByText('OK')).toBeInTheDocument()
-    expect(screen.getByText('OK')).toHaveClass('status-badge')
+    expect(screen.getByText('成功した変更だけを記録して表示しています。ログイン、閲覧、断られた操作は含みません。')).toBeInTheDocument()
     await userEvent.click(screen.getByText('ユーザーを変更'))
     expect(screen.getByText('aida')).toBeInTheDocument()
     expect(screen.getByText('masaki')).toBeInTheDocument()

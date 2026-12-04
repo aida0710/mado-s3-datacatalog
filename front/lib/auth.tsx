@@ -24,6 +24,7 @@ function authPageFor({ config, session, onSessionChanged }: {
       <LoginPage
         config={config}
         sessionExpired={session.sessionExpired}
+        signedOut={session.signedOut}
         idpLogoutIncomplete={session.idpLogoutIncomplete}
         overlay={session.screenUser !== null}
         onLoggedIn={onSessionChanged}

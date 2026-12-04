@@ -19,11 +19,16 @@ export function AccessTokenFormDialog({ token, onSave, onCancel }: {
 }) {
   useLocale()
   const form = useAccessTokenForm({ token, onSave })
+  // Esc・閉じるボタン・キャンセルのどれで閉じても、入れたものを黙って捨てない。
+  const close = () => {
+    if (form.isDirty && !window.confirm(translate('accessTokens.discardChanges'))) return
+    onCancel()
+  }
   return (
     <Dialog title={translate(token ? 'accessTokens.edit' : 'accessTokens.create')} size="wide"
-      onClose={onCancel} closeLabel={translate('common.close')} dismissible={!form.busy}
+      onClose={close} closeLabel={translate('common.close')} dismissible={!form.busy}
       footer={<>
-        <button className="button" type="button" onClick={onCancel} disabled={form.busy}>{translate('common.cancel')}</button>
+        <button className="button" type="button" onClick={close} disabled={form.busy}>{translate('common.cancel')}</button>
         <button className="button primary" type="submit" form="access-token-form" disabled={form.busy}>
           {translate(form.busy ? 'common.loading' : token ? 'common.save' : 'accessTokens.issue')}
         </button>

@@ -166,6 +166,38 @@ describe('一階層のアクセストークン管理', () => {
     expect((await tokens.listTokens())[0].revision).toBe(1)
   })
 
+  it('監査の詳細には、変わった項目だけを前と後の値で残し、scopeやrevisionは残さない', async () => {
+    const issued = await issue({ permissions: ['capacity:read'], description: '' })
+    const id = issued.accessToken.id
+    expect((await request({ path: `/${id}`, method: 'PATCH', body: {
+      permissions: ['capacity:read', 'tags:read'], description: 'Capacity integration', expectedRevision: 1,
+    } })).status).toBe(200)
+    expect((await request({ path: `/${id}/regenerate`, method: 'POST', body: { expectedRevision: 2 } })).status).toBe(200)
+
+    const details = async (action: string) => (await pools.rw.query(
+      'SELECT details FROM audit_events WHERE action = $1 AND resource_id = $2', [action, id])).rows[0].details
+    expect(await details('access_token.create')).toEqual({
+      target: { displayName: 'ML Tracking' },
+      changes: [
+        { field: 'name', label: '名前', before: null, after: 'ML Tracking' },
+        { field: 'permissions', label: '許可する操作', before: null, after: ['capacity:read'] },
+        { field: 'connections', label: '許可する接続', before: null, after: ['*'] },
+        { field: 'status', label: '状態', before: null, after: 'active' },
+      ],
+    })
+    expect(await details('access_token.update')).toEqual({
+      target: { displayName: 'ML Tracking' },
+      changes: [
+        { field: 'description', label: '用途のメモ', before: null, after: 'Capacity integration' },
+        { field: 'permissions', label: '許可する操作', before: ['capacity:read'], after: ['capacity:read', 'tags:read'] },
+      ],
+    })
+    expect(await details('access_token.regenerate')).toEqual({
+      target: { displayName: 'ML Tracking' },
+      changes: [{ field: 'token', label: 'トークンの値', before: null, after: '再発行' }],
+    })
+  })
+
   it('同じ内容の再保存ではrevisionと監査を増やさず、接続の重複も吸収する', async () => {
     const issued = await issue()
     const response = await request({ path: `/${issued.accessToken.id}`, method: 'PATCH', body: {

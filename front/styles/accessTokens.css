@@ -40,6 +40,8 @@
   max-height: var(--connection-list-height); overflow: auto; margin-top: 8px;
 }
 .token-connections__option:hover { background: var(--surface); }
+/* 選んだ接続の要約。一覧が内側でスクロールしても、何を選んだかをここで確かめて外せる。 */
+.token-connections__selected { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: var(--font-size-sm); }
 @media (width < 640px) {
   .internal-permissions__row { grid-template-columns: 1fr; gap: 8px; }
   .internal-permissions__row label, .token-connections__option { min-height: var(--tap-target); }
@@ -49,3 +51,5 @@
   .access-token-grants { grid-column: 1 / -1; grid-row: 2; }
   .access-token-actions summary { min-width: var(--tap-target); min-height: var(--tap-target); justify-content: center; align-items: center; }
 }
+/* 無効にしたときの知らせ。「元に戻す」を文の横に置く。 */
+.access-token-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
