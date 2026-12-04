@@ -272,6 +272,9 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   const shownEntryCount = visibleDirs.length + visibleFiles.length
   // 1 ページ目から失敗して行が 1 つも無いとき。空の表と「1〜0 件目」は空のディレクトリに見えるので出さない。
   const failedWithoutRows = failure !== null && page === null
+  // 開いてすぐ失敗し、まだ何も入力していないとき。検索・絞り込みの帯は使い道が無く、空の一覧の一部に
+  // 見えるので出さず、エラーだけにする。入力した検索語や再帰検索で失敗したときは、戻せるよう帯を残す。
+  const showsOnlyFailure = failedWithoutRows && history.length === 1 && q === '' && !recursive && selectedTagIds.size === 0
   const emptyReason: EmptyListingReason | null = (() => {
     if (loading || page === null || shownEntryCount > 0) return null
     if (pageEntryCount > 0) return { kind: 'filteredByTag', hiddenCount: pageEntryCount }
@@ -284,7 +287,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
   return (
     <div className="storage-browser">
       {/* 一覧の上の帯: 検索 (前方一致)・再帰検索・タグの絞り込み。 */}
-      <div className="toolbar">
+      {!showsOnlyFailure && <div className="toolbar">
         <SearchBar
           q={q}
           recursive={recursive}
@@ -301,7 +304,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
             onClear={() => setSelectedTagIds(new Set())}
           />
         )}
-      </div>
+      </div>}
 
       {/* 進捗バー領域: 高さ 2px を常時確保しレイアウトシフトを避ける。
           再読み込み中は表示中の一覧の帯 (CacheBanner) が進み具合を出すので、ここでは出さない。 */}

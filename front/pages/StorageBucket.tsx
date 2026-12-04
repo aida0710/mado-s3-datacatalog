@@ -25,8 +25,9 @@ export default function StorageBucket({ connectionId }: Props) {
 
   // 一覧がこの場所を開けない失敗 (バケットが無い、キーが通らないなど) を返したら、README・検索・一覧を
   // まとめて 1 つの案内に置き換える。どれも同じ理由で失敗するので、同じ文を何度も並べない。
-  // 場所ごとに持ち、別の場所へ移ったら案内を消す。
+  // 場所ごとに持ち、別の場所へ移ったら案内を捨てる。残すと、元の場所へ戻ったときに取り直さず古い案内を出す。
   const [unavailable, setUnavailable] = useState<{ locationKey: string; failure: ListingFailure } | null>(null)
+  if (unavailable && unavailable.locationKey !== locationKey) setUnavailable(null)
   const locationFailure = unavailable?.locationKey === locationKey ? unavailable.failure : null
   const reportLocationUnavailable = useCallback(
     (failure: ListingFailure) => setUnavailable({ locationKey, failure }),

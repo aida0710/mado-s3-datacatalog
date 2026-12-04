@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@mado/design-system/http'
 import StorageBucket from './StorageBucket'
@@ -42,6 +42,8 @@ function renderBucket(path: string, { canManageConnections = true } = {}) {
   return render(
     <AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={[path]}>
+        {/* 見出しを差し替えているので、場所を移る導線をテストの側に置く。 */}
+        <nav><Link to="/storage/c1/gone/">gone へ</Link><Link to="/storage/c1/b2/">b2 へ</Link></nav>
         <Routes>
           <Route path="/storage/c1/:bucket/*" element={<StorageBucket connectionId="c1" />} />
         </Routes>
@@ -106,4 +108,39 @@ describe('StorageBucket - 場所を開けないとき', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('the storage denied this request (AccessDenied)')
     expect(screen.queryByRole('link', { name: '接続設定を開く' })).toBeNull()
   })
+
+  it('開けない場所から移って戻ると、前の案内を使い回さずに取り直す', async () => {
+    listMock.mockImplementation(async ({ bucket }: { bucket: string }) => {
+      if (bucket === 'gone') throw new ApiError({ status: 404, code: 'bucket_not_found', message: 'bucket not found' })
+      return { directories: [], files: [{ key: 'b2-file.txt', size: 1, lastModified: null }], nextCursor: null }
+    })
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/gone/')
+    await screen.findByRole('link', { name: 'バケット一覧へ' })
+
+    await user.click(screen.getByRole('link', { name: 'b2 へ' }))
+    expect(await screen.findByText('b2-file.txt')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'gone へ' }))
+
+    await screen.findByRole('link', { name: 'バケット一覧へ' })
+    expect(listMock.mock.calls.filter(([options]) => options.bucket === 'gone')).toHaveLength(2)
+  })
 })
+
+describe('StorageBucket - S3 が止まっているとき', () => {
+  it('開いてすぐ失敗すると、検索の帯を出さずにエラーと再試行だけを出し、再試行で戻す', async () => {
+    listMock
+      .mockRejectedValueOnce(new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }))
+      .mockResolvedValueOnce({ directories: ['voice/jp/'], files: [], nextCursor: null })
+    const user = userEvent.setup()
+    renderBucket('/storage/c1/b1/voice/')
+
+    const retryButton = await screen.findByRole('button', { name: '再試行' })
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: '再帰検索' })).toBeNull()
+    await user.click(retryButton)
+    expect(await screen.findByRole('link', { name: /jp\// })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toBeInTheDocument()
+  })
+})
+
