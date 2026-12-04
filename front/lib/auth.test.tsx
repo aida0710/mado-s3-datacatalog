@@ -252,6 +252,26 @@ describe('AuthGate — API の 401', () => {
     // 起動時の未ログインは「切れた」のではないので、理由は出さない。
     expect(screen.queryByText('セッションが切れました。もう一度ログインしてください。')).not.toBeInTheDocument()
   })
+
+  it('無効にされたアカウントで正しいパスワードを入れたら、パスワードの誤りではなく無効であることを API の文のまま出す', async () => {
+    stubServer({
+      '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
+      '/api/auth/me': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/auth/local/login': () => json(403, {
+        error: 'this account is disabled. Ask an administrator to enable it', code: 'account_disabled',
+      }),
+    })
+    const user = userEvent.setup()
+    renderGate()
+    await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })
+
+    await user.type(screen.getByLabelText('ユーザー名またはメールアドレス'), 'aida')
+    await user.type(screen.getByLabelText('パスワード'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: 'ログイン' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('this account is disabled. Ask an administrator to enable it')
+    expect(screen.queryByText('ログイン後の画面')).not.toBeInTheDocument()
+  })
 })
 
 describe('AuthGate — 編集中に session が切れたとき', () => {
