@@ -163,7 +163,6 @@ export const englishMessages = {
   "adminPage.saveReadme": "Save README",
   "adminPage.saveSharedNote": "Save Team note",
   "adminPage.searchUsers": "Search users",
-  "adminPage.serviceAccount": "Service account",
   "adminPage.serviceAccountOperations": "Service account operations",
   "adminPage.showMore": "Show more",
   "adminPage.shownOnlyOnce": "Shown only once",
@@ -879,6 +878,15 @@ export const englishMessages = {
   "accountProfileValidation.userIdDoesNotMatchTheRule": "Start with a letter or digit, and use only letters, digits, “_”, “.”, and “-”, up to 64 characters",
   "accountProfileValidation.enterASignature": "Enter a signature",
   "accountProfileForm.userIdRule": "Starts with a letter or digit; letters, digits, “_”, “.”, and “-”, up to 64 characters.",
+  "permissionNotice.viewOnly": "View only. Changes require the “{value0}” permission.",
+  "permissionNotice.required": "This requires the “{value0}” permission.",
+  "signatureSettings.permissions": "Permissions",
+  "signatureSettings.noRole": "None",
+  "signatureSettings.noPermissionToOpenAccess": "You don't have permission to open Access, so Account is shown instead.",
+  "connectionsPage.allowlist": "Allowlist",
+  "connectionsPage.compatibility": "Compatibility",
+  "connectionsPage.objectStorageConnections": "Object storage connections",
+  "common.noTagsYet": "No tags yet.",
 } satisfies Record<keyof typeof japaneseMessages, string>
 
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。

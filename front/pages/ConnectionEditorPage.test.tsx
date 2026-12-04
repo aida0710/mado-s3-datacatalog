@@ -5,19 +5,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
 import ConnectionEditorPage from './ConnectionEditorPage'
+import { SignedInAs } from '../tests/SignedInAs'
+import { type BuiltInRole } from '../tests/authAsRole'
 
 /** 一覧の代わり。戻ってきたときに受け取った知らせを見せる。 */
 function ConnectionsListStub() {
   return <p>list {JSON.stringify(useLocation().state)}</p>
 }
 
-function renderEditor() {
+function renderEditor({ role = 'admin', path = '/settings/connections/new' }: { role?: BuiltInRole; path?: string } = {}) {
   vi.spyOn(api, 'listConnectionAccessUsers').mockResolvedValue({ users: [] })
   const router = createMemoryRouter([
     { path: '/settings/connections', element: <ConnectionsListStub /> },
     { path: '/settings/connections/new', element: <ConnectionEditorPage /> },
-  ], { initialEntries: ['/settings/connections', '/settings/connections/new'], initialIndex: 1 })
-  render(<RouterProvider router={router} />)
+    { path: '/settings/connections/:connectionId', element: <ConnectionEditorPage /> },
+  ], { initialEntries: ['/settings/connections', path], initialIndex: 1 })
+  render(<SignedInAs role={role}><RouterProvider router={router} /></SignedInAs>)
   return router
 }
 
@@ -59,5 +62,16 @@ describe('ConnectionEditorPage', () => {
 
     expect(await screen.findByText('list {"kind":"created","connectionId":"new-id","name":"draft"}')).toBeInTheDocument()
     expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('接続を管理できないユーザーが URL を直に開くと、フォームを出さずに要る権限を知らせる', async () => {
+    const listConnections = vi.spyOn(api, 'listConnections').mockResolvedValue([])
+    renderEditor({ role: 'curator', path: '/settings/connections/connection-1' })
+
+    expect(screen.getByRole('status')).toHaveTextContent('この操作には「Connections: 管理」の権限が必要です。')
+    expect(screen.queryByRole('textbox', { name: '名前' })).not.toBeInTheDocument()
+    expect(listConnections).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('link', { name: '接続一覧へ戻る' }))
+    expect(await screen.findByText(/^list/)).toBeInTheDocument()
   })
 })

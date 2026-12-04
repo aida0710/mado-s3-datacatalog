@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../lib/auth-context'
 import { AUTH_FIXTURE } from '../lib/auth-fixture'
 import { SignatureSettings } from './SignatureSettings'
+import { authAsRole } from '../tests/authAsRole'
 
 // /api/auth/profileの応答。保存したアカウントを返す。
 function profileResponse(user: AuthContextValue['user']) {
@@ -12,9 +14,19 @@ function profileResponse(user: AuthContextValue['user']) {
 
 beforeEach(() => localStorage.clear())
 
+/** Account の画面を開く。state は前の画面から渡された location.state。 */
+function renderAccount(auth: AuthContextValue, state?: unknown) {
+  const router = createMemoryRouter([
+    { path: '/', element: <p>home</p> },
+    { path: '/settings/account', element: <SignatureSettings /> },
+  ], { initialEntries: [{ pathname: '/settings/account', state }] })
+  render(<AuthContext.Provider value={auth}><RouterProvider router={router} /></AuthContext.Provider>)
+  return router
+}
+
 describe('SignatureSettings', () => {
   it('アカウントの署名名が初期表示される', () => {
-    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount(AUTH_FIXTURE)
     expect(screen.getByLabelText('署名名')).toHaveValue('tanaka')
   })
 
@@ -22,7 +34,7 @@ describe('SignatureSettings', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(profileResponse(AUTH_FIXTURE.user))
     const reload = vi.fn()
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={{ ...AUTH_FIXTURE, reload }}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount({ ...AUTH_FIXTURE, reload })
     const input = screen.getByLabelText('署名名')
     fireEvent.change(input, { target: { value: '  sato  ' } })
     if (action === 'enter') await user.type(input, '{Enter}')
@@ -46,7 +58,7 @@ describe('SignatureSettings', () => {
     }
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(profileResponse(auth.user))
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={auth}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount(auth)
 
     const input = screen.getByLabelText('署名名')
     await user.clear(input)
@@ -71,18 +83,20 @@ describe('SignatureSettings', () => {
       reload: async () => {},
     }
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={auth}><SignatureSettings /></AuthContext.Provider>)
+    const router = renderAccount(auth)
 
     expect(screen.getByRole('heading', { name: 'アカウントと署名の管理' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'サインアウト' }))
     expect(logout).toHaveBeenCalledOnce()
+    // 次にこの端末でサインインした人が、前の人の Account を開いたままにならないよう、ホームへ移る。
+    expect(router.state.location.pathname).toBe('/')
   })
 
   it('空の欄は保存を押せるままにし、押したら理由を欄の下に出して送らない', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount(AUTH_FIXTURE)
     const displayName = screen.getByRole('textbox', { name: '表示名' })
     await user.clear(displayName)
 
@@ -97,7 +111,7 @@ describe('SignatureSettings', () => {
   it('ユーザーIDに使えない文字があれば、規則を欄の下に出して送らない', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount(AUTH_FIXTURE)
     const username = screen.getByRole('textbox', { name: 'ユーザーID（ログインID）' })
     expect(username).toHaveAccessibleDescription('英数字で始め、英数字と「_」「.」「-」を使って64文字以内。')
     expect(username).not.toHaveAttribute('pattern')
@@ -113,7 +127,7 @@ describe('SignatureSettings', () => {
   it('確認のパスワードが合わなければ、確認の欄の下に出し、プロフィールの側には出さない', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount(AUTH_FIXTURE)
     await user.click(screen.getByText('パスワードを変更'))
     await user.type(screen.getByLabelText('現在のパスワード'), 'current-password-1')
     await user.type(screen.getByLabelText(/^新しいパスワード（12文字以上）/), 'new-password-123')
@@ -133,7 +147,7 @@ describe('SignatureSettings', () => {
       { status: 400, headers: { 'Content-Type': 'application/json' } },
     ))
     const user = userEvent.setup()
-    render(<AuthContext.Provider value={AUTH_FIXTURE}><SignatureSettings /></AuthContext.Provider>)
+    renderAccount(AUTH_FIXTURE)
     await user.click(screen.getByText('パスワードを変更'))
     await user.type(screen.getByLabelText('現在のパスワード'), 'wrong-password-1')
     await user.type(screen.getByLabelText(/^新しいパスワード（12文字以上）/), 'new-password-123')
@@ -143,5 +157,20 @@ describe('SignatureSettings', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('current password is incorrect')
     expect(alert.closest('details')).not.toBeNull()
+  })
+
+  it('自分のロールと、そのロールでできることを出す', () => {
+    renderAccount(authAsRole('curator'))
+
+    const roles = screen.getByText('権限').closest('.account-roles') as HTMLElement
+    expect(roles).toHaveTextContent('Curator — 内容編集')
+    expect(roles).toHaveTextContent('閲覧に加え、README・タグなどを編集できます。')
+  })
+
+  it('Access を開けずに移ってきたら、その理由を出し、履歴からは知らせを外す', async () => {
+    const router = renderAccount(authAsRole('viewer'), { redirectedFrom: 'access' })
+
+    expect(screen.getByRole('status')).toHaveTextContent('Accessを開く権限がないため、Accountを表示しました。')
+    await waitFor(() => expect(router.state.location.state).toBeNull())
   })
 })

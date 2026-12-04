@@ -9,12 +9,14 @@ import { ConnectionDeleteConfirm } from '../components/ConnectionDeleteConfirm'
 import { DismissibleNotice } from '../components/DismissibleNotice'
 import { ImportExportButtons } from '../components/ImportExportButtons'
 import { ImportResultNotice } from '../components/ImportResultNotice'
+import { ViewOnlyNote } from '../components/PermissionNotice'
 import { SettingsSectionHeader } from '../components/SettingsSectionHeader'
 import { readConnectionSavedNotice } from '../lib/connectionSavedNotice'
 import { buildConnectionsExport, readConnectionsExportEntries } from '../lib/connectionsExportFile'
 import { planConnectionsImport, previewConnectionsImport, runConnectionsImport } from '../lib/connectionsImport'
 import { downloadJson, type ImportMode, type ImportResult } from '../lib/jsonFile'
 import { invalidateCapabilitiesCache } from '../lib/useCapabilities'
+import { useHasPermission } from '../lib/useHasPermission'
 import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -75,6 +77,10 @@ export default function ConnectionsPage() {
   const [state, dispatch] = useReducer(reducer, initial)
   const { connections, loading, error, deleting } = state
   const isNarrow = useMediaQuery(narrowerThan('md'))
+  // 接続の追加・編集・デフォルトの切り替え・取り込みは connections:manage、削除は connections:delete (API の検査と同じ)。
+  // 書き出しも管理する人だけに出す。管理できない人の一覧には許可したユーザーが入らないので、書き出しが欠けるため。
+  const canManage = useHasPermission('connections:manage')
+  const canDelete = useHasPermission('connections:delete')
   const location = useLocation()
   const navigate = useNavigate()
   // 編集の画面で保存して戻ってきたら、画面の移動に載ってきた知らせを出す。
@@ -153,14 +159,17 @@ export default function ConnectionsPage() {
             {connection.isDefault && (
               <span className="status-badge status-accent">{translate('connectionsPage.default')}</span>
             )}
-            {connection.visibility.mode === 'whitelist' && (
+            {/* 許可したユーザーは管理する人にだけ返るので、ほかの人には人数を出さない (0人と読めてしまう)。 */}
+            {connection.visibility.mode === 'whitelist' && (canManage ? (
               <span
                 className="status-badge status-neutral"
                 title={translate('connectionsPage.usersAllowed', { value0: connection.visibility.allowedUsers.length })}
               >
                 {translate('connectionsPage.allowlistCount', { value0: connection.visibility.allowedUsers.length })}
               </span>
-            )}
+            ) : (
+              <span className="status-badge status-neutral">{translate('connectionsPage.allowlist')}</span>
+            ))}
           </span>
           {/* 制限がかかっている接続は一覧から分かるようにする
               (編集画面を開かないと分からないと、事故の原因になる)。 */}
@@ -188,12 +197,13 @@ export default function ConnectionsPage() {
     },
     {
       key: 'other',
-      header: translate('connectionsPage.accessKeyAndCompatibility'),
+      header: canManage ? translate('connectionsPage.accessKeyAndCompatibility') : translate('connectionsPage.compatibility'),
       primary: false,
       className: 'mono muted',
       // 項目の途中 (list-v2 のハイフンなど) では折り返さず、項目の間で折り返す。
+      // アクセスキーは伏せ字でも、鍵を扱う人 (管理する人) にだけ出す。
       render: connection => [
-        translate('connectionsPage.maskedAccessKey', { value0: connection.accessKeyIdMasked }),
+        canManage ? translate('connectionsPage.maskedAccessKey', { value0: connection.accessKeyIdMasked }) : null,
         connection.forcePathStyle ? 'path-style' : null,
         `list-${connection.listObjectsVersion}`,
       ].filter(item => item !== null).map((item, index) => (
@@ -211,8 +221,10 @@ export default function ConnectionsPage() {
       render: connection => (
         <span className="row-actions__buttons">
           <Link className="button small" to={`/storage/${encodeURIComponent(connection.id)}/`}>{translate('common.open')}</Link>
-          <Link className="button small" to={`/settings/connections/${encodeURIComponent(connection.id)}`}>{translate('common.edit')}</Link>
-          {connection.isDefault ? (
+          {canManage && (
+            <Link className="button small" to={`/settings/connections/${encodeURIComponent(connection.id)}`}>{translate('common.edit')}</Link>
+          )}
+          {canManage && (connection.isDefault ? (
             <button
               type="button"
               className="button small"
@@ -227,13 +239,15 @@ export default function ConnectionsPage() {
               title={translate('connectionsPage.makeThisTheConnectionStorageOpens')}
             >
               {translate('connectionsPage.setAsDefault')}</button>
+          ))}
+          {canDelete && (
+            <button
+              type="button"
+              className="button small danger"
+              onClick={() => dispatch({ type: 'openDelete', connection })}
+            >
+              {translate('common.delete')}</button>
           )}
-          <button
-            type="button"
-            className="button small danger"
-            onClick={() => dispatch({ type: 'openDelete', connection })}
-          >
-            {translate('common.delete')}</button>
         </span>
       ),
     },
@@ -245,8 +259,8 @@ export default function ConnectionsPage() {
   return (
     <section>
       <SettingsSectionHeader
-        title={translate('connectionsPage.manageObjectStorageConnections')}
-        actions={
+        title={canManage ? translate('connectionsPage.manageObjectStorageConnections') : translate('connectionsPage.objectStorageConnections')}
+        actions={canManage && (
           <>
             <ImportExportButtons
               what={translate('common.connection')}
@@ -261,9 +275,10 @@ export default function ConnectionsPage() {
               <Plus size={14} aria-hidden="true" />
               {translate('common.add')}</Link>
           </>
-        }
+        )}
       />
 
+      {!canManage && <ViewOnlyNote permission="connections:manage" />}
       <p className="muted connections-default-note">{translate('connectionsPage.defaultConnectionNote')}</p>
       {notice && (
         <DismissibleNotice tone="success" onDismiss={() => setNotice(null)}>{notice}</DismissibleNotice>
@@ -275,12 +290,16 @@ export default function ConnectionsPage() {
       {!loading && connections.length === 0 && (
         <div className="empty-state">
           <h3>{translate('connectionsPage.noConnectionsYet')}</h3>
-          <p>
-            <TranslatedMessage message="connectionsPage.connectionsAvailableAt" values={{ value0: <code>/storage/&lt;id&gt;/</code> }} /><br />
-            {translate('connectionsPage.registerTheEndpointRegionAndAccessKeyTogether')}</p>
-          <Link className="button primary" to="/settings/connections/new">
-            <Plus size={15} aria-hidden="true" />
-            {translate('connectionsPage.addYourFirstConnection')}</Link>
+          {canManage && (
+            <>
+              <p>
+                <TranslatedMessage message="connectionsPage.connectionsAvailableAt" values={{ value0: <code>/storage/&lt;id&gt;/</code> }} /><br />
+                {translate('connectionsPage.registerTheEndpointRegionAndAccessKeyTogether')}</p>
+              <Link className="button primary" to="/settings/connections/new">
+                <Plus size={15} aria-hidden="true" />
+                {translate('connectionsPage.addYourFirstConnection')}</Link>
+            </>
+          )}
         </div>
       )}
 

@@ -18,6 +18,12 @@
   max-width: 760px;
 }
 
+/* 権限が無いので操作を出していないことを、見出しの下に一行で添える (PermissionNotice の ViewOnlyNote)。 */
+.view-only-note {
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
+}
+
 /* ── インポート・エクスポート (見出しの右に置く) ─────────────────── */
 .import-export {
   display: flex;
@@ -345,6 +351,24 @@ td.row-actions .row-actions__buttons {
 .readonly-field > strong {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+/* 自分の権限。ロールごとに名前と、そのロールでできることを並べる。 */
+.account-roles {
+  max-width: 480px;
+}
+.account-roles__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-roles__list li {
+  display: grid;
+  gap: 2px;
+}
+.account-roles__list strong {
+  font-weight: 500;
 }
 .form-submit-row {
   display: flex;

@@ -2,28 +2,24 @@ import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixture
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AuthContext, type AuthContextValue } from '../lib/auth-context'
+import { AuthContext } from '../lib/auth-context'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import SettingsPage from './SettingsPage'
+import { SignedInAs } from '../tests/SignedInAs'
+import { authAsRole, type BuiltInRole } from '../tests/authAsRole'
 
 afterEach(() => vi.restoreAllMocks())
 
 /** 接続の編集の画面は、離れる前の確認に useBlocker を使うので data router の中で開く。 */
-function renderInDataRouter(path: string) {
+function renderInDataRouter(path: string, role: BuiltInRole = 'admin') {
   const router = createMemoryRouter([{ path: '/settings/*', element: <SettingsPage /> }], { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
+  render(<SignedInAs role={role}><RouterProvider router={router} /></SignedInAs>)
+  return router
 }
 
 describe('SettingsPage', () => {
-  const auth: AuthContextValue = {
-    user: {
-      id: 'admin', username: 'admin', email: null, displayName: 'Admin', signatureName: 'Admin',
-      roles: ['admin'], permissions: ['users:manage', 'service_accounts:manage', 'audit:read'],
-      mustChangePassword: false, authMethods: ['local'],
-    },
-    logout: async () => {}, reload: async () => {},
-  }
+  const auth = authAsRole('admin')
 
   it('設定領域を専用ページのナビゲーションに分ける', () => {
     render(
@@ -79,5 +75,30 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('heading', { name: '接続を編集' })).toBeInTheDocument()
     expect(screen.getByDisplayValue('production')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('接続を管理できるユーザーが Settings を開くと Connections を出す', async () => {
+    vi.spyOn(api, 'listConnections').mockResolvedValue([])
+    const router = renderInDataRouter('/settings')
+
+    await screen.findByRole('heading', { name: 'オブジェクトストレージ接続先の管理' })
+    expect(router.state.location.pathname).toBe('/settings/connections')
+  })
+
+  it.each<BuiltInRole>(['viewer', 'curator', 'operator'])('接続を管理できない %s が Settings を開くと Account を出す', role => {
+    const listConnections = vi.spyOn(api, 'listConnections').mockResolvedValue([])
+    const router = renderInDataRouter('/settings', role)
+
+    expect(router.state.location.pathname).toBe('/settings/account')
+    expect(screen.getByLabelText('署名名')).toBeInTheDocument()
+    expect(listConnections).not.toHaveBeenCalled()
+  })
+
+  it('Access の項目を開けないユーザーには、ナビゲーションに Access を出さない', () => {
+    renderInDataRouter('/settings/account', 'curator')
+
+    const nav = screen.getByRole('navigation', { name: 'Settings' })
+    expect(nav).toHaveTextContent('Connections')
+    expect(nav).not.toHaveTextContent('Access')
   })
 })

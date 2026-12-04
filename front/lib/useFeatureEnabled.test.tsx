@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api/client'
 import { FeatureSettings } from '../components/FeatureSettings'
 import { announceTagsEnabled, useTagsEnabled } from './useFeatureEnabled'
+import { SignedInAs } from '../tests/SignedInAs'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -15,7 +16,7 @@ describe('useTagsEnabled', () => {
   it('同じ画面で「タグを表示する」を切ると、画面を移らなくてもタグの管理がすぐ消える', async () => {
     vi.spyOn(api, 'settings').mockResolvedValue({})
     vi.spyOn(api, 'putSetting').mockResolvedValue(undefined)
-    render(<><TagsSection /><FeatureSettings /></>)
+    render(<SignedInAs role="admin"><TagsSection /><FeatureSettings /></SignedInAs>)
     expect(await screen.findByText('タグの管理')).toBeInTheDocument()
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'タグを表示する' }))
@@ -25,7 +26,7 @@ describe('useTagsEnabled', () => {
   it('保存に失敗して戻したら、タグの管理も出し直す', async () => {
     vi.spyOn(api, 'settings').mockResolvedValue({})
     vi.spyOn(api, 'putSetting').mockRejectedValue(new Error('boom'))
-    render(<><TagsSection /><FeatureSettings /></>)
+    render(<SignedInAs role="admin"><TagsSection /><FeatureSettings /></SignedInAs>)
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'タグを表示する' }))
     await screen.findByText('boom')

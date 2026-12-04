@@ -5,7 +5,8 @@ import { FeatureSettings } from '../components/FeatureSettings'
 import { SignatureSettings } from '../components/SignatureSettings'
 import { TagsSettings } from '../components/TagsSettings'
 import { useTagsEnabled } from '../lib/useFeatureEnabled'
-import { useAuth } from '../lib/auth-context'
+import { useAccessSections } from '../lib/useAccessSections'
+import { useHasPermission } from '../lib/useHasPermission'
 import ConnectionEditorPage from './ConnectionEditorPage'
 import ConnectionsPage from './ConnectionsPage'
 import NotFoundPage from './NotFoundPage'
@@ -24,12 +25,9 @@ const NAV_ITEMS = [
 // 選択中の見た目は NavLink が付ける aria-current="page" で共通の .tab が受け持つ。
 function SettingsNav() {
   useLocale()
-  const { user } = useAuth()
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
-  const canAccess = user?.permissions.some(permission =>
-    permission === 'users:manage' || permission === 'service_accounts:manage' || permission === 'audit:read'
-  ) ?? false
+  const canAccess = useAccessSections().hasAny
 
   // 狭い画面でタブが横にはみ出すときは、選んでいるタブが見えるところまでタブの列を送る。
   // scrollIntoView はページごと動かすことがあるので、タブの列の scrollLeft だけを変える。
@@ -69,6 +67,8 @@ function FeaturesPage() {
 
 export default function SettingsPage() {
   useLocale()
+  // 接続を管理できない人には、操作できない接続の一覧ではなく、自分の Account を最初に見せる。
+  const canManageConnections = useHasPermission('connections:manage')
   return (
     <div className="settings-page">
       <header className="page-header">
@@ -76,7 +76,7 @@ export default function SettingsPage() {
       </header>
       <SettingsNav />
       <Routes>
-        <Route index element={<Navigate to="connections" replace />} />
+        <Route index element={<Navigate to={canManageConnections ? 'connections' : 'account'} replace />} />
         <Route path="account" element={<SignatureSettings />} />
         <Route path="connections" element={<ConnectionsPage />} />
         <Route path="connections/new" element={<ConnectionEditorPage />} />
