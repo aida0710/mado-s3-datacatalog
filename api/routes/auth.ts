@@ -18,10 +18,9 @@ import { oidcTransactionCookieName, sessionCookieName } from '../lib/auth-types.
 import { getSessionPrincipal } from '../lib/rbac.js'
 import { requestMetadata } from '../lib/request-metadata.js'
 import { auditActivity, markAuditChangeCommitted, writeDedicatedAudit } from '../lib/audit-activity.js'
-import {
-  PASSWORD_MAX_BYTES, hashPassword, isAcceptablePasswordLength, passwordNeedsRehash, verifyPassword,
-} from '../lib/password.js'
-import { apiError } from '../lib/api-error.js'
+import { PASSWORD_MAX_BYTES, hashPassword, passwordNeedsRehash, verifyPassword } from '../lib/password.js'
+import { apiError, invalidRequest } from '../lib/api-error.js'
+import { DisplayName, NewPassword, SignatureName, Username } from '../lib/user-field-schemas.js'
 
 // 送信元 IP ごとの試行回数の上限。人が打ち直すには十分で、総当たりには遅い回数にする。
 const LOCAL_LOGIN_LIMIT = { attempts: 30, windowMs: 60_000 }
@@ -80,12 +79,12 @@ export const LocalLoginBody = z.object({
 
 export const ChangePasswordBody = z.object({
   currentPassword: EnteredPassword,
-  newPassword: z.string().refine(password => isAcceptablePasswordLength(password)),
+  newPassword: NewPassword,
 })
 export const ProfileBody = z.object({
-  signatureName: z.string().trim().min(1).max(128),
-  displayName: z.string().trim().min(1).max(128).optional(),
-  username: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/).optional(),
+  signatureName: SignatureName,
+  displayName: DisplayName.optional(),
+  username: Username.optional(),
 })
 
 function publicUser(user: {
@@ -160,8 +159,13 @@ export function mountAuthRoutes(app: Hono, deps: AuthRouteDeps): void {
     const checked = await limiter.passwordCheck(async () =>
       verifyPassword(credential?.passwordHash ?? await dummyHash, parsed.data.password))
     if (!checked.accepted) return passwordCheckBusy(c)
-    if (!credential || credential.status !== 'active' || !checked.value) {
+    if (!credential || !checked.value) {
       return c.json(apiError('invalid_credentials', 'invalid identifier or password'), 401)
+    }
+    // 無効にされたことは、正しいパスワードを入れた人にだけ伝える。パスワードを知らない人には
+    // 上と同じ応答を返すので、アカウントの有無や状態を外から確かめる手がかりにはならない。
+    if (credential.status !== 'active') {
+      return c.json(apiError('account_disabled', 'this account is disabled. Ask an administrator to enable it'), 403)
     }
 
     // 検証の間にパスワードが変わっていたら、古いパスワードで session を作らない。
@@ -302,7 +306,7 @@ export function mountAuthRoutes(app: Hono, deps: AuthRouteDeps): void {
     const principal = getSessionPrincipal(c)
     if (!principal) return c.json(apiError('authentication_required', 'unauthorized'), 401)
     const parsed = ProfileBody.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json(apiError('invalid_request', 'invalid profile'), 400)
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
     let result
     try {
       result = await deps.users.updateProfile(principal.user.id, {
@@ -370,7 +374,7 @@ export function mountAuthRoutes(app: Hono, deps: AuthRouteDeps): void {
     const principal = getSessionPrincipal(c)
     if (!principal) return c.json(apiError('authentication_required', 'unauthorized'), 401)
     const parsed = ChangePasswordBody.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json(apiError('invalid_request', 'invalid password'), 400)
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
     const userId = principal.user.id
     if (!limiter.consume(`change-password:user:${userId}`, CHANGE_PASSWORD_LIMIT.attempts, CHANGE_PASSWORD_LIMIT.windowMs)) {
       return tooManyAttempts(c, CHANGE_PASSWORD_LIMIT, 'too many password change attempts')
