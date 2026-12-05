@@ -1,6 +1,7 @@
 import { Plus, RefreshCw } from 'lucide-react'
 import { ErrorNotice, LoadingMessage } from '@mado/design-system/react'
 import { useAccessTokens } from '../lib/useAccessTokens'
+import { moveKeyboardFocusPast } from '../lib/moveKeyboardFocusPast'
 import { useConnectionNames } from '../lib/useConnectionNames'
 import { AccessTokenRow } from '../components/AccessTokenRow'
 import { AccessTokenFormDialog } from '../components/AccessTokenFormDialog'
@@ -33,7 +34,9 @@ export default function AccessTokensPage() {
         <span>{manager.notice.message}</span>
         {manager.notice.reenable && (
           <button type="button" className="button small" disabled={manager.pendingId !== null}
-            onClick={() => void manager.reenable(manager.notice!.reenable!)}>{translate('common.undo')}</button>
+            onClick={click => { moveKeyboardFocusPast(click.currentTarget, click); void manager.reenable(manager.notice!.reenable!) }}>
+            {translate('common.undo')}
+          </button>
         )}
       </p>}
       <ErrorNotice message={manager.error && localizeMessage(manager.error)} />

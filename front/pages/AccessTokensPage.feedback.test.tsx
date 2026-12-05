@@ -68,8 +68,11 @@ describe('Access Tokens の一覧と操作の結果', () => {
     expect(within(list).getByRole('checkbox', { name: /Research storage/ })).toBeChecked()
     expect(within(list).getByRole('checkbox', { name: /Archive storage/ })).not.toBeChecked()
     const selected = within(dialog).getByRole('group', { name: '選択中' })
-    await user.click(within(selected).getByRole('button', { name: 'Research storageの選択を外す' }))
+    // キーボードで札を外すと、押した札が消えてもフォーカスは body に落とさず、すぐ後ろの検索欄へ移す。
+    within(selected).getByRole('button', { name: 'Research storageの選択を外す' }).focus()
+    await user.keyboard('{Enter}')
     expect(within(dialog).queryByRole('group', { name: '選択中' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('searchbox', { name: '接続を検索' })).toHaveFocus()
     expect(within(list).queryByRole('checkbox', { name: /Research storage/ })).not.toBeInTheDocument()
   })
 

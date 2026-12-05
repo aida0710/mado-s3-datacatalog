@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { CopyButton } from './CopyButton'
+import { moveKeyboardFocusPast } from '../lib/moveKeyboardFocusPast'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -18,7 +19,8 @@ export function SecretNotice({ secret, note, onClose }: {
       <code>{secret.value}</code>
       <span className="secret-notice__actions">
         <CopyButton value={secret.value} label={translate('adminPage.copy')} />
-        <button type="button" className="button small" onClick={onClose}>{translate('common.close')}</button>
+        <button type="button" className="button small"
+          onClick={click => { if (notice.current) moveKeyboardFocusPast(notice.current, click); onClose() }}>{translate('common.close')}</button>
       </span>
     </div>
   )

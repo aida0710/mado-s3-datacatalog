@@ -1,5 +1,6 @@
 import { ErrorNotice } from '@mado/design-system/react'
 import { X } from 'lucide-react'
+import { moveKeyboardFocusPast } from '../lib/moveKeyboardFocusPast'
 import { useTokenConnectionSelection } from '../lib/useTokenConnectionSelection'
 import { translate } from '../i18n/translate'
 import { useLocale } from '../i18n/useLocale'
@@ -22,7 +23,8 @@ export function TokenConnectionSelector({ selected, onChange, disabled }: {
       <div className="token-connections__selected" role="group" aria-label={translate('accessTokens.selectedConnections')}>
         <span className="muted">{translate('accessTokens.selectedConnections')}:</span>
         {selection.selectedChoices.map(connection => (
-          <button type="button" className="button small" key={connection.id} onClick={() => selection.toggle(connection.id)}
+          <button type="button" className="button small" key={connection.id}
+            onClick={click => { moveKeyboardFocusPast(click.currentTarget, click); selection.toggle(connection.id) }}
             aria-label={translate('accessTokens.removeConnection', { value0: connection.name })}>
             {connection.name}<X size={14} aria-hidden="true" />
           </button>
