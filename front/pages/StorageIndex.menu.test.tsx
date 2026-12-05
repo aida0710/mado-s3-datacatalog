@@ -39,7 +39,7 @@ const connection: Connection = {
   pricing: PRICING_FIXTURE,
 }
 
-function mountWithOneBucket({ role = 'curator' }: { role?: BuiltInRole } = {}) {
+function mountWithOneBucket({ role = 'curator', connectionValue = connection }: { role?: BuiltInRole; connectionValue?: Connection } = {}) {
   vi.spyOn(api, 'buckets').mockResolvedValue({ buckets: [{ name: 'bkt-1', creationDate: null }], cache: STORAGE_CACHE_FIXTURE })
   vi.spyOn(api, 'favorites').mockResolvedValue([])
   vi.spyOn(api, 'tags').mockResolvedValue([])
@@ -51,7 +51,7 @@ function mountWithOneBucket({ role = 'curator' }: { role?: BuiltInRole } = {}) {
   return render(
     <MemoryRouter>
       <SignedInAs role={role}>
-        <ConnectionContext.Provider value={connection}>
+        <ConnectionContext.Provider value={connectionValue}>
           <StorageIndex connectionId="c1" />
         </ConnectionContext.Provider>
       </SignedInAs>
@@ -64,6 +64,17 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     const link = await screen.findByRole('link', { name: 'バケット容量メトリクスを見る' })
     expect(link).toHaveAttribute('href', '/?view=capacity')
+  })
+
+  // 判断は容量メトリクスの画面の帯と同じ。配下の走査を止めた接続も、メトリクス集計だけを止めた接続も出さない。
+  it.each([
+    ['配下の走査', { scanEnabled: false }],
+    ['メトリクス集計', { capacityMetricsEnabled: false }],
+  ])('接続が%sを許可していないと、容量メトリクスへの導線を出さない', async (_name, settings) => {
+    mountWithOneBucket({ connectionValue: { ...connection, ...settings } })
+    await screen.findByText('bkt-1')
+
+    expect(screen.queryByRole('link', { name: 'バケット容量メトリクスを見る' })).toBeNull()
   })
 
   it('タグを付ける操作と URL コピーを 1 つのメニューにまとめて出す', async () => {

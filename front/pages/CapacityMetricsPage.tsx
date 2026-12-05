@@ -2,8 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
-import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
+import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
+import { capacityMeasuringNotAllowedReason } from '../lib/capacityMeasuringNotAllowedReason'
 import { useHasPermission } from '../lib/useHasPermission'
 import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
@@ -19,13 +20,6 @@ const CapacityHistoryChart = lazy(() => import('../components/storage/CapacityHi
 const DAYS = [7, 30, 90, ALL_TIME_DAYS] as const
 
 type CapacityTracking = CapacityOverview['tracking']
-
-/** この接続で容量を計測できない理由。計測できれば null。メトリクス集計は配下の走査を使うので、走査の許可を先に見る。 */
-function measuringNotAllowedReason(connection: Pick<Connection, 'scanEnabled' | 'capacityMetricsEnabled'>): string | null {
-  if (!connection.scanEnabled) return translate('common.directoryScansAreNotAllowed')
-  if (connection.capacityMetricsEnabled === false) return translate('capacityMetricsPage.capacityScansAreNotAllowed')
-  return null
-}
 
 export default function CapacityMetricsPage({ connectionId }: { connectionId: string }) {
   useLocale()
@@ -45,7 +39,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   const canManageConnections = useHasPermission('connections:manage')
   // 「今すぐ全バケットを計測」の API (POST /storage/:id/capacity/scan) が求める権限。
   const canMeasureCapacity = useHasPermission('capacity:operate')
-  const measuringNotAllowed = measuringNotAllowedReason(connection)
+  const measuringNotAllowed = capacityMeasuringNotAllowedReason(connection)
 
   const refresh = useCallback(async () => {
     setLoading(true)

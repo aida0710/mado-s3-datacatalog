@@ -759,7 +759,7 @@ export const japaneseMessages = {
   "signatureSettings.signingOut": "サインアウト中…",
   "storageBrowser.loading": "読み込み中",
   "storageLocationUnavailable.backToBuckets": "バケット一覧へ",
-  "storageBucket.viewBucketCapacityMetrics": "バケットの容量メトリクスを見る",
+  "storageBucket.viewBucketCapacityMetrics": "バケット容量メトリクスを見る",
   "storageIndex.addToBucketsInUse": "現在使っているバケットに追加",
   "storageIndex.buckets": "バケット",
   "storageIndex.bucketsInUse": "現在使っているバケット",

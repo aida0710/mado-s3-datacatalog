@@ -10,7 +10,7 @@ description: Bucket capacity trends, breakdowns by directory, directory summarie
 
 ## Open a bucket's trend and breakdown
 
-In Storage, open the bucket list and click **View bucket capacity metrics** below the search boxes. At the top level of a bucket, the link of the same name opens the page and scrolls to that bucket's card. The **Time range** is 90 days by default. The chart's horizontal axis covers the whole selected range, and gaps in measurement are joined with dotted lines.
+In Storage, open the bucket list and click **View bucket capacity metrics** below the search boxes. At the top level of a bucket, the link of the same name opens the page and scrolls to that bucket's card. If the connection does not allow directory scans or bucket capacity scans, neither link is shown. The **Time range** is 90 days by default. The chart's horizontal axis covers the whole selected range, and gaps in measurement are joined with dotted lines.
 
 Below the title, the totals of capacity and object count for all buckets are shown. For a connection whose capacity is set in the connection settings, the limit and usage percentage are added, and the value turns to a warning color when it exceeds the limit. The scheduled measurement line shows the interval and the times of the next and last runs. If scheduled measurement keeps failing, the number of consecutive failures and the reason are shown.
 
