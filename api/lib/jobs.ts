@@ -67,8 +67,12 @@ export interface JobStore {
   get(id: number): Promise<JobRow | null>
   latestDone(kind: string, dedupKey: string): Promise<JobRow | null>
   /** 実行中 (queued/running) があればそれを、無ければ最後に成功したジョブを返す。
-   *  リロードで jobId を失った UI が実行中のジョブへ再接続するために使う。 */
+   *  単価表の取得の状態を返すのに使う (失敗は latestAny で別に返す)。 */
   activeOrLatest(kind: string, dedupKey: string): Promise<JobRow | null>
+  /** 実行中 (queued/running) があればそれを、無ければ最後に終わった成功 (done) か失敗 (error) を返す。
+   *  中止 (canceled) は利用者が止めただけなので結果として扱わず、その前の成功か失敗を返す。
+   *  /jobs/latest が使う。リロードで jobId を失った画面が、実行中のジョブへ戻ったり、失敗の理由を出したりするため。 */
+  activeOrLatestOutcome(kind: string, dedupKey: string): Promise<JobRow | null>
   /** status を問わず最後に投入されたジョブ。**失敗も拾う**。
    *  自動再投入の間隔を決めるのに使う (失敗し続ける処理を無限に投げ直さない)。 */
   latestAny(kind: string, dedupKey: string): Promise<JobRow | null>
@@ -152,6 +156,18 @@ export function createJobStore(pools: Pools): JobStore {
         `SELECT ${COLUMNS} FROM jobs
           WHERE kind = $1 AND dedup_key = $2
             AND status IN ('queued','running','done')
+          ORDER BY (status IN ('queued','running')) DESC, finished_at DESC NULLS LAST
+          LIMIT 1`,
+        [kind, dedupKey],
+      )
+      return r.rows[0] ? toRow(r.rows[0]) : null
+    },
+
+    async activeOrLatestOutcome(kind, dedupKey) {
+      const r = await pools.ro.query<DbJobRow>(
+        `SELECT ${COLUMNS} FROM jobs
+          WHERE kind = $1 AND dedup_key = $2
+            AND status IN ('queued','running','done','error')
           ORDER BY (status IN ('queued','running')) DESC, finished_at DESC NULLS LAST
           LIMIT 1`,
         [kind, dedupKey],
