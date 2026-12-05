@@ -881,6 +881,7 @@ export const japaneseMessages = {
   "accountProfileValidation.enterASignature": "署名を入力してください",
   "accountProfileForm.userIdRule": "英数字で始め、英数字と「_」「.」「-」を使って64文字以内。",
   "connectionRestrictionsNotice.downloads": "ダウンロード",
+  "connectionRestrictionsNotice.disabledOperations": "この接続では{value0}が無効です。",
   "connectionSettingsLink.openConnectionSettings": "接続設定を開く",
   "permissionNotice.viewOnly": "表示のみです。変更には「{value0}」の権限が必要です。",
   "permissionNotice.required": "この操作には「{value0}」の権限が必要です。",

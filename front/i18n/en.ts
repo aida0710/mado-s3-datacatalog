@@ -882,6 +882,7 @@ export const englishMessages = {
   "accountProfileValidation.enterASignature": "Enter a signature",
   "accountProfileForm.userIdRule": "Starts with a letter or digit; letters, digits, “_”, “.”, and “-”, up to 64 characters.",
   "connectionRestrictionsNotice.downloads": "downloads",
+  "connectionRestrictionsNotice.disabledOperations": "Disabled for this connection: {value0}.",
   "connectionSettingsLink.openConnectionSettings": "Open connection settings",
   "permissionNotice.viewOnly": "View only. Changes require the “{value0}” permission.",
   "permissionNotice.required": "This requires the “{value0}” permission.",
