@@ -302,7 +302,6 @@ export const englishMessages = {
   "common.download2": "Download",
   "common.edit": "Edit",
   "common.editReadme": "Edit README",
-  "common.editTags": "Edit tags",
   "common.editingIsDisabledUntilTheContentLoadsTo": "Editing is disabled until the content loads, to avoid overwriting existing text.",
   "common.emailAddress": "Email address",
   "common.enterAName": "Enter a name",

@@ -300,7 +300,6 @@ export const japaneseMessages = {
   "common.download2": "ダウンロード",
   "common.edit": "編集",
   "common.editReadme": "READMEを編集",
-  "common.editTags": "タグを編集",
   "common.editingIsDisabledUntilTheContentLoadsTo": "既存の本文を上書きしないよう、読み込めるまで編集できません。",
   "common.emailAddress": "メールアドレス",
   "common.enterAName": "名前を入力してください",

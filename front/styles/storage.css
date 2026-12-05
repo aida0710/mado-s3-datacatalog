@@ -1019,6 +1019,21 @@ tr.est-detail:hover > td {
 .bucket-row {
   cursor: pointer;
 }
+/* 行は ↑↓ で移る止まり先 (ディレクトリの一覧と同じ)。今の行に枠を出す。名前の欄は、リンクの押せる範囲を
+   広げるために position: relative で、行の outline の上に描かれて枠が切れる。そこで枠は欄ごとの内側の影で描く。 */
+.bucket-row:focus-visible {
+  outline: none;
+}
+.bucket-row:focus-visible > td {
+  --bucket-row-focus-edges: inset 0 2px var(--accent), inset 0 -2px var(--accent);
+  box-shadow: var(--bucket-row-focus-edges);
+}
+.bucket-row:focus-visible > td:first-child {
+  box-shadow: inset 2px 0 var(--accent), var(--bucket-row-focus-edges);
+}
+.bucket-row:focus-visible > td:last-child {
+  box-shadow: inset -2px 0 var(--accent), var(--bucket-row-focus-edges);
+}
 .bucket-use {
   display: inline-flex;
   align-items: center;

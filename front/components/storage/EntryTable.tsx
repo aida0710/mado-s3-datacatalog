@@ -7,11 +7,11 @@ import { fmtSize } from '../../lib/format'
 import { focusPreviewHeading, PREVIEW_DRAWER_ID } from '../../lib/previewFocus'
 import { isRowActivation } from '../../lib/rowClick'
 import { useIsCompact } from '../../lib/useIsCompact'
+import { isOwnRowKey, useTableRowNavigation, type RowNavigationProps } from '../../lib/useTableRowNavigation'
 import { CopyMenu } from '../CopyMenu'
 import { EntryLabel } from './EntryLabel'
 import { EntryTagPicker } from './EntryTagPicker'
 import { useDirectoryEntryActions, useFileEntryActions, type EntryTagProps } from './useEntryActions'
-import { useEntryRowNavigation } from './useEntryRowNavigation'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
@@ -22,7 +22,7 @@ import { translate } from '../../i18n/translate'
 // 640px 未満は列を Name と操作だけにし、サイズ・更新日は名前の下の 1 行に回す。
 //
 // キーボードでは表全体が 1 つの Tab の止まり先で、↑↓ Home End で行を移り、Enter で開く
-// (useEntryRowNavigation)。Tab で止まるのは今の行と、その行の「⋯」だけ。
+// (useTableRowNavigation)。Tab で止まるのは今の行と、その行の「⋯」だけ。
 
 export interface SelectFileOptions {
   /** 履歴を積まずに今の項目を置き換える。↑↓ や前後のボタンで隣のファイルへ移るとき。 */
@@ -37,15 +37,7 @@ interface RowLayout {
   compact: boolean
 }
 
-interface RowNavigation {
-  /** Tab で入る行か (roving tabindex)。この行と、その行のメニューだけを Tab の止まり先にする。 */
-  active: boolean
-  onRowFocus: (rowId: string) => void
-  /** 行を移るキー (↑↓ Home End) なら扱って true を返す。 */
-  onNavigationKey: (event: KeyboardEvent<HTMLTableRowElement>) => boolean
-}
-
-interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigation {
+interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigationProps {
   directory: string
   prefix: string
   connectionId: string
@@ -53,7 +45,7 @@ interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigation {
   onTagsChange?: (path: string, tagIds: string[]) => void
 }
 
-interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigation {
+interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigationProps {
   file: StorageFileEntry
   prefix: string
   connectionId: string
@@ -64,11 +56,6 @@ interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigation {
   previewable: boolean
   onSelectFile?: SelectFile
   onTagsChange?: (path: string, tagIds: string[]) => void
-}
-
-/** 行そのもので押したキーか。行の中のメニューで押したキーはメニューが自分で扱う。 */
-function isOwnRowKey(event: KeyboardEvent<HTMLTableRowElement>): boolean {
-  return event.target === event.currentTarget
 }
 
 // 行ごとに memo 化することで、StorageBrowser が loading フラグなどで再レンダしても、
@@ -202,7 +189,7 @@ export function EntryTable({
   const previewable = useMemo(() => new Set(previewableKeys), [previewableKeys])
   const rowIds = useMemo(() => [...dirs, ...files.map(f => f.key)], [dirs, files])
   const previewOpen = selectedKey != null
-  const { tbodyRef, activeRowId, onRowFocus, moveFocus } = useEntryRowNavigation({ rowIds, preferredRowId: selectedKey })
+  const { tbodyRef, activeRowId, onRowFocus, moveFocus } = useTableRowNavigation({ rowIds, preferredRowId: selectedKey })
   const onNavigationKey = useCallback((event: KeyboardEvent<HTMLTableRowElement>): boolean => {
     const index = moveFocus(event)
     if (index === null) return false
@@ -226,7 +213,7 @@ export function EntryTable({
           </tr>
         </thead>
         <tbody ref={tbodyRef}>
-          {/* 並びは rowIds と同じにする (useEntryRowNavigation が行の番号で引く)。 */}
+          {/* 並びは rowIds と同じにする (useTableRowNavigation が行の番号で引く)。 */}
           {dirs.map(d => (
             <DirectoryRow key={d} directory={d} tagIds={tagsByPath[d] ?? []} active={d === activeRowId} {...shared} />
           ))}

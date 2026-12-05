@@ -67,7 +67,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
 
     expect(screen.getByRole('menuitem', { name: 'タグを付ける' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ })).toBeInTheDocument()
@@ -79,7 +79,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
     await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
 
     // Breadcrumb は prefix='' のとき `s3://<bucket>/` を出す。バケット一覧も同形に揃える。
@@ -91,7 +91,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
     await user.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
 
     expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/storage/c1/bkt-1/`)
@@ -102,7 +102,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
     await user.click(screen.getByRole('menuitem', { name: 'タグを付ける' }))
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
