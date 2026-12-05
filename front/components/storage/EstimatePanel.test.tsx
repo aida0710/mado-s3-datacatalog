@@ -97,8 +97,8 @@ describe('EstimatePanel', () => {
     // AWS はストレージクラスを名前に添える。
     expect(screen.getByText('aws-s3 · Standard')).toBeInTheDocument()
     expect(screen.getByText('$1,043')).toBeInTheDocument()
-    expect(screen.getByText('18〜27 時間')).toBeInTheDocument()
-    expect(screen.getByText('13〜20 時間')).toBeInTheDocument()
+    expect(screen.getByText('18〜27時間')).toBeInTheDocument()
+    expect(screen.getByText('13〜20時間')).toBeInTheDocument()
   })
 
   it('途中までの走査なら、表の上に何件までの集計かを断る', async () => {

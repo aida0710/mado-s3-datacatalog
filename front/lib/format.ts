@@ -58,9 +58,10 @@ export function fmtDurationRange(optimisticSec: number, pessimisticSec: number):
   const { div, message } = durationUnit(Math.max(optimisticSec, pessimisticSec))
   const a = fmtDurationNum(optimisticSec / div)
   const b = fmtDurationNum(pessimisticSec / div)
-  if (a === b) return `${a} ${translate(message, { count: Number(a) })}`
+  // 数と単位の間を空けるかは言語ごとの文に任せる (日本語は「3〜5分」、英語は「3–5 minutes」)。
+  if (a === b) return translate(message, { value0: a, count: Number(a) })
   const separator = getLocale() === 'en' ? '–' : '〜'
-  return `${a}${separator}${b} ${translate(message)}`
+  return translate(message, { value0: `${a}${separator}${b}` })
 }
 
 // プレビュー対象を人が読める 1 本の文字列にする。単体ファイルは s3://バケット/キー、
