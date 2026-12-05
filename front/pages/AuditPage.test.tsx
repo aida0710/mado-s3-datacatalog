@@ -139,7 +139,7 @@ describe('AuditPage', () => {
     await userEvent.click(await screen.findByText('アクセストークンを変更'))
     const details = screen.getByText('許可する操作').closest('dl')!
     expect(within(details).getByText('Capacity: 読み取り')).toBeInTheDocument()
-    expect(within(details).getByText('Tags: 読み取り, Capacity: 読み取り')).toBeInTheDocument()
+    expect(within(details).getByText('Tags: 読み取り / Capacity: 読み取り')).toBeInTheDocument()
     expect(within(details).getByText('有効')).toBeInTheDocument()
     expect(within(details).getByText('無効')).toBeInTheDocument()
   })

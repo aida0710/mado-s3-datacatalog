@@ -8,7 +8,7 @@ describe('監査の詳細の値', () => {
   it('権限は、トークンの一覧と同じく機能ごとにまとめ、作成ダイアログの機能の順に並べる', () => {
     const value = ['tags:delete', 'capacity:read', 'tags:read', 'service_accounts:read', 'readmes:read']
     expect(formatAuditChangeValue({ ...tokenContext, field: 'permissions', value }))
-      .toBe('README: 読み取り, Tags: 読み取り・削除, Capacity: 読み取り, Access Tokens: 読み取り')
+      .toBe('README: 読み取り / Tags: 読み取り・削除 / Capacity: 読み取り / Access Tokens: 読み取り')
   })
 
   it('許可する接続は今の接続の名前で出し、消した接続は ID に「見つかりません」を添える', () => {

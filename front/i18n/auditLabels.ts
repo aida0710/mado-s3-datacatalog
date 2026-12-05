@@ -114,6 +114,9 @@ function recordedConnection(value: string): TokenConnection {
   return groups?.id ? { id: groups.id, recordedName: groups.name } : { id: value }
 }
 
+// 英語では機能の中の区切りも「, 」(Read, Edit) なので、機能の境目は別の記号にする。
+const PERMISSION_GROUP_SEPARATOR = ' / '
+
 /** 変わった値を、その項目を編集する画面と同じ表記で出す。知らない項目は値をそのまま出す。 */
 export function formatAuditChangeValue(input: AuditValueContext & { field: string; value: unknown }): string {
   const { resourceType, field, value } = input
@@ -121,7 +124,7 @@ export function formatAuditChangeValue(input: AuditValueContext & { field: strin
   const values: unknown[] = Array.isArray(value) ? value : [value]
   // トークンの一覧と同じく、機能ごとに「Tags: 読み取り・編集」とまとめ、作成ダイアログの機能の順に並べる。
   if (field === 'permissions' && values.every(isInternalApiPermission)) {
-    return summarizeInternalPermissions(values).join(', ')
+    return summarizeInternalPermissions(values).join(PERMISSION_GROUP_SEPARATOR)
   }
   if (field === 'roles') return values.map(role => roleName(String(role))).join(', ')
   // トークンの一覧と同じく今の接続の名前で出す。消した接続は、記録に残っている名前 (無ければ ID) に「見つかりません」を添える。

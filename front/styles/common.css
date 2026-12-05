@@ -51,3 +51,9 @@
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
 }
+
+/* 列の見出しの名前が読み上げ用だけ (.sr-only、absolute) の欄。位置の基準をこの欄にしないと、表の横スクロールの
+   枠の外にはみ出して、狭い画面でページごと横にスクロールする。 */
+th:has(> .sr-only) {
+  position: relative;
+}
