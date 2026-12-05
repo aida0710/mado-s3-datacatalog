@@ -35,7 +35,7 @@ Analysis results are cached. The first time, you wait for the analysis to finish
 | **Delete** | Remove the track from the player |
 | **Clear** | Remove all tracks. You can bring them back with the **Undo** that appears |
 
-Each track also shows the connection name, bucket, and folder. When you collapse the player, the play and stop buttons stay visible. Tracks stay after a reload in the same tab. Removing a track from the player does not delete the file on S3.
+Each track also shows the connection name, bucket, and folder. The play and stop buttons and **Seek all tracks** are on the **Synchronized player (…)** row. This row stays at the top of the dock when you collapse the player, and also when you make the dock lower and scroll down to the pinned cards. Tracks stay after a reload in the same tab. Removing a track from the player does not delete the file on S3.
 
 ## If analysis does not appear, check the connection settings
 

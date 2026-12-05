@@ -8,7 +8,7 @@ You can register and edit S3-compatible storage in **Settings → Connections**.
 
 <Screenshot src="/screenshots/en/connections.png" alt="Connections screen with Research storage, Archive storage, and AWS S3 registered" caption="For each connection, set the name, purpose, and allowed operations." />
 
-The list shows each connection's endpoint and region, and its access key (masked) and compatibility settings. Next to the name, the default connection has a **Default** badge, and a connection limited to some users has an **Allowlist** badge. A connection with restricted operations shows "Restrictions:" followed by the operations it disables.
+The **Endpoint / Region** and **Access key and compatibility** columns show each connection's endpoint and region, and its access key (masked) and compatibility settings. At the right end of each row are **Open**, **Edit**, and **⋯**. The **⋯** menu (announced as "Actions for {name}" by screen readers) holds the default setting and deletion. Next to the name, the default connection has a **Default** badge, and a connection limited to some users has an **Allowlist** badge. A connection with restricted operations shows "Restrictions:" followed by the operations it disables.
 
 ## Register the endpoint and S3 credentials
 
@@ -37,11 +37,11 @@ When you save after changing how mado connects, such as the endpoint or keys, ma
 
 ## Choose the default connection for Storage
 
-Click **Set as default** in the connection list to open that connection whenever you open Storage. The default connection has a **Default** badge, and **Unset default** removes it. When there is no default, Storage opens the connection added first. You can switch to another connection from the **Connection** selector in Storage.
+Choose **Set as default** from a connection's **⋯** menu to open that connection whenever you open Storage. The default connection has a **Default** badge, and **Unset default** in the same menu removes it. When there is no default, Storage opens the connection added first. You can switch to another connection from the **Connection** selector in Storage.
 
 ## Limit which users can see a connection
 
-By default, a connection is shown to all logged-in users. To show it only to some users, select **Allowlist** under **Who can use this connection** and specify the users to allow.
+By default, a connection is shown to all logged-in users. To show it only to some users, select **Allowlist** under **Who can use this connection** and specify the users to allow. Narrow the users with the search field (**Search by name or username**) and select them with the checkboxes in the list. The selected users and their count appear above the list. Remove them one at a time with ×, or all at once with **Clear selection**.
 
 Users who are not allowed do not see the connection, and opening its URL directly returns 404. Admins who can manage connections still have access so that they can fix the settings.
 
@@ -66,6 +66,8 @@ The API also enforces these restrictions. A disabled operation disappears from t
 
 ## Configure scanning, scheduled measurements, and estimates
 
+The scan and scheduled measurement settings are in the **Connection behavior** section, and the values used for estimates are in the **Transfer estimate** section. Both sections start closed and show the current settings on one line below the heading. Click the heading to open a section.
+
 **Allow directory scans** and **Allow bucket capacity scans** are separate settings. Bucket capacity scans and the scan page size can be set only while directory scans are allowed. To use scheduled measurements, turn on **Measure all buckets periodically** and choose a **Capacity measurement interval** from 6 hours to 7 days.
 
 You can set the **Scan page size** to 100, 250, 500, or 1,000 items. Reduce it for S3-compatible implementations that respond slowly to list requests.
@@ -74,4 +76,4 @@ Transfer estimates use each connection's read/write bandwidth, concurrency, prov
 
 ## Delete a connection
 
-Click **Delete** in the list to delete a connection after a confirmation. Its README edit history, favorites, tag assignments, and capacity records are deleted too, and this cannot be undone. Files in the buckets are not deleted. If you delete the default connection, Storage opens the connection added first.
+Choose **Delete** from a connection's **⋯** menu to delete it after a confirmation. Its README edit history, favorites, tag assignments, and capacity records are deleted too, and this cannot be undone. Files in the buckets are not deleted. If you delete the default connection, Storage opens the connection added first.

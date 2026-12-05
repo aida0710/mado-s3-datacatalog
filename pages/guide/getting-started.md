@@ -30,7 +30,7 @@ madoは、複数のS3互換ストレージを横断して見るWebツールで�
 
 表示されるボタンは、ユーザーの権限と接続の設定によって変わります。使えない操作のボタンは表示されません。自分の権限は **Settings → Account** の **権限** で確認できます。
 
-<Screenshot src="/screenshots/storage-buckets.png" alt="現在使っているバケットとその他のバケットを表示したStorage画面" caption="よく使うバケットはチェックを入れて、一覧の上から開けます。" />
+<Screenshot src="/screenshots/storage-buckets.png" alt="現在使っているバケットとその他のバケットを表示したStorage画面" caption="よく使うバケットはIn useのピンを押して、一覧の上から開けます。" />
 
 <Screenshot src="/screenshots/text-preview.png" alt="ファイル一覧の右側でmetadata.jsonを開いた画面" caption="JSONやテキストは、その場で読んで内容をコピーできます。" />
 
