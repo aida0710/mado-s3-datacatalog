@@ -484,7 +484,6 @@ export const japaneseMessages = {
   "connectionsPage.endpointRegion": "エンドポイント・リージョン",
   "connectionsPage.manageObjectStorageConnections": "オブジェクトストレージ接続先の管理",
   "connectionsPage.noConnectionsYet": "まだ接続がありません",
-  "connectionsPage.makeThisTheConnectionStorageOpens": "Storageで開く接続にする",
   "connectionsPage.registerTheEndpointRegionAndAccessKeyTogether": "エンドポイント・リージョン・アクセスキーをまとめて登録します。",
   "connectionsPage.restrictions": "制限:",
   "connectionsPage.setAsDefault": "デフォルトにする",

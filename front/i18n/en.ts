@@ -486,7 +486,6 @@ export const englishMessages = {
   "connectionsPage.endpointRegion": "Endpoint / Region",
   "connectionsPage.manageObjectStorageConnections": "Manage object storage connections",
   "connectionsPage.noConnectionsYet": "No connections yet",
-  "connectionsPage.makeThisTheConnectionStorageOpens": "Make this the connection that Storage opens",
   "connectionsPage.registerTheEndpointRegionAndAccessKeyTogether": "Register the endpoint, region, and access key together.",
   "connectionsPage.restrictions": "Restrictions:",
   "connectionsPage.setAsDefault": "Set as default",

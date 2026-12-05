@@ -19,7 +19,11 @@ export type MenuItem =
       display?: string
     }
   | { kind: 'download'; label: string; href: string; filename: string }
-  | { kind: 'action'; label: string; onSelect: () => void }
+  | {
+      kind: 'action'; label: string; onSelect: () => void
+      /** 取り消せない操作 (削除など)。項目を赤で出し、ほかの操作と見分けられるようにする。 */
+      danger?: boolean
+    }
 
 // メニューの幅の下限と上限。中身 (コピーする URL など) に合わせてこの間で広げ、狭い画面では画面に合わせて縮める。
 const MENU_MIN_WIDTH = 280
@@ -36,6 +40,8 @@ interface Props {
   ariaLabel?: string
   /** トリガーの tabIndex。行を ↑↓ で移る一覧では、今の行のメニューだけを Tab の止まり先にする。 */
   tabIndex?: number
+  /** メニューの幅の下限。既定はコピーする値 (URL) が読める幅。短い操作の名前だけを並べるメニューは狭くする。 */
+  minWidth?: number
 }
 
 interface Feedback {
@@ -63,7 +69,7 @@ const stopRowKeys = (e: KeyboardEvent) => {
 // memo でラップ: 一覧の各行は items を useMemo で安定化して渡すので、親の再レンダ時
 // (loading フラグ更新等) に各 ActionMenu を再描画しなくて済む。
 export const ActionMenu = memo(function ActionMenu({
-  items, trigger, ariaLabel = translate('actionMenu.actions'), tabIndex,
+  items, trigger, ariaLabel = translate('actionMenu.actions'), tabIndex, minWidth = MENU_MIN_WIDTH,
 }: Props) {
   useLocale()
   const [open, setOpen] = useState(false)
@@ -77,7 +83,7 @@ export const ActionMenu = memo(function ActionMenu({
   // 画面のサイズ変更に合わせて置き直す。置き場所が決まるまで (undefined) は不可視で描いてチラつきを防ぐ。
   const menuStyle = useAnchoredPopover({
     isOpen: open, anchorRef: triggerRef, popoverRef: menuRef,
-    minWidth: MENU_MIN_WIDTH, maxWidth: MENU_MAX_WIDTH, maxHeight: MENU_MAX_HEIGHT, alignment: 'end',
+    minWidth, maxWidth: MENU_MAX_WIDTH, maxHeight: MENU_MAX_HEIGHT, alignment: 'end',
   })
   const closeMenu = useCallback(() => setOpen(false), [])
   const menuButton = useMenuButton({
@@ -199,7 +205,7 @@ export const ActionMenu = memo(function ActionMenu({
                   role="menuitem"
                   tabIndex={-1}
                   type="button"
-                  className="menu-item"
+                  className={it.danger ? 'menu-item danger' : 'menu-item'}
                   // 親行 (FileRow) の onClick=preview 抑止のため stopPropagation。先にトリガーへ戻しておくと、
                   // 項目が開いたダイアログ (タグを付ける) は閉じたときにトリガーへフォーカスを返す。
                   onClick={e => { e.stopPropagation(); closeToTrigger(); it.onSelect() }}

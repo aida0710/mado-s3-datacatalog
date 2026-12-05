@@ -156,6 +156,17 @@ describe('ActionMenu - 横方向の画面内収め', () => {
 
     expect(parseFloat(menu.style.width)).toBe(MENU_MIN_WIDTH)
   })
+
+  it('下限の幅を渡すと、短い操作だけのメニューはその幅で開く', async () => {
+    const user = userEvent.setup()
+    setViewportWidth(1600)
+    render(<ActionMenu items={[{ kind: 'action', label: '削除', onSelect: () => {} }]} minWidth={160} />)
+    const trigger = screen.getByRole('button', { name: '操作' })
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(80, 100))
+    await user.click(trigger)
+
+    expect(parseFloat(screen.getByRole('menu').style.width)).toBe(160)
+  })
 })
 
 // 上部バーのユーザーメニュー (デザインシステムの UserMenu) と同じキーボード操作。
@@ -263,6 +274,17 @@ describe('ActionMenu - キーボードで開いて項目を移る', () => {
     expect(onSelect).toHaveBeenCalledOnce()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
+  })
+
+  it('取り消せない操作の項目だけを危険な操作の色にする', async () => {
+    const user = userEvent.setup()
+    render(<ActionMenu items={[
+      { kind: 'action', label: 'デフォルトにする', onSelect: () => {} },
+      { kind: 'action', label: '削除', onSelect: () => {}, danger: true },
+    ]} />)
+    await user.click(screen.getByRole('button', { name: '操作' }))
+    expect(screen.getByRole('menuitem', { name: 'デフォルトにする' })).not.toHaveClass('danger')
+    expect(screen.getByRole('menuitem', { name: '削除' })).toHaveClass('danger')
   })
 
   it('マウスで開いたときはトリガーにフォーカスを残す', async () => {

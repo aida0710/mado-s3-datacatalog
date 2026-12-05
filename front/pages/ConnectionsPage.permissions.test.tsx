@@ -1,12 +1,13 @@
 import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixtures'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import ConnectionsPage from './ConnectionsPage'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON, type Connection } from '../lib/api/types'
+import { AuthContext } from '../lib/auth-context'
 import { SignedInAs } from '../tests/SignedInAs'
-import { type BuiltInRole } from '../tests/authAsRole'
+import { authAsRole, type BuiltInRole } from '../tests/authAsRole'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -50,7 +51,7 @@ describe('ConnectionsPage の権限', () => {
     expect(screen.getByText('表示のみです。変更には「Connections: 管理」の権限が必要です。')).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: '開く' })).toBeInTheDocument()
     expect(within(row).queryByRole('link', { name: '編集' })).not.toBeInTheDocument()
-    expect(within(row).queryByRole('button', { name: /デフォルト|削除/ })).not.toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: /デフォルト|削除|の操作/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /追加/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('接続をインポート')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /エクスポート/ })).not.toBeInTheDocument()
@@ -71,11 +72,24 @@ describe('ConnectionsPage の権限', () => {
     const row = (await screen.findByText('example-storage')).closest('tr') as HTMLElement
     expect(screen.getByRole('heading', { name: 'オブジェクトストレージ接続先の管理' })).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: '編集' })).toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: 'デフォルトにする' })).toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: '削除' })).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'example-storageの操作' }))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['デフォルトにする', '削除'])
+    expect(screen.getByRole('menuitem', { name: '削除' })).toHaveClass('danger')
     expect(within(row).getByText('キー: AKIA…TEST')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /追加/ })).toBeInTheDocument()
     expect(screen.getByLabelText('接続をインポート')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /エクスポート/ })).toBeInTheDocument()
+  })
+
+  it('削除だけを許されたユーザーには、編集とデフォルトの切り替えを出さず「⋯」に削除だけを出す', async () => {
+    const viewer = authAsRole('viewer')
+    const deleteOnly = { ...viewer, user: viewer.user && { ...viewer.user, permissions: ['storage:read', 'connections:delete'] } }
+    vi.mocked(api.listConnections).mockResolvedValue([{ ...whitelisted, accessKeyIdMasked: null }])
+    render(<AuthContext.Provider value={deleteOnly}><MemoryRouter><ConnectionsPage /></MemoryRouter></AuthContext.Provider>)
+
+    const row = (await screen.findByText('example-storage')).closest('tr') as HTMLElement
+    expect(within(row).queryByRole('link', { name: '編集' })).not.toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'example-storageの操作' }))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['削除'])
   })
 })
