@@ -33,12 +33,17 @@ function writeStoredHeight(height: number): void {
 }
 
 interface BottomDockResize {
-  /** スクロールする部分の ref に渡す (callback ref)。今の高さを測り、変わるたびに measuredHeight を更新する。 */
+  /**
+   * スクロールする部分の ref に渡す (callback ref)。今の高さを測り、変わるたびに measuredHeight と maxReachableHeight を
+   * 更新する。中身は 1 つの要素にまとめて入れる (中身が増減したときに測り直せるよう、その要素の高さも見る)。
+   */
   observeScrollElement: (element: HTMLDivElement | null) => void
   /** 変えた高さ。変えていなければ null (preview.css の既定の上限 60vh)。 */
   height: number | null
   /** スクロールする部分の今の高さ (読み上げの aria-valuenow)。 */
   measuredHeight: number
+  /** 上へ広げて届く高さ (読み上げの aria-valuemax)。中身が上限より低ければ、中身の高さで止まる。 */
+  maxReachableHeight: number
   dragging: boolean
   onPointerDown: (event: PointerEvent<HTMLElement>) => void
   onPointerMove: (event: PointerEvent<HTMLElement>) => void
@@ -53,6 +58,7 @@ interface BottomDockResize {
 export function useBottomDockResize(): BottomDockResize {
   const [height, setHeight] = useState<number | null>(readStoredHeight)
   const [measuredHeight, setMeasuredHeight] = useState(0)
+  const [maxReachableHeight, setMaxReachableHeight] = useState(BOTTOM_DOCK_MIN_HEIGHT_PX)
   const [dragging, setDragging] = useState(false)
   const scrollElement = useRef<HTMLDivElement | null>(null)
   const dragStart = useRef<{ pointerY: number; height: number } | null>(null)
@@ -64,10 +70,17 @@ export function useBottomDockResize(): BottomDockResize {
     observer.current?.disconnect()
     observer.current = null
     if (!element) return
-    setMeasuredHeight(element.offsetHeight)
+    const measure = () => {
+      setMeasuredHeight(element.offsetHeight)
+      // 広げても中身の高さ (scrollHeight) より高くはならない。
+      setMaxReachableHeight(clampBottomDockHeight(element.scrollHeight, window.innerHeight))
+    }
+    measure()
     if (typeof ResizeObserver === 'undefined') return
-    observer.current = new ResizeObserver(() => setMeasuredHeight(element.offsetHeight))
+    observer.current = new ResizeObserver(measure)
     observer.current.observe(element)
+    // 上限まで広げている間は、中身が増減してもスクロールする部分の高さは変わらないので、中身の要素の高さも見る。
+    for (const content of element.children) observer.current.observe(content)
   }, [])
 
   // ドラッグの間は高さだけを変え、保存は離したときに 1 回にする (動かすたびに書き込まない)。
@@ -81,6 +94,7 @@ export function useBottomDockResize(): BottomDockResize {
     observeScrollElement,
     height,
     measuredHeight,
+    maxReachableHeight,
     dragging,
     onPointerDown: event => {
       if (event.button !== 0) return

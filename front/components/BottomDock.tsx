@@ -36,7 +36,14 @@ export function BottomDock() {
   const { pins, clearPins, undoClearPins, clearedPinCount } = usePinnedPreviews()
   const [pinsCollapsed, setPinsCollapsed] = useState(false)
   // 分けて受け取る。まとめたオブジェクトのまま ref={} に渡すと、react-hooks の lint が中の値をすべて ref と見なす。
-  const { observeScrollElement, height: dockHeight, measuredHeight: dockMeasuredHeight, dragging: dockResizing, ...dockResizeHandlers } = useBottomDockResize()
+  const {
+    observeScrollElement,
+    height: dockHeight,
+    measuredHeight: dockMeasuredHeight,
+    maxReachableHeight: dockMaxReachableHeight,
+    dragging: dockResizing,
+    ...dockResizeHandlers
+  } = useBottomDockResize()
   // 接続の一覧を読めないあいだは、接続名を出さずにバケットとフォルダだけを出す。
   const connectionNames = useConnectionNames(tracks.length > 0 || pins.length > 0) ?? NO_CONNECTION_NAMES
   const pinContexts = useMemo(() => previewItemContexts(pins, connectionNames), [pins, connectionNames])
@@ -54,7 +61,7 @@ export function BottomDock() {
         aria-orientation="horizontal"
         aria-label={translate('bottomDock.resizeDockUseUpAndDownArrowKeys')}
         aria-valuemin={BOTTOM_DOCK_MIN_HEIGHT_PX}
-        aria-valuemax={Math.round(window.innerHeight * BOTTOM_DOCK_MAX_HEIGHT_RATIO)}
+        aria-valuemax={dockMaxReachableHeight}
         aria-valuenow={dockMeasuredHeight}
         tabIndex={0}
         data-dragging={dockResizing ? 'true' : undefined}
@@ -71,47 +78,50 @@ export function BottomDock() {
         className="bottom-dock-scroll"
         style={dockHeight != null ? { maxHeight: `min(${dockHeight}px, ${BOTTOM_DOCK_MAX_HEIGHT_RATIO * 100}vh)` } : undefined}
       >
-        <PlayerDeck connectionNames={connectionNames} />
-        {pins.length > 0 && (
-          <section className="dock-section">
-            <div className="dock-section-header">
-              <button
-                type="button"
-                className="dock-toggle"
-                aria-expanded={!pinsCollapsed}
-                onClick={() => setPinsCollapsed(c => !c)}
-              >
-                {pinsCollapsed
-                  ? <ChevronUp size={16} aria-hidden="true" />
-                  : <ChevronDown size={16} aria-hidden="true" />}
-                <span>{translate('bottomDock.pinned', { value0: pins.length })}</span>
-              </button>
-              <button type="button" className="button small" onClick={clearPins}>
-                <PinOff size={14} aria-hidden="true" />
-                {translate('bottomDock.unpinAll')}</button>
-            </div>
-            {pinsUndoNotice}
-            {!pinsCollapsed && (
-              <div className="pinned-grid">
-                {pins.map(item => (
-                  <div
-                    key={item.id}
-                    className={
-                      // tar アーカイブのカードはエントリ一覧テーブル + ページャを持ち、
-                      // ほかのカードの幅では窮屈なので広くする。
-                      item.entryPath == null && classify(item.key) === 'archive'
-                        ? 'pinned-card-wide'
-                        : undefined
-                    }
-                  >
-                    <PinnedPreviewCard item={item} context={pinContexts.get(item.id)} />
-                  </div>
-                ))}
+        {/* 中身を 1 つにまとめる。中身が増減したら、広げて届く高さを測り直す (useBottomDockResize)。 */}
+        <div>
+          <PlayerDeck connectionNames={connectionNames} />
+          {pins.length > 0 && (
+            <section className="dock-section">
+              <div className="dock-section-header">
+                <button
+                  type="button"
+                  className="dock-toggle"
+                  aria-expanded={!pinsCollapsed}
+                  onClick={() => setPinsCollapsed(c => !c)}
+                >
+                  {pinsCollapsed
+                    ? <ChevronUp size={16} aria-hidden="true" />
+                    : <ChevronDown size={16} aria-hidden="true" />}
+                  <span>{translate('bottomDock.pinned', { value0: pins.length })}</span>
+                </button>
+                <button type="button" className="button small" onClick={clearPins}>
+                  <PinOff size={14} aria-hidden="true" />
+                  {translate('bottomDock.unpinAll')}</button>
               </div>
-            )}
-          </section>
-        )}
-        {pins.length === 0 && pinsUndoNotice && <section className="dock-section">{pinsUndoNotice}</section>}
+              {pinsUndoNotice}
+              {!pinsCollapsed && (
+                <div className="pinned-grid">
+                  {pins.map(item => (
+                    <div
+                      key={item.id}
+                      className={
+                        // tar アーカイブのカードはエントリ一覧テーブル + ページャを持ち、
+                        // ほかのカードの幅では窮屈なので広くする。
+                        item.entryPath == null && classify(item.key) === 'archive'
+                          ? 'pinned-card-wide'
+                          : undefined
+                      }
+                    >
+                      <PinnedPreviewCard item={item} context={pinContexts.get(item.id)} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+          {pins.length === 0 && pinsUndoNotice && <section className="dock-section">{pinsUndoNotice}</section>}
+        </div>
       </div>
     </div>
   )

@@ -391,8 +391,8 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
 
   return (
     <>
-      {/* 見出しと再生の行。ドックのスクロールする部分の直下に置き、preview.css の position: sticky で
-          上端に留める。ドックを低くしてピンまでスクロールしても、再生・停止・シークを押せるように。
+      {/* 見出しと再生の行。ドックの中身をまとめた要素の直下 (ピンの節と同じ親) に置き、preview.css の
+          position: sticky で上端に留める。ドックを低くしてピンまでスクロールしても、再生・停止・シークを押せるように。
           <section> の中に置くと、sticky はその section の範囲でしか効かず、ピンまで送ると一緒に隠れる。 */}
       <div ref={publishTransportBarHeight} className="dock-section-header dock-transport-bar">
         <button
