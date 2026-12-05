@@ -109,7 +109,6 @@ export const japaneseMessages = {
   "adminPage.auditShowsSuccessfulChangesOnly": "成功した変更だけを記録して表示しています。ログイン、閲覧、断られた操作は含みません。",
   "adminPage.auditTargetPlaceholder": "名前・ID",
   "adminPage.auditToDate": "終了日",
-  "adminPage.authentication": "認証",
   "adminPage.canBrowseAndEditReadmesAndTags": "閲覧に加え、README・タグなどを編集できます。",
   "adminPage.canBrowseRunScansUpdatePricingAndAbort": "閲覧に加え、走査・料金更新・ジョブ中断を実行できます。",
   "adminPage.canBrowseStorage": "Storageを閲覧できます。",

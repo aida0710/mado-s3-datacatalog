@@ -111,7 +111,6 @@ export const englishMessages = {
   "adminPage.auditShowsSuccessfulChangesOnly": "Only successful changes are recorded and shown. Sign-ins, views and rejected operations are not included.",
   "adminPage.auditTargetPlaceholder": "Name or ID",
   "adminPage.auditToDate": "To",
-  "adminPage.authentication": "Authentication",
   "adminPage.canBrowseAndEditReadmesAndTags": "Can browse and edit READMEs and tags.",
   "adminPage.canBrowseRunScansUpdatePricingAndAbort": "Can browse, run scans, update pricing, and abort jobs.",
   "adminPage.canBrowseStorage": "Can browse Storage.",

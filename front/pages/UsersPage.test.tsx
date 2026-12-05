@@ -165,6 +165,19 @@ describe('UsersPage', () => {
     expect(role).toHaveAccessibleDescription('閲覧に加え、README・タグなどを編集できます。')
   })
 
+  it('狭い画面で隠した認証の列は、行の詳細で列の見出しと同じ名前で出す', async () => {
+    // テストの matchMedia は既定でどのクエリにも一致する（= 狭い画面）。
+    mockUsersApi([admin, aida])
+    renderUsersPage()
+    await screen.findByText('相田')
+    expect(screen.queryByRole('columnheader', { name: 'Authentication' })).not.toBeInTheDocument()
+
+    const form = await openRow('相田')
+    expect(within(form).getByText('Authentication').tagName).toBe('DT')
+    // 列でないもの (内部ID) は、そのままの名前で出す。
+    expect(within(form).getByText('内部ID').tagName).toBe('DT')
+  })
+
   it('Local Userのメールアドレスは足したり直したりでき、SSOのユーザーは読み取り専用で送らない', async () => {
     const fetchMock = mockUsersApi([admin, aida, ssoUser])
     renderUsersPage()
