@@ -65,9 +65,12 @@ function bucketPlaces(bucket: string, prefixSegments: string[]): string[] {
   return knownPlaces(prefixSegments.at(-1), bucket)
 }
 
-/** ?preview= のファイルの名前。値はバケットの中のキーなので、最後の区切りより後ろだけを出す。 */
-function previewFileName(query: URLSearchParams): string | undefined {
-  return query.get('preview')?.split('/').filter(Boolean).at(-1)
+/**
+ * ?preview= (バケットの中のキー) か &entry= (tar の中のパス。./a/b.wav など) のファイルの名前。
+ * どちらもパスなので、最後の区切りより後ろだけを出す。
+ */
+function fileNameInQuery(query: URLSearchParams, name: 'preview' | 'entry'): string | undefined {
+  return query.get(name)?.split('/').filter(Boolean).at(-1)
 }
 
 /** /storage 以下。segments は 'storage' を除いたもの。 */
@@ -83,8 +86,11 @@ function storagePlaces(segments: string[], search: string, connectionName: strin
   if (bucketOrEditor === 'edit-readme' && rest[0] !== undefined) {
     return [translate('common.editReadme'), ...bucketPlaces(rest[0], rest.slice(1)), ...knownPlaces(connectionName)]
   }
-  // プレビューを開いているときは、見ているファイルの名前を先に出す。
-  return [...knownPlaces(previewFileName(query)), ...bucketPlaces(bucketOrEditor, rest), ...knownPlaces(connectionName)]
+  // プレビューを開いているときは、見ているファイルの名前を先に出す。tar の中のファイルをモーダルで開いていれば、
+  // そのファイルの名前をさらに先に出す (tar の名前のままだと、どのファイルを見ているタブか分からない)。
+  const previewName = fileNameInQuery(query, 'preview')
+  const entryName = previewName === undefined ? undefined : fileNameInQuery(query, 'entry')
+  return [...knownPlaces(entryName, previewName), ...bucketPlaces(bucketOrEditor, rest), ...knownPlaces(connectionName)]
 }
 
 /** /settings 以下。segments は 'settings' を除いたもの。Settings に無いパスは null。 */
