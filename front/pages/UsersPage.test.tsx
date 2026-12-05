@@ -142,7 +142,7 @@ describe('UsersPage', () => {
     await waitFor(() => expect(requestBody(fetchMock, `/api/internal/users/${ADMIN_ID}`, 'PATCH')).toBeDefined())
     expect(requestBody(fetchMock, `/api/internal/users/${ADMIN_ID}`, 'PATCH')).not.toHaveProperty('status')
     expect(fetchMock).not.toHaveBeenCalledWith(`/api/internal/users/${ADMIN_ID}/roles`, expect.anything())
-    expect(await within(form).findByRole('status')).toHaveTextContent('Adminを更新しました。')
+    expect(await within(form).findByRole('status')).toHaveTextContent('「Admin」を更新しました。')
   })
 
   it('一覧の状態と権限を、絞り込み・選択肢と同じ表記で出し、編集欄でも選んだ権限の説明を出す', async () => {

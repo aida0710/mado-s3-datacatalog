@@ -151,7 +151,7 @@ describe('AdminPage', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       `/api/internal/users/${AIDA_ID}`, expect.objectContaining({ method: 'DELETE' }),
     ))
-    expect(await screen.findByText('相田を削除しました。')).toBeInTheDocument()
+    expect(await screen.findByText('「相田」を削除しました。')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

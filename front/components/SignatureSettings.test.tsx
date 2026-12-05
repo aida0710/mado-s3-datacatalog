@@ -108,7 +108,7 @@ describe('SignatureSettings', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('ユーザーIDに使えない文字があれば、規則を欄の下に出して送らない', async () => {
+  it('ユーザーIDに使えない文字があれば、欄の下の規則に合っていないと出して送らない', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const user = userEvent.setup()
     renderAccount(AUTH_FIXTURE)
@@ -120,7 +120,8 @@ describe('SignatureSettings', () => {
     await user.type(username, 'admin user')
     await user.click(screen.getByRole('button', { name: '保存' }))
     expect(username).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('英数字で始め、英数字と「_」「.」「-」だけを使って64文字以内で入力してください')).toBeInTheDocument()
+    // 規則はいつも出ている説明に任せ、誤りでは同じ規則を繰り返さない。読み上げでは説明と誤りを続けて読む。
+    expect(username).toHaveAccessibleDescription('英数字で始め、英数字と「_」「.」「-」を使って64文字以内。 上の規則に合っていません')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 

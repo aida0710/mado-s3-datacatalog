@@ -166,6 +166,6 @@ describe('Access Tokens の一覧と操作の結果', () => {
     await openActions('ML Tracking')
     await user.click(screen.getByRole('button', { name: '削除' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除' }))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('ML Trackingを削除しました。'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('「ML Tracking」を削除しました。'))
   })
 })
