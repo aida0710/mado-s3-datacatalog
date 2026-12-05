@@ -772,6 +772,7 @@ export const japaneseMessages = {
   "storageIndex.searchTags": "タグ検索",
   "storageIndex.viewBucketCapacityMetrics": "バケット容量メトリクスを見る",
   "storageLanding.addOneFromTheSettingsPage": "設定ページから一つ追加してみましょう。",
+  "storageLanding.askSomeoneWhoCanManageConnections": "接続を管理できるユーザーに追加を頼んでください。",
   "storageLanding.noConnectionsYet": "接続がまだありません",
   "storageLanding.noS3CompatibleStorageHasBeenRegisteredHere": "ここに表示するS3互換ストレージはまだ登録されていません。",
   "storagePage.connectionNotFoundOrNoAccess": "接続が無いか、見る権限がありません: {value0}",

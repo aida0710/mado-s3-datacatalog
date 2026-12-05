@@ -773,6 +773,7 @@ export const englishMessages = {
   "storageIndex.searchTags": "Search tags",
   "storageIndex.viewBucketCapacityMetrics": "View bucket capacity metrics",
   "storageLanding.addOneFromTheSettingsPage": "Add one from the settings page.",
+  "storageLanding.askSomeoneWhoCanManageConnections": "Ask a user who can manage connections to add one.",
   "storageLanding.noConnectionsYet": "No connections yet",
   "storageLanding.noS3CompatibleStorageHasBeenRegisteredHere": "No S3-compatible storage has been registered here yet.",
   "storagePage.connectionNotFoundOrNoAccess": "The connection does not exist, or you do not have access to it: {value0}",

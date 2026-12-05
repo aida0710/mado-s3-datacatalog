@@ -153,7 +153,7 @@ export function ConnectionSwitcher() {
               role="menuitem"
               tabIndex={-1}
               className="menu-item connection-switcher-manage"
-              to="/settings"
+              to="/settings/connections"
               onClick={closeMenu}
             >
               <Settings size={14} aria-hidden="true" />

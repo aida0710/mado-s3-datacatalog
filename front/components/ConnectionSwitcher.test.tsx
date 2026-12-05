@@ -86,14 +86,16 @@ describe('ConnectionSwitcher', () => {
     expect(screen.getByRole('menuitemradio', { name: /Archive storage/ })).toHaveAttribute('aria-checked', 'false')
   })
 
-  it('「接続を管理…」は、スクロールする接続の一覧の外に置く', async () => {
+  it('「接続を管理…」は、スクロールする接続の一覧の外に置き、接続の一覧の画面を開く', async () => {
     const user = userEvent.setup()
     renderSwitcher('/storage/c1/')
     await openMenu(user)
 
     const list = screen.getByRole('group', { name: 'Connections' })
+    const manage = screen.getByRole('menuitem', { name: '接続を管理…' })
     expect(list).toContainElement(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
-    expect(list).not.toContainElement(screen.getByRole('menuitem', { name: '接続を管理…' }))
+    expect(list).not.toContainElement(manage)
+    expect(manage).toHaveAttribute('href', '/settings/connections')
   })
 
   it.each<BuiltInRole>(['viewer', 'curator', 'operator'])('接続を管理できない %s には「接続を管理…」を出さない', async role => {

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
+import { useHasPermission } from '../lib/useHasPermission'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -22,6 +23,7 @@ export default function StorageLanding() {
   const [empty, setEmpty] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const canManageConnections = useHasPermission('connections:manage')
 
   useEffect(() => {
     api.listConnections()
@@ -44,10 +46,15 @@ export default function StorageLanding() {
         <h2>{translate('storageLanding.noConnectionsYet')}</h2>
         <p>
           {translate('storageLanding.noS3CompatibleStorageHasBeenRegisteredHere')}<br />
-          {translate('storageLanding.addOneFromTheSettingsPage')}</p>
-        <Link className="button primary" to="/settings">
-          <Plus size={16} aria-hidden="true" />
-          {translate('common.addConnection')}</Link>
+          {canManageConnections
+            ? translate('storageLanding.addOneFromTheSettingsPage')
+            : translate('storageLanding.askSomeoneWhoCanManageConnections')}</p>
+        {/* 接続を管理できない人には追加のボタンを出さない。押しても、接続を足せる画面は開けない。 */}
+        {canManageConnections && (
+          <Link className="button primary" to="/settings/connections/new">
+            <Plus size={16} aria-hidden="true" />
+            {translate('common.addConnection')}</Link>
+        )}
       </div>
     </>
   )
