@@ -35,6 +35,7 @@
 .drawer-header {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   padding: 6px 6px 6px 16px;
@@ -44,7 +45,10 @@
    見出し (h2) だが、帯の中ではパスとして本文と同じ大きさで出す。開いたときにフォーカスを移す先でもあり、
    キーボードで移ったときは (:focus-visible) 共通の輪を出して、フォーカスの行き先を見せる。 */
 .drawer-path {
-  flex: 1 1 auto;
+  /* パスに 16 文字分 (samples/notes.md 程度) も残らないときは、名前の途中で折り返すより、
+     操作のボタンを次の行の右端へ回す。ボタンは音声で最大 7 個になり、1024px の既定の幅では
+     パスが 6〜7 文字しか残らなかった。 */
+  flex: 1 1 16ch;
   min-width: 0;
   margin: 0;
   padding: 8px 0;
@@ -55,6 +59,7 @@
 }
 .drawer-actions {
   flex: 0 0 auto;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 2px;
