@@ -17,7 +17,10 @@ export interface UserCreateInput {
 export interface UserUpdateInput {
   username: string
   displayName: string
-  status: 'active' | 'disabled'
+  /** 自分の行では送らない（自分を無効にする変更は API が断る）。 */
+  status?: 'active' | 'disabled'
+  /** SSO で入るユーザーでは送らない（IdP が正本）。消すときは null。 */
+  email?: string | null
 }
 
 // ユーザー管理（Settings > Access > Users）。管理者だけが開くので、キャッシュは持たない。

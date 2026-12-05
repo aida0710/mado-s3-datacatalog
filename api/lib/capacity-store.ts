@@ -1,5 +1,6 @@
 import type { Pools } from '../db.js'
 import type { ScanResult } from './scan.js'
+import { explainStorageError } from './storageError.js'
 
 export const CAPACITY_INTERVALS = [21600, 43200, 86400, 259200, 604800] as const
 export type CapacityStatus = 'waiting' | 'queued' | 'success' | 'partial' | 'error' | 'paused'
@@ -132,13 +133,15 @@ const safeNumber = (value: string | number): number => {
 
 const iso = (value: Date | null): string | null => value?.toISOString() ?? null
 
+// 走査が 1 ページ以上数えたあとで止まったときの理由。数えた分は途中までの結果として残す。
+const PARTIAL_SCAN_MESSAGE = 'the scan stopped partway; the result covers only the objects counted before it stopped'
+
+/**
+ * 計測の失敗の理由として画面に出す文。API のほかの文と同じく英語で、一覧や走査の失敗と同じ文にする
+ * (lib/storageError.ts)。鍵が断られたときは、どの設定を直すかまで書く。
+ */
 function publicError(error: unknown): string {
-  const name = typeof error === 'object' && error !== null && 'name' in error
-    ? String((error as { name?: unknown }).name) : ''
-  if (name === 'NoSuchBucket') return 'バケットが見つかりません'
-  if (name === 'AccessDenied' || name === 'Forbidden') return 'バケットを走査する権限がありません'
-  if (name === 'TimeoutError' || name === 'NetworkingError') return 'ストレージへの接続がタイムアウトしました'
-  return '容量の取得に失敗しました'
+  return explainStorageError(error)?.message ?? 'capacity measurement failed'
 }
 
 function settings(row?: SettingsRow): CapacitySettings {
@@ -164,6 +167,8 @@ export interface CapacityStore {
     scan: CapacityScanActivity
   }>
   scanActivity(connectionId: string): Promise<CapacityScanActivity>
+  /** 計測の対象のバケット。最後に一覧を取れたときのバケット (syncBuckets) と、そのあと計測したバケット。 */
+  targetBuckets(connectionId: string): Promise<string[]>
   prefixHistory(input: { connectionId: string; bucket: string; prefix: string; days: number }): Promise<CapacityPoint[]>
   listLatestBucketCapacity(): Promise<LatestBucketCapacity[]>
   listLatestPrefixCapacity(): Promise<LatestPrefixCapacity[]>
@@ -312,6 +317,12 @@ export function createCapacityStore(pools: Pools): CapacityStore {
 
     async scanActivity(connectionId) {
       return loadScanActivity(pools, connectionId)
+    },
+
+    async targetBuckets(connectionId) {
+      const result = await pools.ro.query<{ bucket: string }>(
+        `SELECT bucket FROM storage_capacity_targets WHERE connection_id = $1 ORDER BY bucket`, [connectionId])
+      return result.rows.map(row => row.bucket)
     },
 
     async prefixHistory({ connectionId, bucket, prefix, days }) {
@@ -528,11 +539,11 @@ export function createCapacityStore(pools: Pools): CapacityStore {
       await pools.rw.query(
         `INSERT INTO storage_capacity_targets
            (connection_id, bucket, enabled, interval_seconds, next_run_at, last_status, last_error, consecutive_failures)
-         VALUES ($1, $2, false, 86400, now(), 'partial', '走査が途中で終了しました', 1)
+         VALUES ($1, $2, false, 86400, now(), 'partial', $3, 1)
          ON CONFLICT (connection_id, bucket) DO UPDATE SET
-           last_status = 'partial', last_error = '走査が途中で終了しました',
+           last_status = 'partial', last_error = EXCLUDED.last_error,
            consecutive_failures = storage_capacity_targets.consecutive_failures + 1,
-           updated_at = now()`, [connectionId, bucket])
+           updated_at = now()`, [connectionId, bucket, PARTIAL_SCAN_MESSAGE])
     },
 
     async recordError(connectionId, bucket, error) {

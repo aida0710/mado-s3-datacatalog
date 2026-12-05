@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../lib/auth-context'
 import AdminPage from './AdminPage'
+import { SignedInAs } from '../tests/SignedInAs'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -89,7 +90,7 @@ describe('AdminPage', () => {
   it.each(['/settings/access/service-accounts', '/settings/access/unknown'])('%sを開くと転送せず見つからない旨を表示する', path => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
     renderAccessPage(path)
-    expect(screen.getByText('見つかりません')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ページが見つかりません' })).toBeInTheDocument()
     expect(screen.getByLabelText('location')).toHaveTextContent(path)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -112,7 +113,7 @@ describe('AdminPage', () => {
     const form = screen.getByRole('form', { name: '相田を編集' })
     expect(within(form).getByLabelText('表示名')).toHaveValue('相田')
     expect(within(form).getByLabelText('ユーザーID（ログインID）')).toHaveValue('aida')
-    expect(within(form).getByText('aida@example.jp')).toBeInTheDocument()
+    expect(within(form).getByLabelText('メールアドレス（任意）')).toHaveValue('aida@example.jp')
     expect(within(form).getByRole('button', { name: 'パスワードを再発行' })).toBeInTheDocument()
     expect(within(form).getByRole('button', { name: '削除' })).toBeInTheDocument()
 
@@ -143,14 +144,14 @@ describe('AdminPage', () => {
     await userEvent.click(await screen.findByText('相田'))
     await userEvent.click(within(screen.getByRole('form', { name: '相田を編集' })).getByRole('button', { name: '削除' }))
     const dialog = screen.getByRole('dialog', { name: 'ユーザーを削除' })
-    expect(dialog).toHaveTextContent('相田を削除しますか？この操作は取り消せません。')
+    expect(dialog).toHaveTextContent('「相田」を削除しますか？この操作は取り消せません。')
     expect(fetchMock).not.toHaveBeenCalledWith(`/api/internal/users/${AIDA_ID}`, expect.objectContaining({ method: 'DELETE' }))
 
     await userEvent.click(within(dialog).getByRole('button', { name: '削除' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       `/api/internal/users/${AIDA_ID}`, expect.objectContaining({ method: 'DELETE' }),
     ))
-    expect(await screen.findByText('相田を削除しました。')).toBeInTheDocument()
+    expect(await screen.findByText('「相田」を削除しました。')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -275,11 +276,28 @@ describe('AdminPage', () => {
     expect(screen.queryByRole('heading', { name: '監査ログ' })).not.toBeInTheDocument()
     expect(screen.getByText('時刻')).toBeInTheDocument()
     expect(screen.getByText('ユーザーを変更')).toBeInTheDocument()
-    expect(screen.getByText('OK')).toBeInTheDocument()
-    expect(screen.getByText('OK')).toHaveClass('status-badge')
+    expect(screen.getByText('成功した変更だけを記録して表示しています。ログイン、閲覧、断られた操作は含みません。')).toBeInTheDocument()
     await userEvent.click(screen.getByText('ユーザーを変更'))
     expect(screen.getByText('aida')).toBeInTheDocument()
     expect(screen.getByText('masaki')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '詳細を閉じる' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('Access の項目をどれも開けないユーザーは Account へ移し、理由を渡す', () => {
+    function AccountStub() {
+      return <output aria-label="account state">{JSON.stringify(useLocation().state)}</output>
+    }
+    render(
+      <SignedInAs role="curator">
+        <MemoryRouter initialEntries={['/settings/access/users']}>
+          <Routes>
+            <Route path="/settings/access/*" element={<AdminPage />} />
+            <Route path="/settings/account" element={<AccountStub />} />
+          </Routes>
+        </MemoryRouter>
+      </SignedInAs>,
+    )
+
+    expect(screen.getByRole('status', { name: 'account state' })).toHaveTextContent('{"redirectedFrom":"access"}')
   })
 })

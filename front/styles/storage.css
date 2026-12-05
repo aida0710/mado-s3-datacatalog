@@ -120,36 +120,56 @@ tr.selected .storage-meter {
   max-width: 300px;
   gap: 8px;
 }
+/* 「Connection」の見出し。値 (接続名) との違いは色で付け、文字は 12px を下回らせない。 */
 .connection-switcher-label {
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .connection-switcher-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 見出しと「接続を管理…」は常に見せ、間の接続の一覧 (.connection-switcher-list) だけを
+   スクロールさせる。共通の .popover はメニュー全体をスクロールさせるので、ここで打ち消す。 */
 .connection-switcher-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   top: calc(100% + 4px);
   min-width: 260px;
   max-width: 360px;
   box-shadow: var(--shadow-popover);
 }
 .connection-switcher-heading {
+  flex: none;
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+}
+.connection-switcher-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .connection-switcher-note {
   padding: 10px 14px;
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
+/* チェック (今の接続) の右に、接続名とアドレスを 2 行で並べる。 */
 .menu-item.connection-switcher-item {
-  flex-direction: column;
   align-items: flex-start;
-  gap: 0;
+}
+.connection-switcher-check {
+  flex: none;
+  margin-top: 3px;
+}
+.connection-switcher-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .connection-switcher-item-name {
   font-weight: 600;
@@ -162,6 +182,7 @@ tr.selected .storage-meter {
   overflow-wrap: anywhere;
 }
 .connection-switcher-manage {
+  flex: none;
   margin-top: 4px;
   border-top: 1px solid var(--border);
 }
@@ -178,6 +199,8 @@ tr.selected .storage-meter {
   align-items: flex-start;
   gap: 2px;
 }
+/* 入りきらない値 (長い URL) は先頭を「…」にして末尾を残す。どのファイルの URL かは末尾で分かるため。
+   右から左の向きにすると省略が左端に付く。中身は CopyMenu.tsx が dir="ltr" で包み、左から右に描く。 */
 .copy-menu-value {
   display: block;
   max-width: 100%;
@@ -187,6 +210,8 @@ tr.selected .storage-meter {
   font-size: var(--font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl;
+  text-align: left;
 }
 /* コピーした結果の吹き出し。地と文字を反転させ、どちらのテーマでも目に入るようにする。
    popover の既定の枠と位置 (inset: 0) は外し、CopyMenu.tsx が書く right と top / bottom で置く。 */
@@ -214,17 +239,25 @@ tr.selected .storage-meter {
 
 /* ── タグ ─────────────────────────────────────────────────────────── */
 /* 共通の .status-badge.status-neutral (小さなピル) に、利用者が決めた色の点を添える。行の高さを
-   増やさないよう、上下の余白は .status-badge より詰める。 */
+   増やさないよう、上下の余白は .status-badge より詰める。.status-badge は折り返さないので、
+   置き場所より長い名前は末尾を「…」で省き、列からはみ出して隣のボタンに重ならないようにする。 */
 .tag-badge {
+  max-width: 100%;
   padding: 2px 8px;
+}
+.tag-badge-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tag-color-dot {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  /* 白に近い色でも点が見えるよう、細い縁を付ける。 */
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+  /* 地に近い色 (明るいテーマの白、暗いテーマの #204060 など) でも点の形と色が分かるよう、
+     文字色を半分混ぜた縁を付ける。22% では暗いテーマのバッジの地とほぼ同じ明るさになり、溶けていた。 */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 50%, transparent);
 }
 /* 選択を切り替えるタグ (絞り込み・タグ検索)。押した状態はアクセントの地と枠。 */
 .tag-chip {
@@ -247,6 +280,21 @@ tr.selected .storage-meter {
   border-color: var(--accent);
   background: var(--accent-tint);
 }
+/* 帯 (.toolbar-item) に並べたタグは、帯の幅で折り返す。共通の .toolbar-item は幅を中身に合わせる
+   (flex: 0 0 auto) ので、タグが多いと帯が画面の外まで伸び、ページごと横にずれる。
+   一覧の絞り込みとタグ検索の両方の帯に効くよう、タグを直に持つ .toolbar-item を選ぶ。 */
+.toolbar-item:has(> .tag-chip) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tag-chip {
+  max-width: 100%;
+}
+.tag-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tag-picker-list {
   margin: 0;
   padding: 0;
@@ -254,6 +302,46 @@ tr.selected .storage-meter {
 }
 .tag-picker-list li + li {
   border-top: 1px solid var(--border);
+}
+/* Settings のタグの追加・変更 (TagForm)。名前の欄の上に「n / 32」、色の欄の横に候補の色、
+   下にバッジの見本を出す。 */
+.tag-form__label-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.tag-form__colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tag-form__preset {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 50%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tag-form__preset[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tag-form__preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: var(--font-size-sm);
+}
+/* Settings のタグの一覧の割り当ての数。 */
+.tags-table__count {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── フォルダの画面 (StorageBucket) ─────────────────────────────────── */
@@ -434,10 +522,34 @@ tr.selected .storage-meter {
 .scan-summary .link-button {
   margin-left: 6px;
 }
-/* 集計が途中までであることの印。数字の直後に小さく。 */
+/* 集計が途中までであることの断り。何件まで数えたかは title に出す。 */
 .scan-summary-partial {
   color: var(--error);
   cursor: help;
+}
+/* 走査した日時。帯の左の取得時刻と同じ書体にし、数字とは「·」で区切る。再走査の失敗の断りも同じく区切る。 */
+.scan-summary-at {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.scan-summary-at::before,
+.scan-summary-rescan-failed::before {
+  content: '·';
+  margin-right: 4px;
+}
+/* 走査中・走査の失敗は、ダイアログを閉じていても帯で分かるようにする。 */
+.scan-summary-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.scan-summary-failed {
+  color: var(--error);
+}
+
+/* 接続で止められている操作の帯 (ConnectionRestrictionsNotice)。一覧の上に 1 回だけ出し、検索の帯との間を詰める。 */
+.connection-restrictions {
+  margin: 0 0 12px;
 }
 
 /* ── ファイルの表 (EntryTable) ─────────────────────────────────────
@@ -450,7 +562,8 @@ tr.selected .storage-meter {
   width: 112px;
 }
 .entry-table .entry-col-modified {
-  width: 112px;
+  /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
+  width: 160px;
 }
 .entry-table .entry-col-actions,
 .entry-table .entry-cell-actions {
@@ -468,7 +581,13 @@ tr.selected .storage-meter {
 .entry-row-directory {
   cursor: pointer;
 }
-.entry-row-file:focus-visible {
+/* 接続の権限でプレビューできないファイルの行は、押しても開かない。 */
+.entry-row-file.no-preview {
+  cursor: default;
+}
+/* 行は ↑↓ で移る止まり先 (EntryTable)。今の行に枠を出す。 */
+.entry-row-file:focus-visible,
+.entry-row-directory:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -479,6 +598,12 @@ tr.selected .storage-meter {
   align-items: center;
   gap: 4px 10px;
   min-width: 0;
+}
+/* タグの並びは列の幅で折り返す。flex の子の既定 (min-width: auto) のままだと、いちばん長いタグの
+   幅まで並びが広がり、狭い画面で操作の列の「⋯」の下まではみ出していた。 */
+.entry-name > .badge-group {
+  min-width: 0;
+  max-width: 100%;
 }
 .entry-name-main {
   display: inline-flex;
@@ -514,9 +639,26 @@ tr.selected .storage-meter {
   font-variant-numeric: tabular-nums;
 }
 .state-message.entry-empty {
+  flex-wrap: wrap;
   min-height: 72px;
   margin: 0;
   background: var(--surface);
+  text-align: center;
+}
+
+/* バケット・ディレクトリを開けないときに README と一覧の代わりに出す案内 (StorageLocationUnavailable)。
+   API の文は直し方まで書いた長い文なので、見出しにせず本文の大きさで出す。 */
+.storage-location-unavailable-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  text-align: left;
+}
+.storage-location-unavailable-message > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--error);
 }
 
 /* 表の下の帯 (Pager)。 */
@@ -564,6 +706,22 @@ tr.selected .storage-meter {
 }
 
 /* ── 配下の集計のダイアログ (ScanModal・EstimatePanel) ─────────────── */
+/* 中央寄せだと、タブや走査の前後で高さが変わるたびに上端が動き、タブとボタンの位置がずれる。
+   上端をそろえる。ダイアログの高さの上限は画面から 48px 引いた値なので、上を 24px 空ければ下端も収まる。
+   640px 未満では Dialog が画面いっぱいに広がるので、下の @media (width < 640px) で余白を戻す。 */
+.dialog.scan-dialog {
+  margin-block: 24px auto;
+}
+/* 再走査の間は前回の結果が残るぶん中身が高くなり、下のボタン (中止・再走査) がダイアログの下端より下へ出て、
+   スクロールしないと押せなかった。ボタンの行はダイアログの下端に留め、中身だけをその上でスクロールさせる。
+   留めた行の後ろを中身が通るので、余白も行の内側 (padding) に持たせて背景で覆う。 */
+.dialog.scan-dialog > footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: 16px 22px 22px;
+  background: var(--background);
+}
 .scan-tabs {
   margin-bottom: 18px;
 }
@@ -608,8 +766,19 @@ tr.selected .storage-meter {
 .scan-table .scan-col-size {
   width: 112px;
 }
-.scan-table .scan-col-meter {
+.scan-table .scan-col-share {
   width: 30%;
+}
+/* 再走査中に残す前回の結果。進み具合と取り違えないよう、色を落とす。 */
+.scan-previous {
+  display: grid;
+  gap: 14px;
+  opacity: 0.55;
+}
+.scan-previous-title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
 .scan-dialog-status {
   display: inline-flex;
@@ -636,6 +805,21 @@ tr.selected .storage-meter {
 }
 .est-summary .muted {
   margin-left: 4px;
+}
+/* 列幅は見出しの行で決める。中身から決めると、行を開いて長い注意が出るたびに列幅が変わり、
+   名前の横の札が折り返して行の高さが動く。所要時間の欄は、英語のいちばん長い形 (1.7–2.5 seconds) が
+   1 行に収まる幅にする。 */
+.est-table {
+  table-layout: fixed;
+}
+.est-table .est-col-duration {
+  width: 9rem;
+}
+.est-table .est-col-cost {
+  width: 7rem;
+}
+.est-table td.numeric {
+  white-space: nowrap;
 }
 .est-row {
   cursor: pointer;
@@ -669,6 +853,28 @@ tr.selected .storage-meter {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
+}
+/* 一覧を取れなかった接続。使えない見込みが高いので、数字ごと色を落とす。 */
+.est-row-unavailable > td,
+.est-row-unavailable .est-toggle {
+  color: var(--muted);
+}
+.est-unavailable-note {
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
+}
+/* 候補をプロバイダで絞る切り替え。容量メトリクスの期間の切り替えと同じ押しボタンの並び。 */
+.est-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+/* 現在地の行の「今のまま置いた場合」。名前の下に、開閉の印の幅 (14px + 隙間 6px) だけ下げて出す。 */
+.est-current-note {
+  flex-basis: 100%;
+  padding-left: 20px;
+  font-size: var(--font-size-sm);
 }
 .est-warn {
   display: inline-flex;
@@ -720,6 +926,29 @@ tr.est-detail:hover > td {
   margin-top: 2px;
   color: var(--status-attention-text);
 }
+/* 移送が成り立たない注意 (容量不足)。ほかの注意より先に、強い色で出す。 */
+.est-warns-blocking {
+  margin: 0 0 12px;
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+.est-warns-blocking svg {
+  color: var(--status-danger-text);
+}
+/* 移動先のクラスならいつも出る説明。注意と見分けられるよう、色を落とす。 */
+.est-class-notes-title {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.est-warns-classNote {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.est-warns-classNote svg {
+  color: var(--muted);
+}
 .est-foot {
   display: flex;
   flex-wrap: wrap;
@@ -732,7 +961,9 @@ tr.est-detail:hover > td {
 .est-foot strong {
   color: var(--text);
 }
+/* API の文は長いので、ボタンの横に詰めずに次の行へ出す。 */
 .est-foot-error {
+  flex-basis: 100%;
   color: var(--error);
 }
 .est-manual {
@@ -801,15 +1032,25 @@ tr.est-detail:hover > td {
 .bucket-section + .bucket-section {
   margin-top: 32px;
 }
+/* 見出しの下の一文。見出しの下の余白 (.section-heading) を詰めて見出しに寄せる。 */
+.bucket-section-note {
+  margin: -6px 0 12px;
+}
 .bucket-table {
   table-layout: fixed;
 }
+/* 幅は見出しの「使用中」「In use」が 1 行に収まる分。900px 未満の押しやすい大きさのチェックボックスも入る。 */
 .bucket-table .bucket-col-use {
-  width: 52px;
+  width: 64px;
   padding: 4px 4px 4px 10px;
 }
+/* 見出しはほかの列の見出しと同じ高さに文字を置く (行のチェックボックスの詰めた余白を使わない)。 */
+.bucket-table th.bucket-col-use {
+  padding-block: 10px;
+}
 .bucket-table .bucket-col-date {
-  width: 120px;
+  /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
+  width: 160px;
   color: var(--muted);
 }
 .bucket-table .bucket-col-actions {
@@ -819,6 +1060,21 @@ tr.est-detail:hover > td {
 }
 .bucket-row {
   cursor: pointer;
+}
+/* 行は ↑↓ で移る止まり先 (ディレクトリの一覧と同じ)。今の行に枠を出す。名前の欄は、リンクの押せる範囲を
+   広げるために position: relative で、行の outline の上に描かれて枠が切れる。そこで枠は欄ごとの内側の影で描く。 */
+.bucket-row:focus-visible {
+  outline: none;
+}
+.bucket-row:focus-visible > td {
+  --bucket-row-focus-edges: inset 0 2px var(--accent), inset 0 -2px var(--accent);
+  box-shadow: var(--bucket-row-focus-edges);
+}
+.bucket-row:focus-visible > td:first-child {
+  box-shadow: inset 2px 0 var(--accent), var(--bucket-row-focus-edges);
+}
+.bucket-row:focus-visible > td:last-child {
+  box-shadow: inset -2px 0 var(--accent), var(--bucket-row-focus-edges);
 }
 .bucket-use {
   display: inline-flex;
@@ -872,7 +1128,11 @@ tr.est-detail:hover > td {
 .s3-path > .notice {
   margin: 0;
 }
+/* 結果は最大 100 件届く。そのまま並べると右の列だけが縦に伸びてバケットの一覧を押し出すので、
+   10 行ほど (1 行 34px) の高さで切ってスクロールさせる。最後の行を半分だけ見せて、続きがあると分かるようにする。 */
 .s3-path-results {
+  max-height: 352px;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -902,9 +1162,45 @@ tr.est-detail:hover > td {
 .tag-search .toolbar {
   margin-bottom: 16px;
 }
+/* タグのチップは帯の幅で折り返す。共通の .toolbar-item は縮まないので、タグが多いと
+   1 行のまま画面の外まで伸び、チップを押すたびにページが横へ動いていた。 */
+.tag-search .tag-search-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 結果をある場所の配下に絞っているときの一行と、接続全体に戻すボタン。 */
+.tag-search-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+.tag-search-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .tag-search-prompt {
   margin: 0;
   line-height: 1.6;
+}
+/* 割り当てを取り込む前に対象を確かめている間の進み具合。 */
+.tag-search-progress {
+  margin: 0 0 12px;
+}
+/* 接続に無い対象の一覧。数が多くてもダイアログの高さに収める。 */
+.tag-search-missing-targets {
+  max-height: 240px;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  list-style: none;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 .tag-search-path {
   font-family: var(--mono);
@@ -931,10 +1227,11 @@ tr.est-detail:hover > td {
   padding: 14px 16px;
   background: var(--surface);
 }
+/* 欄名は値との違いを色で付け、文字は説明文と同じ大きさにする。11px では 1440 の画面でも読みにくい。 */
 .capacity-summary dt,
 .capacity-metrics dt {
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .capacity-summary dd {
   margin: 4px 0 0;
@@ -942,6 +1239,17 @@ tr.est-detail:hover > td {
   font-weight: 550;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+/* 接続の容量の上限と使用率。上限を超えたら合計ごと警告の色にする。 */
+.capacity-limit {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+.capacity-over-limit,
+.capacity-over-limit .capacity-limit {
+  color: var(--status-attention-text);
 }
 /* 期間の切り替えと定期計測の設定 (一覧の上の帯と同じ灰色の帯)。 */
 .capacity-toolbar {
@@ -969,10 +1277,20 @@ tr.est-detail:hover > td {
   flex-wrap: wrap;
   gap: 4px;
 }
-.capacity-period > .button[aria-pressed='true'] {
+.capacity-period > .button[aria-pressed='true'],
+.est-filter > .button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-tint);
   font-weight: 600;
+}
+/* 計測中の帯。.notice の子の span を横に伸ばす指定 (.notice > span) に負けて、点滅する丸が
+   帯の幅いっぱいの棒になっていた。丸は 7px に保ち、伸ばすのは文の側にする。 */
+.capacity-activity > .storage-pulse-dot {
+  flex: none;
+}
+.capacity-activity > div {
+  flex: 1;
+  min-width: 0;
 }
 .capacity-activity > div > p {
   margin: 0;
@@ -995,6 +1313,13 @@ tr.est-detail:hover > td {
   min-width: 0;
   padding: 14px 16px 16px;
   border: 1px solid var(--border);
+  /* 上の帯に隠れないよう、移ったときに少し余白を残す。 */
+  scroll-margin-top: 16px;
+}
+/* バケットの直下から見に来たカード。 */
+.capacity-bucket.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .capacity-bucket-heading {
   display: flex;
@@ -1106,12 +1431,31 @@ tr.est-detail:hover > td {
 .capacity-prefixes-empty {
   margin-top: 14px;
 }
+/* 名前以外の列の幅を固定し、バケットのカードをまたいでも列の位置をそろえる。 */
+.capacity-prefix-table {
+  table-layout: fixed;
+}
+.capacity-prefix-table .capacity-col-size {
+  width: 104px;
+}
+.capacity-prefix-table .capacity-col-share {
+  width: 22%;
+}
+.capacity-prefix-table .capacity-col-delta {
+  width: 150px;
+}
+.capacity-prefix-table .capacity-col-objects {
+  width: 120px;
+}
+/* 長い名前は省略し、名前の title で全部を見せる。「開く」は省略せずに残す。 */
 .capacity-prefix-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
   min-width: 0;
+}
+.capacity-prefix-name > .capacity-open-link {
+  flex: none;
 }
 .capacity-prefix-toggle {
   display: inline-flex;
@@ -1129,23 +1473,23 @@ tr.est-detail:hover > td {
   color: var(--muted);
 }
 .capacity-prefix-toggle > span {
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .capacity-rest-name {
   padding-left: 34px;
 }
-.capacity-col-share {
-  width: 22%;
-}
-.capacity-share {
+/* 割合の棒と百分率 (ShareBar)。配下の集計の内訳の表でも使う。 */
+.share-bar {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.capacity-share > .storage-meter {
+.share-bar > .storage-meter {
   flex: 1;
 }
-.capacity-share > .mono {
+.share-bar > .mono {
   width: 3.5em;
   color: var(--muted);
   text-align: right;
@@ -1176,9 +1520,6 @@ tr.capacity-trend-row:hover > td {
   .bucket-table .bucket-col-actions {
     width: 58px;
   }
-  .bucket-table .bucket-col-use {
-    width: 56px;
-  }
   .tag-chip,
   .storage-toolbar-check,
   .s3-path-results a,
@@ -1197,6 +1538,13 @@ tr.capacity-trend-row:hover > td {
 }
 
 @media (width < 640px) {
+  /* Dialog の fullscreen-on-narrow で画面いっぱいに広げる幅なので、上の余白を付けない。 */
+  .dialog.scan-dialog {
+    margin-block: 0;
+  }
+  .dialog.scan-dialog > footer {
+    padding: 16px;
+  }
   /* 見出しが縦に積まれる幅では、接続先の一覧を見出しの操作の行いっぱいに開く。
      (右端に揃えると、行の左寄りにあるボタンから開いたときに画面の外へはみ出す。) */
   .page-actions:has(> .connection-switcher) {
@@ -1235,7 +1583,12 @@ tr.capacity-trend-row:hover > td {
     margin-left: 0;
   }
   /* 名前の列を残すため、割合の棒は省く (件数とサイズの数字は残る)。 */
-  .scan-table .scan-col-meter {
+  .scan-table .scan-col-share {
+    display: none;
+  }
+  /* 場所の列を残すため、種別の列は省く。種別は場所の書き方でも分かる (ディレクトリは末尾が「/」、
+     バケットは「(バケット直下)」)。 */
+  .tag-search .tag-search-kind {
     display: none;
   }
   .scan-table .scan-col-count {
@@ -1258,6 +1611,17 @@ tr.capacity-trend-row:hover > td {
   .est-table td {
     padding-right: 8px;
     padding-left: 8px;
+  }
+  /* 名前の列を残すため数字の欄を詰め、入らない単位や見出しは次の行へ折り返す。 */
+  .est-table .est-col-duration {
+    width: 5rem;
+  }
+  .est-table .est-col-cost {
+    width: 4rem;
+  }
+  .est-table th,
+  .est-table td.numeric {
+    white-space: normal;
   }
   .est-detail > td,
   tr.est-detail:hover > td {

@@ -240,6 +240,19 @@
               }
             }
           },
+          "403": {
+            "description": "権限がない、または接続で許可していない操作",
+            "x-mado-error-codes": [
+              "account_disabled"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
@@ -669,7 +682,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -741,7 +755,7 @@
                   },
                   "username": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"
+                    "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63})$"
                   }
                 },
                 "required": [
@@ -778,7 +792,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -884,7 +899,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -1002,7 +1018,8 @@
           "401": {
             "description": "認証されていない",
             "x-mado-error-codes": [
-              "authentication_required"
+              "authentication_required",
+              "account_disabled"
             ],
             "content": {
               "application/json": {
@@ -1274,6 +1291,220 @@
                         }
                       }
                     }
+                  },
+                  "scanEnabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "scanPageSize": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 100
+                      },
+                      {
+                        "type": "number",
+                        "const": 250
+                      },
+                      {
+                        "type": "number",
+                        "const": 500
+                      },
+                      {
+                        "type": "number",
+                        "const": 1000
+                      }
+                    ]
+                  },
+                  "capacityMetricsEnabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "listCacheTtlSec": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "capacityTracking": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "intervalSeconds"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "pricing": {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "aws",
+                              "wasabi",
+                              "onprem",
+                              "other"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "region": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "storageClass": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "STANDARD",
+                              "INTELLIGENT_TIERING",
+                              "STANDARD_IA",
+                              "ONEZONE_IA",
+                              "GLACIER_IR",
+                              "GLACIER",
+                              "DEEP_ARCHIVE"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "readMbps": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "writeMbps": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "parallelism": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "requestOverheadMs": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "instability": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "capacityBytes": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "storagePerGbMonth": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "egressPerGb": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "putPer1000": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "getPer1000": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -1302,6 +1533,8 @@
             "x-mado-error-codes": [
               "unknown_allowlist_users",
               "readme_read_required",
+              "scheduled_capacity_requires_scan",
+              "scheduled_capacity_requires_metrics",
               "invalid_request"
             ],
             "content": {
@@ -1432,6 +1665,164 @@
             "x-mado-error-codes": [
               "forbidden",
               "password_change_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "想定外の失敗",
+            "x-mado-error-codes": [
+              "internal_error"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "一時的に処理できない",
+            "x-mado-error-codes": [
+              "oidc_unavailable",
+              "authentication_unavailable"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/connections/check": {
+      "post": {
+        "operationId": "postInternalConnectionsCheck",
+        "tags": [
+          "connections"
+        ],
+        "summary": "保存前の値で ListBuckets を 1 回試す (connectionId を渡して鍵を省くと保存済みの鍵を使う)",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": []
+          }
+        ],
+        "x-mado-access": "internal",
+        "x-mado-permission": "connections:manage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "format": "uri"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "accessKeyId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "secretAccessKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "forcePathStyle": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "region",
+                  "forcePathStyle"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "要求を読めない",
+            "x-mado-error-codes": [
+              "invalid_request"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない",
+            "x-mado-error-codes": [
+              "authentication_required",
+              "invalid_token"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "権限がない、または接続で許可していない操作",
+            "x-mado-error-codes": [
+              "invalid_origin",
+              "forbidden",
+              "password_change_required"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない (見せない接続のものを含む)",
+            "x-mado-error-codes": [
+              "not_found"
             ],
             "content": {
               "application/json": {
@@ -1934,6 +2325,10 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "isDefault": {
+                    "type": "boolean",
+                    "const": false
                   }
                 }
               }
@@ -2255,7 +2650,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -2270,7 +2664,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -2283,6 +2691,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -2296,8 +2705,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -2445,7 +2854,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -2460,7 +2868,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -2473,6 +2895,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -2486,8 +2909,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -2960,6 +3383,20 @@
                   "contentMediaType": "text/plain; charset=utf-8"
                 }
               }
+            },
+            "headers": {
+              "X-Preview-Truncated": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "先頭で打ち切ったときに 1。全体を返したときは付かない"
+              },
+              "X-Preview-Total-Bytes": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "全体のバイト数 (tar-entry ではエントリの大きさ)。ストレージが大きさを返さないときは付かない"
+              }
             }
           },
           "400": {
@@ -2993,7 +3430,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3008,7 +3444,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3047,6 +3497,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3060,8 +3511,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3180,7 +3631,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3195,7 +3645,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3234,6 +3698,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3247,8 +3712,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3367,7 +3832,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3382,7 +3846,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3421,6 +3899,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3434,8 +3913,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3565,7 +4044,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3580,7 +4058,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3619,6 +4111,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3632,8 +4125,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3763,7 +4256,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3778,7 +4270,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -3817,6 +4323,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -3830,8 +4337,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -3931,7 +4438,7 @@
         ],
         "responses": {
           "200": {
-            "description": "1 行 1 つの JSON。{\"mode\"} → {\"entry\"} の並び → {\"done\":{truncated,hasMore,offset,limit}}。途中の失敗は {\"error\"}",
+            "description": "1 行 1 つの JSON。{\"mode\"} → {\"entry\"} の並び → {\"done\":{truncated,hasMore,offset,limit}}。途中で {\"progress\":{bytes,requests?,totalBytes?}} (totalBytes は圧縮の tar の全体のバイト数) を挟む。途中の失敗は {\"error\",\"code\"}",
             "content": {
               "application/x-ndjson; charset=utf-8": {
                 "schema": {
@@ -3973,7 +4480,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -3988,7 +4494,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4027,6 +4547,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4040,8 +4561,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4140,13 +4661,27 @@
         ],
         "responses": {
           "200": {
-            "description": "エントリの中身",
+            "description": "エントリの中身 (maxBytes を付けたときは先頭)",
             "content": {
               "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "contentMediaType": "application/octet-stream"
                 }
+              }
+            },
+            "headers": {
+              "X-Preview-Truncated": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "先頭で打ち切ったときに 1。全体を返したときは付かない"
+              },
+              "X-Preview-Total-Bytes": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "全体のバイト数 (tar-entry ではエントリの大きさ)。ストレージが大きさを返さないときは付かない"
               }
             }
           },
@@ -4204,7 +4739,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4219,7 +4753,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4272,6 +4820,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4285,8 +4834,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4417,7 +4966,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4432,7 +4980,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4485,6 +5047,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4498,8 +5061,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4626,7 +5189,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4641,7 +5203,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -4693,6 +5269,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -4706,8 +5283,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -4959,7 +5536,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -4974,7 +5550,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -5000,6 +5590,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -5013,8 +5604,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -5139,7 +5730,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "invalid_origin",
               "forbidden",
               "password_change_required"
@@ -5155,7 +5745,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -5168,6 +5772,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -5181,8 +5786,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -5662,7 +6267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TagList"
+                  "$ref": "#/components/schemas/TagWithUsageList"
                 }
               }
             }
@@ -6758,7 +7363,7 @@
         "tags": [
           "jobs"
         ],
-        "summary": "実行中か最後のジョブ (画面を開き直したときにつなぎ直すため)",
+        "summary": "実行中のジョブ、最後に成功したジョブ、その後に失敗したジョブ (画面を開き直したときにつなぎ直し、前回の結果と失敗の理由を出すため)",
         "security": [
           {
             "sessionCookie": []
@@ -6796,7 +7401,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/LatestJobs"
                 }
               }
             }
@@ -7361,7 +7966,6 @@
             "description": "権限がない、または接続で許可していない操作",
             "x-mado-error-codes": [
               "capability_disabled",
-              "blocked_endpoint",
               "forbidden",
               "password_change_required"
             ],
@@ -7376,7 +7980,21 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今の状態と衝突する",
+            "x-mado-error-codes": [
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -7389,6 +8007,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -7402,8 +8021,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -7655,7 +8274,6 @@
               "scan_disabled",
               "bucket_metrics_disabled",
               "capability_disabled",
-              "blocked_endpoint",
               "invalid_origin",
               "forbidden",
               "password_change_required"
@@ -7671,6 +8289,7 @@
           "404": {
             "description": "見つからない (見せない接続のものを含む)",
             "x-mado-error-codes": [
+              "bucket_not_found",
               "not_found"
             ],
             "content": {
@@ -7684,7 +8303,8 @@
           "409": {
             "description": "今の状態と衝突する",
             "x-mado-error-codes": [
-              "capacity_scan_running"
+              "capacity_scan_running",
+              "blocked_endpoint"
             ],
             "content": {
               "application/json": {
@@ -7697,6 +8317,7 @@
           "500": {
             "description": "想定外の失敗",
             "x-mado-error-codes": [
+              "storage_request_failed",
               "internal_error"
             ],
             "content": {
@@ -7710,8 +8331,8 @@
           "502": {
             "description": "連携先 (S3) から使える応答を得られない",
             "x-mado-error-codes": [
-              "storage_request_failed",
-              "storage_unavailable"
+              "storage_unavailable",
+              "storage_access_denied"
             ],
             "content": {
               "application/json": {
@@ -8399,7 +9020,7 @@
                 "properties": {
                   "username": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"
+                    "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63})$"
                   },
                   "email": {
                     "anyOf": [
@@ -8578,7 +9199,19 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"
+                        "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 320,
+                        "format": "email"
                       },
                       {
                         "type": "null"
@@ -8674,7 +9307,9 @@
             "description": "今の状態と衝突する",
             "x-mado-error-codes": [
               "already_exists",
-              "last_active_admin"
+              "last_active_admin",
+              "cannot_change_own_status",
+              "sso_email_managed"
             ],
             "content": {
               "application/json": {
@@ -8973,7 +9608,8 @@
           "409": {
             "description": "今の状態と衝突する",
             "x-mado-error-codes": [
-              "last_active_admin"
+              "last_active_admin",
+              "cannot_change_own_roles"
             ],
             "content": {
               "application/json": {
@@ -10052,6 +10688,61 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "users",
+                "accessTokens",
+                "connections",
+                "tags",
+                "readme",
+                "features",
+                "storage"
+              ]
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
         ],
         "responses": {
@@ -10535,7 +11226,11 @@
               "unknown_role",
               "last_active_admin",
               "cannot_delete_self",
+              "cannot_change_own_roles",
+              "cannot_change_own_status",
               "sso_password_managed",
+              "sso_email_managed",
+              "account_disabled",
               "not_found",
               "already_exists",
               "unknown_connection",
@@ -10552,6 +11247,8 @@
               "blocked_endpoint",
               "storage_unavailable",
               "storage_request_failed",
+              "storage_access_denied",
+              "bucket_not_found",
               "object_changed",
               "range_not_satisfiable",
               "request_queue_full",
@@ -10998,6 +11695,12 @@
             "items": {
               "$ref": "#/components/schemas/CapacityBucketHistory"
             }
+          },
+          "bucketListError": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -11006,7 +11709,8 @@
           "capacityBytes",
           "tracking",
           "scan",
-          "buckets"
+          "buckets",
+          "bucketListError"
         ],
         "additionalProperties": false
       },
@@ -11254,7 +11958,10 @@
             "type": "string"
           },
           "accessKeyIdMasked": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "forcePathStyle": {
             "type": "boolean"
@@ -11403,6 +12110,59 @@
           "users"
         ],
         "additionalProperties": false
+      },
+      "ConnectionCheckFailureReason": {
+        "type": "string",
+        "enum": [
+          "auth_failed",
+          "unreachable",
+          "blocked_endpoint",
+          "storage_error"
+        ]
+      },
+      "ConnectionCheckResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              },
+              "bucketCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "ok",
+              "bucketCount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "reason": {
+                "$ref": "#/components/schemas/ConnectionCheckFailureReason"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "ConnectionList": {
         "type": "array",
@@ -12004,6 +12764,47 @@
           }
         ]
       },
+      "LatestJobs": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Job"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestDone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Job"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestFailure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Job"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active",
+          "latestDone",
+          "latestFailure"
+        ],
+        "additionalProperties": false
+      },
       "ListBuckets": {
         "type": "object",
         "properties": {
@@ -12421,10 +13222,14 @@
           "exists": {
             "type": "boolean",
             "const": false
+          },
+          "has_history": {
+            "type": "boolean"
           }
         },
         "required": [
-          "exists"
+          "exists",
+          "has_history"
         ],
         "additionalProperties": false
       },
@@ -12503,6 +13308,9 @@
           },
           "size_bytes": {
             "type": "number"
+          },
+          "has_history": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12510,7 +13318,8 @@
           "body",
           "last_editor",
           "last_edited_at",
-          "size_bytes"
+          "size_bytes",
+          "has_history"
         ],
         "additionalProperties": false
       },
@@ -12531,6 +13340,9 @@
           },
           "size_bytes": {
             "type": "number"
+          },
+          "snippet": {
+            "$ref": "#/components/schemas/ReadmeSearchSnippet"
           }
         },
         "required": [
@@ -12538,7 +13350,8 @@
           "prefix",
           "editor",
           "edited_at",
-          "size_bytes"
+          "size_bytes",
+          "snippet"
         ],
         "additionalProperties": false
       },
@@ -12554,6 +13367,26 @@
         },
         "required": [
           "hits"
+        ],
+        "additionalProperties": false
+      },
+      "ReadmeSearchSnippet": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "match_start": {
+            "type": "number"
+          },
+          "match_length": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "text",
+          "match_start",
+          "match_length"
         ],
         "additionalProperties": false
       },
@@ -12686,12 +13519,6 @@
           }
         }
       },
-      "TagList": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/Tag"
-        }
-      },
       "TagSearchHit": {
         "type": "object",
         "properties": {
@@ -12720,6 +13547,36 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/TagSearchHit"
+        }
+      },
+      "TagWithUsage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "assignment_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "assignment_count"
+        ],
+        "additionalProperties": false
+      },
+      "TagWithUsageList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/TagWithUsage"
         }
       },
       "TargetKind": {
@@ -12759,6 +13616,9 @@
             ]
           },
           "sameConnection": {
+            "type": "boolean"
+          },
+          "listingFailed": {
             "type": "boolean"
           },
           "durationSec": {
@@ -12831,6 +13691,7 @@
           "storageClass",
           "storageClassLabel",
           "sameConnection",
+          "listingFailed",
           "durationSec",
           "upfront",
           "monthlyUsd",
@@ -12891,6 +13752,9 @@
               "totalBytes": {
                 "type": "number"
               },
+              "partial": {
+                "type": "boolean"
+              },
               "scannedAt": {
                 "type": [
                   "string",
@@ -12901,6 +13765,7 @@
             "required": [
               "objectCount",
               "totalBytes",
+              "partial",
               "scannedAt"
             ],
             "additionalProperties": false

@@ -201,9 +201,9 @@ function round(n: number): number {
 /** meteredUnitMap から 1 行引く。無ければ落とす (静かに 0 にしない)。 */
 function rate(rows: Record<string, MeteredRow>, name: string, region: string): number {
   const row = rows[name]
-  if (!row) throw new Error(`料金の行が見つかりません (${region}): ${JSON.stringify(name)}`)
+  if (!row) throw new Error(`the AWS price list has no row ${JSON.stringify(name)} for ${region}`)
   const n = Number(row.price)
-  if (!Number.isFinite(n)) throw new Error(`料金が数値ではありません (${region}): ${name}`)
+  if (!Number.isFinite(n)) throw new Error(`the AWS price for ${JSON.stringify(name)} in ${region} is not a number`)
   return n
 }
 
@@ -269,18 +269,25 @@ function buildEgress(dt: PriceListDoc, code: string): { tiers: EgressTier[]; fre
       p.attributes.usagetype.endsWith('DataTransfer-Out-Bytes'))
     .map(p => p.attributes!.usagetype!)
     .find(u => !u.startsWith('Global-'))
-  if (!usagetype) throw new Error(`egress の usagetype が見つかりません: ${code}`)
+  if (!usagetype) throw new Error(`the AWS price list has no data transfer usage type for ${code}`)
 
   const tiers = tiersFromPriceList(dt, usagetype)
   // 有料段階が 1 つも無いのは「取り違えた」ときの症状。空でなくても落とす。
   if (!tiers.some(t => t.usd > 0)) {
-    throw new Error(`egress の単価が全て 0 です — usagetype を取り違えた可能性 (${code}: ${usagetype})`)
+    throw new Error(`every data transfer price for ${code} (${usagetype}) is 0; the usage type is probably the wrong one`)
   }
 
   const freeGb = tiersFromPriceList(dt, 'Global-DataTransfer-Out-Bytes')
     .find(t => t.usd === 0)?.upToGb ?? 0
 
   return { tiers, freeGb }
+}
+
+/** Node の fetch は原因を cause に入れる (例: getaddrinfo ENOTFOUND calculator.aws)。無ければ本体の文。 */
+function fetchFailureReason(error: unknown): string {
+  const cause = (error as { cause?: unknown }).cause
+  if (cause instanceof Error) return cause.message
+  return error instanceof Error ? error.message : String(error)
 }
 
 export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<PricingCatalog> {
@@ -295,10 +302,21 @@ export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<Pric
     const ac = new AbortController()
     const onAbort = (): void => ac.abort()
     opts.signal?.addEventListener('abort', onAbort, { once: true })
-    const timer = setTimeout(() => ac.abort(), timeoutMs)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; ac.abort() }, timeoutMs)
+    const host = new URL(url).host
     try {
-      const res = await doFetch(url, { signal: ac.signal })
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}: ${url}`)
+      let res: Response
+      try {
+        res = await doFetch(url, { signal: ac.signal })
+      } catch (error) {
+        // fetch の失敗は「fetch failed」だけで、どこへ接続できなかったのかが分からない。
+        // 画面にそのまま出すので、相手のホストと原因 (DNS・拒否・時間切れ) を入れた文にする。
+        if (timedOut) throw new Error(`${host} did not respond within ${timeoutMs / 1000} seconds`, { cause: error })
+        if (opts.signal?.aborted) throw new Error('the pricing update was canceled', { cause: error })
+        throw new Error(`could not connect to ${host} (${fetchFailureReason(error)})`, { cause: error })
+      }
+      if (!res.ok) throw new Error(`${host} returned ${res.status} ${res.statusText} for ${url}`)
       return await res.json() as T
     } finally {
       clearTimeout(timer)
@@ -306,7 +324,7 @@ export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<Pric
     }
   }
 
-  progress('料金表を取得中')
+  progress('fetching the S3 price list')
   const s3 = await getJson<MeteredMap>(S3_METERED)
 
   const dtIndex = await getJson<{ regions: Record<string, { currentVersionUrl?: string }> }>(
@@ -315,12 +333,12 @@ export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<Pric
 
   const regions: Record<string, AwsRegionPricing> = {}
   for (const { code, label } of FETCH_REGIONS) {
-    progress(`${code} の単価を取得中`)
+    progress(`fetching ${code} prices`)
     const rows = s3.regions[label]
-    if (!rows) throw new Error(`料金表にリージョンがありません: ${label}`)
+    if (!rows) throw new Error(`the AWS price list has no region ${JSON.stringify(label)}`)
 
     const url = dtIndex.regions[code]?.currentVersionUrl
-    if (!url) throw new Error(`AWSDataTransfer にリージョンがありません: ${code}`)
+    if (!url) throw new Error(`the AWSDataTransfer price list has no region ${code}`)
     const dt = await getJson<PriceListDoc>(`${PRICE_LIST}${url}`)
     const egress = buildEgress(dt, code)
 

@@ -7,11 +7,12 @@ interface Props {
 // 一定に保つ。色を使うのは点だけなので、ダークテーマでも同じように読める。
 //
 // #RRGGBB 形式のみを想定 (storage-tags API がこの形式のみ許可する)。
+// 置き場所より長い名前は末尾を「…」で省くので、title で全部を見せる。
 export function TagBadge({ tag }: Props) {
   return (
-    <span className="status-badge status-neutral tag-badge">
+    <span className="status-badge status-neutral tag-badge" title={tag.name}>
       <TagColorDot color={tag.color} />
-      {tag.name}
+      <span className="tag-badge-name">{tag.name}</span>
     </span>
   )
 }

@@ -1,15 +1,21 @@
 import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixtures'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import type { Connection } from '../lib/api/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ConnectionsPage from './ConnectionsPage'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
+import { SignedInAs } from '../tests/SignedInAs'
+import { setLocale } from '../i18n/locale'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
   return {
-    api: { ...mod.api, listConnections: vi.fn(), setDefaultConnection: vi.fn() },
+    api: {
+      ...mod.api, listConnections: vi.fn(), setDefaultConnection: vi.fn(),
+      createConnection: vi.fn(), deleteConnection: vi.fn(),
+    },
   }
 })
 
@@ -44,7 +50,7 @@ describe('ConnectionsPage の一覧の表', () => {
   it('広い画面では名前・エンドポイント・リージョン・操作を一行に並べる', async () => {
     setScreenWidth('wide')
     vi.mocked(api.listConnections).mockResolvedValue([connection])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 
     const row = (await screen.findByText('cloudflare r2')).closest('tr') as HTMLElement
     expect(within(row).getByText(LONG_ENDPOINT)).toBeInTheDocument()
@@ -60,7 +66,7 @@ describe('ConnectionsPage の一覧の表', () => {
   it('長い endpoint を語中で折り返せるようにしている', async () => {
     setScreenWidth('wide')
     vi.mocked(api.listConnections).mockResolvedValue([connection])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 
     // 空白を含まない endpoint は、語中で折り返せないと表の幅を押し広げる。
     expect(await screen.findByText(LONG_ENDPOINT)).toHaveClass('break-word')
@@ -69,7 +75,7 @@ describe('ConnectionsPage の一覧の表', () => {
   it('狭い画面では名前だけを行に残し、エンドポイントと操作は行の下に開く', async () => {
     setScreenWidth('narrow')
     vi.mocked(api.listConnections).mockResolvedValue([connection])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 
     await screen.findByText('cloudflare r2')
     expect(screen.queryByText(LONG_ENDPOINT)).not.toBeInTheDocument()
@@ -92,66 +98,171 @@ describe('ConnectionsPage の一覧の表', () => {
 
 // 接続定義を環境間で持ち運ぶための入出力。
 describe('ConnectionsPage インポート / エクスポート', () => {
-  const pickFile = async (json: unknown, mode: '追記' | '置き換え' = '追記') => {
-    const input = screen.getByLabelText('接続をインポート') as HTMLInputElement
+  const chooseFile = (json: unknown, inputLabel = '接続をインポート') => {
+    const input = screen.getByLabelText(inputLabel) as HTMLInputElement
     const file = new File([JSON.stringify(json)], 'x.json', { type: 'application/json' })
     fireEvent.change(input, { target: { files: [file] } })
-    // ファイルを選ぶと取り込み方法を聞かれる。既定は追記。
-    fireEvent.click(await screen.findByRole('button', { name: mode }))
   }
+  const exportEntry = (name: string, keys: { accessKeyId: string; secretAccessKey: string }) => ({
+    name, endpoint: 'https://e', region: 'auto', ...keys, forcePathStyle: true, listObjectsVersion: 'v2',
+  })
+  const WITH_KEYS = { accessKeyId: 'AKIA', secretAccessKey: 'sec' }
+  const named = (name: string): Connection => ({ ...connection, id: `id-${name}`, name })
 
-  it('mado のファイルでなければ取り込まない', async () => {
+  it('mado のファイルでなければ、取り込み方法を聞かずに知らせる', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
-    await pickFile({ hello: 'world' })
+    chooseFile({ mado: 'tags', tags: [] })
     expect(await screen.findByRole('alert')).toHaveTextContent('エクスポートファイルではありません')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('ファイルを読んだ時点で、追記と置き換えのそれぞれで何件どうなるかを出す', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([named('kept'), named('old-a'), named('old-b')])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByText('kept')
+
+    chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS), exportEntry('new', WITH_KEYS)] })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getAllByText('追加 1 件 / スキップ 1 件 / 削除 0 件')).toHaveLength(1)
+    expect(within(dialog).getByText('追加 1 件 / スキップ 1 件 / 削除 2 件')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/connection_id/)).not.toBeInTheDocument()
+  })
+
+  it('置き換えで消える接続があれば、名前を並べてもう一度確かめてから消す', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([named('kept'), named('old-a')])
+    vi.mocked(api.deleteConnection).mockResolvedValue({ ok: true })
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByText('kept')
+
+    chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS)] })
+    fireEvent.click(await screen.findByRole('button', { name: '置き換え (1件を削除)…' }))
+    const confirm = await screen.findByRole('dialog', { name: '1件を削除して置き換える' })
+    expect(within(confirm).getByText('old-a')).toBeInTheDocument()
+    expect(api.deleteConnection).not.toHaveBeenCalled()
+
+    fireEvent.click(within(confirm).getByRole('button', { name: '1件を削除して置き換える' }))
+    await waitFor(() => expect(api.deleteConnection).toHaveBeenCalledWith('id-old-a'))
+    expect(api.deleteConnection).toHaveBeenCalledTimes(1)
+  })
+
+  it('英語の画面では、対象を小文字の複数形で文に入れる', async () => {
+    setLocale('en')
+    vi.mocked(api.listConnections).mockResolvedValue([named('kept'), named('old-a')])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByText('kept')
+
+    chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS)] }, 'Import connections')
+    expect(await screen.findByRole('dialog', { name: 'How to import connections' })).toHaveTextContent(
+      '— Match the contents of the file. Existing items missing from the file will be deleted. Items present in both')
+    fireEvent.click(screen.getByRole('button', { name: 'Replace (delete 1)…' }))
+    expect(await screen.findByText('The following connections are not in the file and will be deleted. This cannot be undone.')).toBeInTheDocument()
   })
 
   // エクスポートは雛形なので鍵が空。そのまま取り込もうとしたら理由を出す
   // (API の min(1) エラーをそのまま見せない)。
-  it('鍵が空の項目は理由つきで失敗として数える', async () => {
+  it('鍵が空の項目は、取り込む前と結果の両方で理由を出し、1件も取り込めなければそう書く', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
-    await pickFile({
-      mado: 'connections', version: 1,
-      connections: [{
-        name: 'r2', endpoint: 'https://e', region: 'auto',
-        accessKeyId: '', secretAccessKey: '',
-        forcePathStyle: true, listObjectsVersion: 'v2',
-      }],
-    })
+    chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('r2', { accessKeyId: '', secretAccessKey: '' })] })
+    const dialog = await screen.findByRole('dialog')
+    // 取り込めない理由は、追記と置き換えのどちらでも同じなので 1 か所にだけ出す。
+    expect(within(dialog).getByText('取り込めないもの1件:')).toBeInTheDocument()
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent('r2: アクセスキーとシークレットアクセスキーが未入力です')
+    fireEvent.click(within(dialog).getByRole('button', { name: '追記' }))
 
-    expect(await screen.findByText(/失敗 1 件/)).toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('シークレットキーが空')
+    expect(await screen.findByText('取り込めませんでした: 追加 0 件 / スキップ 0 件 / 失敗 1 件')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('r2: アクセスキーとシークレットアクセスキーが未入力です')
+  })
+
+  it('取り込めない項目が4件以上あっても黙って省かず、残りは「ほか n 件」に畳む', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByLabelText('接続をインポート')
+
+    const names = ['r1', 'r2', 'r3', 'r4', 'r5']
+    chooseFile({ mado: 'connections', version: 2, connections: names.map(name => exportEntry(name, { accessKeyId: '', secretAccessKey: '' })) })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('取り込めないもの5件:')).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('listitem').map(item => item.textContent?.split(':')[0])).toEqual(names)
+    expect(within(dialog).getByText('ほか2件')).toBeInTheDocument()
   })
 
   it('鍵を書き足した項目は createConnection で作る', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
-    const create = vi.spyOn(api, 'createConnection').mockResolvedValue(connection)
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    vi.mocked(api.createConnection).mockResolvedValue(connection)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
-    await pickFile({
-      mado: 'connections', version: 1,
-      connections: [{
-        name: 'r2', endpoint: 'https://e', region: 'auto',
-        accessKeyId: 'AKIA', secretAccessKey: 'sec',
-        forcePathStyle: true, listObjectsVersion: 'v2',
-      }],
-    })
+    chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('r2', WITH_KEYS)] })
+    fireEvent.click(await screen.findByRole('button', { name: '追記' }))
 
-    // capabilities を持たない (v1 初期の) エクスポートは全許可として取り込む。
-    await waitFor(() => expect(create).toHaveBeenCalledWith({
+    // capabilities を持たないエクスポートは全許可として取り込む。
+    await waitFor(() => expect(api.createConnection).toHaveBeenCalledWith({
       name: 'r2', endpoint: 'https://e', region: 'auto',
       accessKeyId: 'AKIA', secretAccessKey: 'sec',
       forcePathStyle: true, listObjectsVersion: 'v2',
       capabilities: ALL_CAPABILITIES_ON,
       visibility: { mode: 'public', allowedUserIds: [] },
     }))
-    expect(await screen.findByText('追加 1 件 / スキップ 0 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みました: 追加 1 件 / スキップ 0 件')).toBeInTheDocument()
+  })
+
+  it('結果は閉じられる通知で出し、失敗が多いときは4件目から「ほか n 件」に畳む', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByLabelText('接続をインポート')
+
+    const missingKeys = { accessKeyId: '', secretAccessKey: '' }
+    chooseFile({
+      mado: 'connections', version: 2,
+      connections: ['a', 'b', 'c', 'd', 'e'].map(name => exportEntry(name, missingKeys)),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '追記' }))
+
+    expect(await screen.findByText('ほか2件')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByText(/取り込みました/)).not.toBeInTheDocument()
+  })
+})
+
+describe('ConnectionsPage の保存のあと', () => {
+  it('編集から戻ったら、保存した接続を知らせてその行を目立たせる', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([connection])
+    render(
+      <SignedInAs role="admin">
+        <MemoryRouter initialEntries={[{
+          pathname: '/settings/connections',
+          state: { kind: 'created', connectionId: 'r2', name: 'cloudflare r2' },
+        }]}>
+          <ConnectionsPage />
+        </MemoryRouter>
+      </SignedInAs>,
+    )
+
+    expect(await screen.findByText('接続「cloudflare r2」を追加しました。')).toBeInTheDocument()
+    const row = (await screen.findByText('cloudflare r2', { selector: 'strong' })).closest('tr')
+    expect(row).toHaveClass('connection-row--saved')
+  })
+
+  it('削除の確認に、一緒に消えるものとエンドポイントを出し、消したら知らせる', async () => {
+    setScreenWidth('wide')
+    vi.mocked(api.listConnections).mockResolvedValue([{ ...connection, isDefault: true }])
+    vi.mocked(api.deleteConnection).mockResolvedValue({ ok: true })
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    fireEvent.click(await screen.findByRole('button', { name: '削除' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(LONG_ENDPOINT)).toBeInTheDocument()
+    expect(within(dialog).getByText(/READMEの編集履歴・お気に入り・タグの割り当て・容量の記録も削除され、元に戻せません/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/この接続はデフォルトです。/)).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '削除' }))
+    expect(await screen.findByText('接続「cloudflare r2」を削除しました。')).toBeInTheDocument()
+    vi.mocked(window.matchMedia).mockRestore?.()
   })
 })

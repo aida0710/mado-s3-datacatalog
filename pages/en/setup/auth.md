@@ -33,15 +33,19 @@ Manage users in **Settings → Access → Users**.
 | Role | Main permissions |
 | --- | --- |
 | Viewer | Viewing Storage |
-| Curator | Viewing, and editing READMEs and tags |
-| Operator | Viewing and operating jobs |
+| Curator | Viewing, editing READMEs and tags, and switching a bucket's **In use** check |
+| Operator | Viewing and operating jobs (directory summaries and pricing updates) |
 | Admin | All permissions, including managing connections, settings, users, and access tokens, and viewing the audit log |
 
 If a user has multiple roles, they get the combined permissions of those roles. Operations disabled on a connection and access to connections hidden from the user are restricted separately.
 
+The screens do not show buttons for operations the user has no permission for. For example, a Viewer does not see **Assign tags**, **Create README**, or **Summarize directory**. Each user can check their roles and permissions under **Permissions** in **Settings → Account**. Users without permission to open Access see Account instead.
+
+In the user list, your own row is marked "(you)". You cannot change your own role or status, so ask another administrator.
+
 ## When you revoke SSO access, also check the user in mado
 
-Removing a user from an SSO group does not necessarily end their existing mado sessions right away. To stop access immediately, disable the User in mado.
+Removing a user from an SSO group does not necessarily end their existing mado sessions right away. To stop access immediately, disable the User in mado. A user who is disabled while using mado returns to the sign-in screen on their next action, and the screen says that the account has been disabled.
 
 In production, use HTTPS and set `MDC_AUTH_COOKIE_SECURE=true`. Every environment, including development and tests, must set `MDC_AUTH_MODE` to `local`, `oidc`, or `hybrid`. Missing or unsupported values prevent startup.
 

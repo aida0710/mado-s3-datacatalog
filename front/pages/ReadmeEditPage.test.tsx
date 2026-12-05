@@ -1,9 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAllCaches } from '../lib/api/cache'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 import ReadmeEditPage from './ReadmeEditPage'
+import { SignedInAs } from '../tests/SignedInAs'
+import { type BuiltInRole } from '../tests/authAsRole'
 
 // Monaco は jsdom で動かないので、本文を見られる textarea に差し替える。
 vi.mock('../components/MonacoMarkdownEditor', () => ({
@@ -13,6 +17,7 @@ vi.mock('../components/MonacoMarkdownEditor', () => ({
 }))
 
 const README_PATH = '/api/internal/storage/c/readme'
+const VERSION_PATH = '/api/internal/storage/c/readme/history/7'
 const README_CACHE_KEY = 'mado.cache.readme:readme|c|b|docs/'
 
 function json(status: number, body: unknown): Response {
@@ -20,13 +25,22 @@ function json(status: number, body: unknown): Response {
 }
 
 function readmeBody(body: string) {
-  return { exists: true, body, last_editor: 'aida', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: body.length }
+  return { exists: true, body, last_editor: 'aida', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: body.length, has_history: true }
 }
 
-// README の GET だけ readmeResponses を順に返す。ほか（接続一覧・左ペインの一覧）は 404 にする。
-function stubServer(readmeResponses: Array<() => Response>) {
+function historyVersion(overrides: { bucket?: string; prefix?: string } = {}) {
+  return {
+    id: 7, bucket: 'b', prefix: 'docs/', body: '前のバージョンの本文',
+    editor: 'tanaka', edited_at: '2026-09-28T01:00:00Z', size_bytes: 30, ...overrides,
+  }
+}
+
+// README の GET だけ readmeResponses を順に返す。履歴のバージョン 7 は versionResponse を返す。
+// ほか（接続一覧・左ペインの一覧）は 404 にする。
+function stubServer(readmeResponses: Array<() => Response>, versionResponse?: () => Response) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input).split('?')[0]
+    if (path === VERSION_PATH && versionResponse) return versionResponse()
     if (path !== README_PATH) return json(404, { error: 'not found', code: 'not_found' })
     const next = readmeResponses.shift()
     return next ? next() : json(500, { error: 'no more responses', code: 'internal_error' })
@@ -36,12 +50,18 @@ function stubServer(readmeResponses: Array<() => Response>) {
 }
 
 // EditorShell の useBlocker は data router を要求する。
-function renderReadmeEditPage() {
+function renderReadmeEditPage(url = '/storage/c/edit-readme/b/docs/', role: BuiltInRole = 'curator') {
   const router = createMemoryRouter(
     [{ path: '/storage/c/edit-readme/:bucket/*', element: <ReadmeEditPage connectionId="c" /> }],
-    { initialEntries: ['/storage/c/edit-readme/b/docs/'] },
+    { initialEntries: [url] },
   )
-  return render(<RouterProvider router={router} />)
+  return render(
+    <SignedInAs role={role}>
+      <ConnectionContext.Provider value={connectionFixture('c')}>
+        <RouterProvider router={router} />
+      </ConnectionContext.Provider>
+    </SignedInAs>,
+  )
 }
 
 beforeEach(() => {
@@ -86,5 +106,60 @@ describe('ReadmeEditPage — 編集の元にする本文', () => {
     await user.click(await screen.findByRole('button', { name: '再試行' }))
 
     expect(await screen.findByLabelText('README 本文 (Markdown)')).toHaveValue('既存の本文')
+  })
+
+  it('バケットが無いなど送り直しても直らない失敗には、再試行を出さない', async () => {
+    stubServer([() => json(404, { error: 'bucket not found', code: 'bucket_not_found' })])
+    renderReadmeEditPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bucket not found')
+    expect(screen.queryByRole('button', { name: '再試行' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ReadmeEditPage — 権限', () => {
+  it('README を編集できないユーザーが URL を直に開くと、本文を読まずに要る権限を知らせる', async () => {
+    const fetchMock = stubServer([() => json(200, readmeBody('既存の本文'))])
+    renderReadmeEditPage('/storage/c/edit-readme/b/docs/', 'viewer')
+
+    expect(screen.getByRole('status')).toHaveTextContent('この操作には「README: 編集」の権限が必要です。')
+    expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([input]) => String(input).split('?')[0])).not.toContain(README_PATH)
+  })
+
+  it('編集できないときも、README のあるディレクトリの一覧へ戻るボタンを出す', () => {
+    stubServer([() => json(200, readmeBody('既存の本文'))])
+    renderReadmeEditPage('/storage/c/edit-readme/b/docs/', 'viewer')
+
+    expect(screen.getByRole('link', { name: '一覧へ戻る' })).toHaveAttribute('href', '/storage/c/b/docs/')
+  })
+})
+
+describe('ReadmeEditPage — 履歴のバージョンを読み込む', () => {
+  it('?version= のバージョンの本文から編集を始め、読み込んだことを知らせる', async () => {
+    stubServer([() => json(200, readmeBody('今の本文'))], () => json(200, historyVersion()))
+    renderReadmeEditPage('/storage/c/edit-readme/b/docs/?version=7')
+
+    expect(await screen.findByLabelText('README 本文 (Markdown)')).toHaveValue('前のバージョンの本文')
+    expect(screen.getByText(/tanakaが.*に保存したバージョンを読み込みました。/)).toBeInTheDocument()
+  })
+
+  it('別の場所の README のバージョンなら、編集を始めない', async () => {
+    stubServer([() => json(200, readmeBody('今の本文'))], () => json(200, historyVersion({ prefix: 'other/' })))
+    renderReadmeEditPage('/storage/c/edit-readme/b/docs/?version=7')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('指定したバージョンは、このREADMEのものではありません。')
+    expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
+  })
+})
+
+describe('ReadmeEditPage — 見出し', () => {
+  it('接続・バケット・ディレクトリのパンくずを出す', async () => {
+    stubServer([() => json(200, readmeBody('本文'))])
+    renderReadmeEditPage()
+    await screen.findByLabelText('README 本文 (Markdown)')
+    const crumbs = screen.getByRole('navigation', { name: 'パンくず' })
+    expect(within(crumbs).getAllByRole('link').map(link => link.getAttribute('href')))
+      .toEqual(['/storage/c/', '/storage/c/b/', '/storage/c/b/docs/'])
   })
 })

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@mado/design-system/http'
 import { StorageBrowser } from './StorageBrowser'
 
 vi.mock('../lib/api/client', () => ({
@@ -291,7 +292,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     // page 2 で nextCursor=STUCK が再来 → cursor が進まない → 「次」disable
     expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
     // 案内文も出る
-    expect(screen.getByText(/cursor を進めずに同じトークン/)).toBeInTheDocument()
+    expect(screen.getByText(/カーソルを進めずに同じトークン/)).toBeInTheDocument()
   })
 
   it('ディレクトリ行のコピーメニューに Web URL と S3 URL がある', async () => {
@@ -306,7 +307,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     await screen.findByRole('link', { name: /jp\// })
 
     // 行は 1 件 (dir のみ)。CopyMenu の trigger ボタンを開く
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: 'jp/の操作' }))
 
     // Web URL 項目 (jsdom の origin は http://localhost なので
     // dirWebUrl は http://localhost/storage/... になる)
@@ -371,22 +372,153 @@ describe('更新中の表示', () => {
     expect(container.querySelector('time')).toHaveAttribute('datetime', fetchedAt)
   })
 
-  it('手動更新中は古い一覧を消して異なる鮮度表示との混在を防ぐ', async () => {
+  it('再読み込み中は表示中の一覧を残し、更新中と出して件数は出さない', async () => {
     const listMock = api.list as ReturnType<typeof vi.fn>
     listMock.mockResolvedValueOnce({
       directories: ['voice/jp/'], files: [], nextCursor: null,
+      cache: { fetchedAt: '2026-10-07T00:00:00.000Z', expiresAt: '2099-10-08T00:00:00.000Z', hit: true },
     })
     // 2 回目 (↻) は解決させず、読み込み中のまま留める
-    listMock.mockImplementationOnce(() => new Promise(() => {}))
+    let resolveRefresh: (value: unknown) => void = () => {}
+    listMock.mockImplementationOnce(() => new Promise(resolve => { resolveRefresh = resolve }))
 
     const user = userEvent.setup()
-    renderBrowser('voice/')
+    const { container } = renderBrowser('voice/')
     await screen.findByRole('link', { name: /jp\// })
+    expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('1〜1件目')
 
     await user.click(screen.getByRole('button', { name: '再読み込み' }))
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2))
 
-    expect(screen.queryByRole('link', { name: /jp\// })).toBeNull()
-    expect(screen.getByRole('progressbar', { name: '読み込み中' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /jp\// })).toBeInTheDocument()
+    expect(screen.getByText('最新の情報に更新しています')).toBeInTheDocument()
+    expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('読み込み中…')
+    expect(screen.queryByText('このパスにはオブジェクトがありません。S3では空のディレクトリと存在しないパスを区別できません。')).toBeNull()
+
+    resolveRefresh({ directories: ['voice/en/', 'voice/jp/'], files: [], nextCursor: null })
+    await screen.findByRole('link', { name: /en\// })
+    expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('1〜2件目')
+    expect(screen.queryByText('最新の情報に更新しています')).toBeNull()
+  })
+})
+
+describe('ページャの件数', () => {
+  it('このページが何件目から何件目かと、続きがあるかを出す', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValueOnce({
+      directories: ['voice/a/'], files: [{ key: 'voice/p1.mp3', size: 1, lastModified: null }],
+      nextCursor: 'tok1',
+    })
+    listMock.mockResolvedValueOnce({
+      directories: [], files: [{ key: 'voice/p2.mp3', size: 1, lastModified: null }],
+      nextCursor: null,
+    })
+    const user = userEvent.setup()
+    const { container } = renderBrowser('voice/')
+    await screen.findByText(/p1\.mp3/)
+    expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('1〜2件目（続きあり）')
+
+    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await screen.findByText(/p2\.mp3/)
+    expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('3〜3件目')
+    expect(container.querySelector('.storage-pager-summary')).not.toHaveTextContent('続きあり')
+  })
+})
+
+describe('行が無いときの文', () => {
+  const emptyPage = { directories: [], files: [], nextCursor: null }
+
+  it('前方一致の検索で一致しないと、名前の先頭から探していることを書く', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValue(emptyPage)
+    const user = userEvent.setup()
+    renderBrowser('voice/')
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1))
+    await user.type(screen.getByRole('searchbox'), 'wav')
+
+    expect(await screen.findByText('「wav」で始まる名前はありません。検索は名前の先頭との一致（前方一致）です。')).toBeInTheDocument()
+  })
+
+  it('再帰検索で一致しないと、サブディレクトリの名前から入力するよう書く', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValue(emptyPage)
+    const user = userEvent.setup()
+    renderBrowser('voice/')
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1))
+    await user.click(screen.getByRole('checkbox', { name: '再帰検索' }))
+    await user.type(screen.getByRole('searchbox'), 'utt')
+
+    expect(await screen.findByText(/このディレクトリから「utt」で始まるパスはありません。.*ディレクトリ名から入力します/)).toBeInTheDocument()
+  })
+
+  it('バケットの直下で行が無ければ、バケットは空と書く', async () => {
+    ;(api.list as ReturnType<typeof vi.fn>).mockResolvedValue(emptyPage)
+    renderBrowser('')
+    expect(await screen.findByText('バケットは空です。')).toBeInTheDocument()
+  })
+
+  it('ディレクトリで行が無ければ、空のディレクトリと存在しないパスを区別できないと書く', async () => {
+    ;(api.list as ReturnType<typeof vi.fn>).mockResolvedValue(emptyPage)
+    renderBrowser('no/such/path/')
+    expect(await screen.findByText('このパスにはオブジェクトがありません。S3では空のディレクトリと存在しないパスを区別できません。')).toBeInTheDocument()
+  })
+})
+
+describe('一覧の取得の失敗', () => {
+  it('1ページ目から失敗すると、空の表とページャを出さず、再試行つきのエラーだけを出す', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockRejectedValueOnce(new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }))
+    listMock.mockResolvedValueOnce({ directories: ['voice/jp/'], files: [], nextCursor: null })
+    const user = userEvent.setup()
+    const { container } = renderBrowser('voice/')
+
+    expect(await screen.findByText('storage service error')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(container.querySelector('.storage-pager')).toBeNull()
+    expect(screen.queryByRole('button', { name: '再読み込み' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: '再試行' }))
+    expect(await screen.findByRole('link', { name: /jp\// })).toBeInTheDocument()
+    expect(screen.queryByText('storage service error')).toBeNull()
+  })
+
+  it('送り直しても同じ答えになる失敗 (4xx) には再試行を出さない', async () => {
+    ;(api.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new ApiError({ status: 403, code: 'capability_disabled', message: '"List" is disabled for this connection' }),
+    )
+    renderBrowser('voice/')
+    expect(await screen.findByText('"List" is disabled for this connection')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '再試行' })).toBeNull()
+  })
+
+  it('バケットが無い・キーが通らない失敗は、この場所を開けないことを親へ知らせる', async () => {
+    const failure = new ApiError({ status: 404, code: 'bucket_not_found', message: 'bucket not found' })
+    ;(api.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(failure)
+    const onLocationListing = vi.fn()
+    render(
+      <MemoryRouter>
+        <StorageBrowser connectionId="c1" bucket="no-such-bucket" prefix="" onLocationListing={onLocationListing} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(onLocationListing).toHaveBeenLastCalledWith({
+      kind: 'unavailable', failure: { message: 'bucket not found', code: 'bucket_not_found', status: 404 },
+    }))
+  })
+
+  it('S3 が止まっている失敗は、開けないのではなく読めなかったと親へ知らせ、一覧の場所に出す', async () => {
+    ;(api.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new ApiError({ status: 502, code: 'storage_unavailable', message: 'storage service error' }),
+    )
+    const onLocationListing = vi.fn()
+    render(
+      <MemoryRouter>
+        <StorageBrowser connectionId="c1" bucket="b1" prefix="" onLocationListing={onLocationListing} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('storage service error')).toBeInTheDocument()
+    // 親へ知らせるのは描いたあとの effect なので、届くまで待つ。
+    await waitFor(() => expect(onLocationListing).toHaveBeenLastCalledWith({
+      kind: 'failed', failure: { message: 'storage service error', code: 'storage_unavailable', status: 502 },
+    }))
   })
 })

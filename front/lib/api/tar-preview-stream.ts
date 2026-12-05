@@ -7,10 +7,17 @@ import { mediaMessages } from '../mediaMessages'
 
 export type TarEntry = z.infer<typeof TarPreview>['entries'][number]
 
+/** 一覧を読み進めた量。totalBytes は圧縮の tar だけにある、オブジェクト全体のバイト数。 */
+export interface TarPreviewProgress {
+  bytes: number
+  requests?: number
+  totalBytes?: number
+}
+
 export interface TarPreviewCallbacks {
   onMode?: (mode: 'range' | 'stream') => void
   onEntry?: (entry: TarEntry) => void
-  onProgress?: (progress: { bytes: number; requests?: number }) => void
+  onProgress?: (progress: TarPreviewProgress) => void
 }
 
 interface TarDone {
@@ -21,7 +28,7 @@ interface TarDone {
 }
 
 /** NDJSON で流れてくる tar の一覧を読み切って TarPreview に組み立てる。各行は以下のいずれか:
- *    {"mode":"range"|"stream"} / {"entry":{name,size,type}} / {"progress":{bytes,requests?}}
+ *    {"mode":"range"|"stream"} / {"entry":{name,size,type}} / {"progress":{bytes,requests?,totalBytes?}}
  *    {"done":{truncated,hasMore,offset,limit}} / {"error":"..."}
  *  種別ごとにコールバックするため、ストリーム中に UI が「X 件 / Y MB / mode」を出せる。 */
 async function readTarPreviewStream(res: Response, callbacks: TarPreviewCallbacks): Promise<z.infer<typeof TarPreview>> {
@@ -42,7 +49,7 @@ async function readTarPreviewStream(res: Response, callbacks: TarPreviewCallback
       entries.push(entry)
       callbacks.onEntry?.(entry)
     } else if ('progress' in record) {
-      callbacks.onProgress?.(record.progress as { bytes: number; requests?: number })
+      callbacks.onProgress?.(record.progress as TarPreviewProgress)
     } else if ('done' in record) {
       done = record.done as TarDone
     } else if (record.pending === true) {

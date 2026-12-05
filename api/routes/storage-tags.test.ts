@@ -50,7 +50,53 @@ describe('タグレジストリ', () => {
     expect(created.id).toHaveLength(10)
 
     const list = await app.request('/tags')
-    expect(await list.json()).toEqual([created])
+    expect(await list.json()).toEqual([{ ...created, assignment_count: 0 }])
+  })
+
+  it('GET /tags は各タグの割り当ての数を返す', async () => {
+    await seedConnection(pools, 'conn000001')
+    const used = await (await app.request('/tags', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'used', color: '#111111' }),
+    })).json() as TagRow
+    await app.request('/tags', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'unused', color: '#222222' }),
+    })
+    await pools.rw.query(
+      `INSERT INTO storage_tag_assignments (tag_id, connection_id, bucket, target_kind, target_path)
+       VALUES ($1, 'conn000001', 'bkt', 'bucket', ''), ($1, 'conn000001', 'bkt', 'prefix', 'a/')`,
+      [used.id],
+    )
+    const list = await (await app.request('/tags')).json() as Array<{ name: string; assignment_count: number }>
+    expect(list.map(tag => [tag.name, tag.assignment_count])).toEqual([['unused', 0], ['used', 2]])
+  })
+
+  it('名前が長すぎると、上限を書いた文で 400 を返す', async () => {
+    const res = await app.request('/tags', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'x'.repeat(33), color: '#111111' }),
+    })
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: string }).error).toBe('name: tag name must be 1-32 characters')
+  })
+
+  it('名前が重なると、どの名前と重なったかを書いて 409 を返す (作成・変更とも)', async () => {
+    const create = (name: string) => app.request('/tags', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, color: '#111111' }),
+    })
+    await create('重要')
+    const other = await (await create('その他')).json() as TagRow
+
+    const duplicateCreate = await create('重要')
+    expect(await duplicateCreate.json()).toEqual({ error: 'a tag named "重要" already exists', code: 'already_exists' })
+    const duplicateRename = await app.request(`/tags/${other.id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '重要' }),
+    })
+    expect(duplicateRename.status).toBe(409)
+    expect(await duplicateRename.json()).toEqual({ error: 'a tag named "重要" already exists', code: 'already_exists' })
   })
 
   it('POST /tags は name 重複を 409 で拒否する', async () => {
@@ -172,6 +218,19 @@ describe('タグ割り当て', () => {
     expect(r2.status).toBe(200)
     const res = await app.request('/storage/conn000001/tags?bucket=bkt&kind=file&paths=x.txt')
     expect(await res.json()).toEqual({ 'x.txt': [tag.id] })
+  })
+
+  it('バケット名になりえない文字列 (URL など) には、理由を書いた 400 を返して割り当てない', async () => {
+    const tag = await createTag('URL')
+    const res = await app.request('/storage/conn000001/tags', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bucket: 'http://example.com', kind: 'bucket', path: '', tagId: tag.id }),
+    })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      code: 'invalid_request', error: 'bucket: bucket names cannot contain spaces or any of : / ? # \\',
+    })
   })
 
   it('kind=bucket のとき path は "" に正規化される', async () => {

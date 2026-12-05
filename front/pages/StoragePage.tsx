@@ -46,8 +46,9 @@ function reducer(s: State, a: Action): State {
       return { connection: a.connection, error: null, loading: false }
     case 'loadErr':
       return { ...s, error: a.error, loading: false }
+    // 見る権限の無い接続も一覧に出ないので、無い接続と区別できない。どちらもあり得ると書く。
     case 'notFound':
-      return { connection: null, error: translate('storagePage.connectionNotFound', { value0: a.connectionId }), loading: false }
+      return { connection: null, error: translate('storagePage.connectionNotFoundOrNoAccess', { value0: a.connectionId }), loading: false }
   }
 }
 
@@ -78,7 +79,8 @@ export default function StoragePage({ connectionId }: Props) {
         </header>
         <div className="empty-state">
           <h2>{error ? localizeMessage(error) : translate('common.unknown')}</h2>
-          <Link className="button primary" to="/storage">{translate('storagePage.backToConnections')}</Link>
+          {/* /storage は既定の接続のバケット一覧を開く。接続の一覧ではないので、そう読める名前にする。 */}
+          <Link className="button primary" to="/storage">{translate('storagePage.goToStorageTop')}</Link>
         </div>
       </>
     )

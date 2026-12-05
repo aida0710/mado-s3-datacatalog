@@ -102,6 +102,41 @@ describe('認証 route', () => {
     expect(events.rows).toEqual([])
   })
 
+  it('無効にされたユーザーは、パスワードが正しいときだけ無効になっていると知らせる', async () => {
+    const user = (await credentials.findLocalCredentialByLogin('local-user'))!
+    await users.updateUser(user.id, { status: 'disabled' })
+    const login = (password: string) => app.request('/local/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'local-user', password }),
+    })
+    const wrong = await login('wrong-password-123')
+    expect(wrong.status).toBe(401)
+    expect(await wrong.json()).toEqual({ error: 'invalid identifier or password', code: 'invalid_credentials' })
+    const correct = await login('correct-password-123')
+    expect(correct.status).toBe(403)
+    expect(await correct.json()).toEqual({
+      error: 'this account is disabled. Ask an administrator to enable it', code: 'account_disabled',
+    })
+    expect(correct.headers.get('set-cookie')).toBeNull()
+  })
+
+  it('プロフィールのユーザーIDが決まりに合わなければ、項目と使える文字を返す', async () => {
+    const login = await app.request('/local/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'local-user', password: 'correct-password-123' }),
+    })
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]
+    const profile = await app.request('/profile', {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin user', signatureName: 'User' }),
+    })
+    expect(profile.status).toBe(400)
+    expect(await profile.json()).toEqual({
+      code: 'invalid_request',
+      error: 'username: must start with a letter or digit and contain only letters, digits, "_", "." and "-" (up to 64 characters)',
+    })
+  })
+
   it('password失敗をUser単位で拒否せず正しいpasswordは通す', async () => {
     const isolated = new Hono()
     mountAuthRoutes(isolated, {
@@ -127,6 +162,28 @@ describe('認証 route', () => {
       body: JSON.stringify({ identifier: 'local-user', password: 'correct-password-123' }),
     })
     expect(accepted.status).toBe(200)
+  })
+
+  it('使っている間に無効にされたら、/me は session の切れと分けて account_disabled を返す', async () => {
+    const login = await app.request('/local/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'local-user', password: 'correct-password-123' }),
+    })
+    const cookie = login.headers.get('set-cookie')!.split(';')[0]
+    const user = (await credentials.findLocalCredentialByLogin('local-user'))!
+    await users.updateUser(user.id, { status: 'disabled' })
+
+    const me = await app.request('/me', { headers: { Cookie: cookie } })
+    expect(me.status).toBe(401)
+    expect(await me.json()).toEqual({
+      error: 'this account is disabled. Ask an administrator to enable it', code: 'account_disabled',
+    })
+
+    // 有効に戻しても、無効にしたときに止めた session は戻らない (ふつうの 401)。
+    await users.updateUser(user.id, { status: 'active' })
+    const again = await app.request('/me', { headers: { Cookie: cookie } })
+    expect(again.status).toBe(401)
+    expect(await again.json()).toEqual({ error: 'unauthorized', code: 'authentication_required' })
   })
 
   it('cookie無しの/meを401にする', async () => {

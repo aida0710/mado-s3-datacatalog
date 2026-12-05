@@ -8,11 +8,18 @@ describe('TagBadge', () => {
     expect(screen.getByText('重要')).toBeInTheDocument()
   })
 
+  // 置き場所より長い名前は CSS で末尾を省くので、マウスを載せれば全部を読めるようにする。
+  it('名前の全部を title に持つ', () => {
+    const name = 'readme-very-long-tag-name-x32'
+    render(<TagBadge tag={{ name, color: '#ff0000' }} />)
+    expect(screen.getByText(name).closest('.tag-badge')).toHaveAttribute('title', name)
+  })
+
   // 色は名前の前の点にだけ使う。地に塗ると彩度の高いユーザー指定色が
   // 一覧の中で主役になってしまう。
   it('色は名前の前の点にだけ使う', () => {
     render(<TagBadge tag={{ name: 'A', color: '#ff0000' }} />)
-    const el = screen.getByText('A')
+    const el = screen.getByTitle('A')
     expect(el.style.backgroundColor).toBe('')
     const dot = el.querySelector<HTMLElement>('[aria-hidden="true"]')
     expect(dot?.style.backgroundColor).toBe('rgb(255, 0, 0)')
@@ -26,8 +33,8 @@ describe('TagBadge', () => {
         <TagBadge tag={{ name: 'light', color: '#ffffff' }} />
       </>,
     )
-    const dark = screen.getByText('dark')
-    const light = screen.getByText('light')
+    const dark = screen.getByTitle('dark')
+    const light = screen.getByTitle('light')
     for (const el of [dark, light]) {
       expect(el.style.color).toBe('')
       expect(el.style.backgroundColor).toBe('')

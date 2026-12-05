@@ -9,9 +9,11 @@ import { requirePermission, getRequestPrincipal } from '../lib/rbac.js'
 import { principalActor, principalUserId } from '../lib/principal-actor.js'
 import { canAdministerUsers } from '../lib/access-token-authority.js'
 import { requestMetadata } from '../lib/request-metadata.js'
-import { hashPassword, isAcceptablePasswordLength } from '../lib/password.js'
+import { hashPassword } from '../lib/password.js'
 import { markAuditChangeCommitted, writeDedicatedAudit } from '../lib/audit-activity.js'
-import { apiError } from '../lib/api-error.js'
+import { apiError, invalidRequest } from '../lib/api-error.js'
+import { DisplayName, Email, NewPassword, Username } from '../lib/user-field-schemas.js'
+import { normalizeLoginName } from '../lib/auth-user-query.js'
 
 export interface AdminUsersDeps {
   users: UserStore
@@ -20,24 +22,23 @@ export interface AdminUsersDeps {
   ssoRoleMapping: Record<string, string>
 }
 
-// 長さは文字数ではなく UTF-8 の byte で見る (password.ts と同じ基準)。
-const Password = z.string().refine(password => isAcceptablePasswordLength(password))
-
 const Role = z.string().regex(/^[a-z][a-z0-9_.:-]{0,63}$/)
 export const UserCreateBody = z.object({
-  username: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/),
-  email: z.string().email().max(320).nullable().optional(),
-  displayName: z.string().trim().min(1).max(128),
+  username: Username,
+  email: Email.nullable().optional(),
+  displayName: DisplayName,
   roles: z.array(Role).max(16).default(['viewer']),
-  password: Password.optional(),
+  password: NewPassword.optional(),
 })
 export const UserPatchBody = z.object({
-  username: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/).nullable().optional(),
-  displayName: z.string().trim().min(1).max(128).optional(),
+  username: Username.nullable().optional(),
+  // SSO の identity を持つ User の email は IdP が正本なので、route で断る。
+  email: Email.nullable().optional(),
+  displayName: DisplayName.optional(),
   status: z.enum(['active', 'disabled']).optional(),
 }).strict()
 export const UserRolesBody = z.object({ roles: z.array(Role).max(16) })
-export const PasswordResetBody = z.object({ password: Password.optional() })
+export const PasswordResetBody = z.object({ password: NewPassword.optional() })
 
 export function mountAdminUsersRoutes(app: Hono, deps: AdminUsersDeps): void {
   const authorize: MiddlewareHandler = async (c, next) => {
@@ -58,7 +59,7 @@ export function mountAdminUsersRoutes(app: Hono, deps: AdminUsersDeps): void {
   app.post('/users', async c => {
     const principal = getRequestPrincipal(c)!
     const parsed = UserCreateBody.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json(apiError('invalid_request', 'invalid body'), 400)
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
     if (!await deps.users.rolesExist(parsed.data.roles)) return c.json(apiError('unknown_role', 'unknown role'), 400)
     const initialPassword = parsed.data.password
     try {
@@ -96,7 +97,18 @@ export function mountAdminUsersRoutes(app: Hono, deps: AdminUsersDeps): void {
     const id = c.req.param('id')
     if (!z.string().uuid().safeParse(id).success) return c.json(apiError('invalid_request', 'invalid user id'), 400)
     const parsed = UserPatchBody.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json(apiError('invalid_request', 'invalid body'), 400)
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
+    // 自分を無効にすると、その場で session が切れて自分では戻せない。削除と同じく断る。
+    if (parsed.data.status === 'disabled' && id === principalUserId(principal)) {
+      return c.json(apiError('cannot_change_own_status', 'cannot disable your own account. Ask another administrator'), 409)
+    }
+    if (parsed.data.email !== undefined) {
+      const current = await deps.users.getUser(id)
+      if (!current) return c.json(apiError('not_found', 'user not found'), 404)
+      if (current.authMethods.includes('sso') && normalizeLoginName(parsed.data.email) !== current.email) {
+        return c.json(apiError('sso_email_managed', 'the email address of an SSO user is managed by the identity provider'), 409)
+      }
+    }
     let result
     try {
       result = await deps.users.updateUser(id, parsed.data)
@@ -105,14 +117,14 @@ export function mountAdminUsersRoutes(app: Hono, deps: AdminUsersDeps): void {
         return c.json(apiError('last_active_admin', 'cannot disable the last active admin'), 409)
       }
       if (e instanceof Error && 'code' in e && e.code === '23505') {
-        return c.json(apiError('already_exists', 'username already exists'), 409)
+        return c.json(apiError('already_exists', 'username or email already exists'), 409)
       }
       throw e
     }
     if (!result) return c.json(apiError('not_found', 'user not found'), 404)
     if (result.changedFields.length === 0) return c.json({ user: result.user })
     markAuditChangeCommitted(c)
-    const labels = { displayName: '表示名', username: 'ユーザーID', status: '状態' } as const
+    const labels = { displayName: '表示名', username: 'ユーザーID', email: 'メールアドレス', status: '状態' } as const
     const changes = result.changedFields.map(field => ({
       field,
       label: labels[field as keyof typeof labels],
@@ -136,7 +148,11 @@ export function mountAdminUsersRoutes(app: Hono, deps: AdminUsersDeps): void {
     const id = c.req.param('id')
     if (!z.string().uuid().safeParse(id).success) return c.json(apiError('invalid_request', 'invalid user id'), 400)
     const parsed = UserRolesBody.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json(apiError('invalid_request', 'invalid body'), 400)
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
+    // 自分の権限を下げると、その場で session が切れて自分では戻せない。削除と同じく断る。
+    if (id === principalUserId(principal)) {
+      return c.json(apiError('cannot_change_own_roles', 'cannot change your own roles. Ask another administrator'), 409)
+    }
     if (!await deps.users.rolesExist(parsed.data.roles)) return c.json(apiError('unknown_role', 'unknown role'), 400)
     let result
     try {
@@ -167,7 +183,7 @@ export function mountAdminUsersRoutes(app: Hono, deps: AdminUsersDeps): void {
     const id = c.req.param('id')
     if (!z.string().uuid().safeParse(id).success) return c.json(apiError('invalid_request', 'invalid user id'), 400)
     const parsed = PasswordResetBody.safeParse(await c.req.json().catch(() => ({})))
-    if (!parsed.success) return c.json(apiError('invalid_request', 'invalid body'), 400)
+    if (!parsed.success) return c.json(invalidRequest(parsed.error), 400)
     const current = await deps.users.getUser(id)
     if (!current) return c.json(apiError('not_found', 'user not found'), 404)
     if (current.authMethods.includes('sso') && !current.authMethods.includes('local')) {

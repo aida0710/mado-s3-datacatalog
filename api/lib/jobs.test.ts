@@ -150,14 +150,14 @@ describe('requeueStale', () => {
     expect((await store.get(id))!.status).toBe('running')
   })
 
-  it('attempts が上限に達したら error にする', async () => {
+  it('attempts が上限に達したら、英語の理由をつけて error にする', async () => {
     const id = await store.enqueue('k', 'd', {})
     await pools.rw.query(
       `UPDATE jobs SET status='running', attempts=3, heartbeat_at=now() - interval '10 minutes' WHERE id=$1`, [id])
     expect(await store.requeueStale(120, 3)).toBe(1)
     const job = await store.get(id)
     expect(job!.status).toBe('error')
-    expect(job!.error).toContain('繰り返し')
+    expect(job!.error).toBe('the worker stopped repeatedly while running this job')
   })
 })
 
@@ -253,5 +253,35 @@ describe('activeOrLatest', () => {
 
   it('何も無ければ null', async () => {
     expect(await store.activeOrLatest('k', 'nope')).toBeNull()
+  })
+})
+
+describe('latestAny', () => {
+  // /jobs/latest が、実行中のジョブと、最後の成功より後の失敗をここから読む。
+  it('成功のあとに失敗していれば、失敗を返す', async () => {
+    const ok = await store.enqueue('k', 'd', {})
+    await pools.rw.query(`UPDATE jobs SET status='done', result='{"n":1}', finished_at=now() WHERE id=$1`, [ok])
+    const failed = await store.enqueue('k', 'd', {})
+    await store.claim()
+    await store.fail(failed, 'the scan stopped before counting any object')
+
+    const job = await store.latestAny('k', 'd')
+    expect(job!.id).toBe(failed)
+    expect(job!.error).toBe('the scan stopped before counting any object')
+  })
+
+  it('実行中があれば、それを返す', async () => {
+    const failed = await store.enqueue('k', 'd', {})
+    await pools.rw.query(`UPDATE jobs SET status='error', error='boom', finished_at=now() WHERE id=$1`, [failed])
+    const running = await store.enqueue('k', 'd', {})
+    await store.claim()
+
+    const job = await store.latestAny('k', 'd')
+    expect(job!.id).toBe(running)
+    expect(job!.status).toBe('running')
+  })
+
+  it('何も無ければ null', async () => {
+    expect(await store.latestAny('k', 'nope')).toBeNull()
   })
 })

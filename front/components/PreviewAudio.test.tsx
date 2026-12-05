@@ -1,8 +1,12 @@
 import { MEDIA_META_FIXTURE } from '../lib/api/fixtures'
-import { render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ApiError } from '@mado/design-system/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewAudio } from './PreviewAudio'
 import { api } from '../lib/api/client'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -33,10 +37,34 @@ describe('PreviewAudio', () => {
       cacheKey: 'ck', peaks: [[-1, 1]], durationSec: 3, sampleRate: 16000, hasSpectrogram: true, meta: MEDIA_META_FIXTURE,
     })
     render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" />)
-    expect(screen.getByText('解析中…')).toBeInTheDocument()
+    expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('slider', { name: '再生位置' })).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: /スペクトログラム/ })).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'スペクトログラム' })).toBeInTheDocument()
+  })
+
+  it('解析に時間がかかると、解析中の表示に経過秒が増えていく', () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.mediaAnalyze).mockReturnValue(new Promise(() => {}))
+      render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" />)
+      expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(3000) })
+      expect(screen.getByText('解析中…（3秒）')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('effect が走り直しても、中断した前の解析で解析中の表示が消えない', async () => {
+    // StrictMode は effect を 1 回捨てて走り直す (権限の読み込みでも同じことが起きる)。
+    vi.mocked(api.mediaAnalyze).mockImplementation(({ signal }) => new Promise((_, reject) => {
+      signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    }))
+    render(<StrictMode><PreviewAudio connectionId="c" bucket="b" k="a.wav" /></StrictMode>)
+    await act(async () => { await Promise.resolve() })
+    expect(api.mediaAnalyze).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
   })
 
   it('hasSpectrogram が false ならスペクトログラム画像を出さない', async () => {
@@ -93,7 +121,7 @@ describe('PreviewAudio', () => {
 
     rerender(<PreviewAudio key="b" connectionId="c" bucket="b" k="b.wav" />)
     expect(screen.queryByRole('slider', { name: '再生位置' })).not.toBeInTheDocument()
-    expect(screen.getByText('解析中…')).toBeInTheDocument()
+    expect(screen.getByText('解析中…（0秒）')).toBeInTheDocument()
     expect(api.mediaAnalyze).toHaveBeenCalledTimes(2)
     expect(api.mediaAnalyze).toHaveBeenLastCalledWith(
       expect.objectContaining({ connectionId: 'c', bucket: 'b', key: 'b.wav', entryPath: undefined }),
@@ -108,7 +136,7 @@ describe('PreviewAudio', () => {
     const { container } = render(<PreviewAudio connectionId="c" bucket="b" k="shard.tar" entryPath="u1.wav" />)
     await waitFor(() => expect(container.querySelector('audio')).toHaveAttribute('src', expect.stringContaining('/preview/tar-entry')))
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/preview/tar-entry'), expect.objectContaining({ method: 'HEAD' }))
-    await waitFor(() => expect(screen.queryByText('解析中…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(/解析中…/)).not.toBeInTheDocument())
   })
 
   it('圧縮tarの取得中は「音声を取得中…」を表示する', () => {
@@ -155,5 +183,48 @@ describe('PreviewAudio', () => {
     render(<PreviewAudio connectionId="c" bucket="b" k="shard.tar.gz" entryPath="u1.wav" />)
     await waitFor(() => expect(screen.getByText(/音声を取得できません/)).toBeInTheDocument())
     expect(screen.getByText(/entry not found/)).toBeInTheDocument()
+  })
+
+  it('再生が無効で解析だけ許された接続では、再生の代わりに理由を出し、波形と情報は出す', async () => {
+    vi.mocked(api.mediaAnalyze).mockResolvedValue({
+      cacheKey: 'ck', peaks: [[-1, 1]], durationSec: 3, sampleRate: 16000, hasSpectrogram: false, meta: MEDIA_META_FIXTURE,
+    })
+    const connection = connectionWithCapabilities('c', { preview: false })
+    const { container } = render(
+      <ConnectionContext.Provider value={connection}>
+        <PreviewAudio connectionId="c" bucket="b" k="a.wav" />
+      </ConnectionContext.Provider>,
+    )
+    expect(screen.getByText(/この接続では再生が無効です/)).toBeInTheDocument()
+    expect(container.querySelector('audio')).toBeNull()
+    await waitFor(() => expect(container.querySelector('.preview-audio-info')).toHaveTextContent('16 kHz'))
+  })
+
+  it('解析で対象が無いと分かったら、取得の失敗だけを出して onMissing を呼ぶ', async () => {
+    vi.mocked(api.mediaAnalyze).mockRejectedValue(
+      new ApiError({ status: 404, code: 'not_found', message: 'object not found: s3://b/gone.wav' }),
+    )
+    const onMissing = vi.fn()
+    const { container } = render(<PreviewAudio connectionId="c" bucket="b" k="gone.wav" onMissing={onMissing} />)
+    await waitFor(() => expect(screen.getByText('音声を取得できません: object not found: s3://b/gone.wav')).toBeInTheDocument())
+    expect(onMissing).toHaveBeenCalledOnce()
+    expect(container.querySelector('audio')).toBeNull()
+    expect(screen.queryByText(/波形を表示できません/)).not.toBeInTheDocument()
+  })
+
+  it('解析のほかの失敗は対象無しとして扱わない', async () => {
+    vi.mocked(api.mediaAnalyze).mockRejectedValue(new ApiError({ status: 422, message: 'ffmpeg failed to decode audio' }))
+    const onMissing = vi.fn()
+    render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" onMissing={onMissing} />)
+    await waitFor(() => expect(screen.getByText(/波形を表示できません/)).toBeInTheDocument())
+    expect(onMissing).not.toHaveBeenCalled()
+  })
+
+  it('音声を読み込めなかったら、0:00 の再生の部品を残さずに読み込めなかったと書く', async () => {
+    vi.mocked(api.mediaAnalyze).mockReturnValue(new Promise(() => {}))
+    const { container } = render(<PreviewAudio connectionId="c" bucket="b" k="a.wav" />)
+    fireEvent.error(container.querySelector('audio')!)
+    expect(screen.getByText('音声を読み込めませんでした。')).toBeInTheDocument()
+    expect(container.querySelector('audio')).toBeNull()
   })
 })

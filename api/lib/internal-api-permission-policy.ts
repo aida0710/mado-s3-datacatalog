@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from 'hono'
 import type { InternalApiPermission } from '../shared/access-token-permissions.js'
 import { hasPermission } from './auth-types.js'
 import { coversAllConnections } from './access-token-authority.js'
-import { getRequestPrincipal } from './rbac.js'
+import { forbiddenBody, getRequestPrincipal } from './rbac.js'
 import { apiError } from './api-error.js'
 
 interface PermissionRoute {
@@ -17,6 +17,8 @@ const permissionRoutes: readonly PermissionRoute[] = [
   { methods: ['GET'], path: /^\/connections$/, permission: 'connections:read' },
   { methods: ['GET'], path: /^\/connections\/access-users$/, permission: 'connections:manage' },
   { methods: ['POST'], path: /^\/connections$/, permission: 'connections:manage', requiresAllConnections: true },
+  // 保存前の確認は新しい接続にも使うので、作成と同じく全接続を扱えるトークンに限る。
+  { methods: ['POST'], path: /^\/connections\/check$/, permission: 'connections:manage', requiresAllConnections: true },
   { methods: ['PUT'], path: /^\/connections\/[^/]+\/default$/, permission: 'connections:manage', requiresAllConnections: true },
   { methods: ['PUT'], path: /^\/connections\/[^/]+$/, permission: 'connections:manage' },
   { methods: ['DELETE'], path: /^\/connections\/[^/]+$/, permission: 'connections:delete' },
@@ -73,11 +75,11 @@ export function requireInternalApiPermission(): MiddlewareHandler {
     const principal = getRequestPrincipal(context)
     if (!principal) return context.json(apiError('authentication_required', 'unauthorized'), 401)
     if (principal.kind === 'user' && !hasPermission(principal, 'storage:read')) {
-      return context.json({ ...apiError('forbidden', 'forbidden'), permission: 'storage:read' }, 403)
+      return context.json(forbiddenBody('storage:read'), 403)
     }
     const route = findPermissionRoute(context.req.method, context.req.path)
     if (route && !hasPermission(principal, route.permission)) {
-      return context.json({ ...apiError('forbidden', 'forbidden'), permission: route.permission }, 403)
+      return context.json(forbiddenBody(route.permission), 403)
     }
     if (principal.kind === 'service_account') {
       // 新しいエンドポイントは、方針を明示するまでトークンには閉じておく。

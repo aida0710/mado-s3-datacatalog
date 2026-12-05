@@ -1,76 +1,28 @@
 import { useCallback, useEffect, useReducer, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
-import { ALL_CAPABILITIES_ON } from '../lib/api/types'
-import type { Capabilities, Connection } from '../lib/api/types'
+import type { Connection } from '../lib/api/types'
 import { ConnectionDeleteConfirm } from '../components/ConnectionDeleteConfirm'
+import { DismissibleNotice } from '../components/DismissibleNotice'
 import { ImportExportButtons } from '../components/ImportExportButtons'
+import { ImportResultNotice } from '../components/ImportResultNotice'
+import { ViewOnlyNote } from '../components/PermissionNotice'
 import { SettingsSectionHeader } from '../components/SettingsSectionHeader'
-import { describeImportFailure, downloadJson, type ImportMode, type ImportSummary } from '../lib/jsonFile'
+import { readConnectionSavedNotice } from '../lib/connectionSavedNotice'
+import { buildConnectionsExport, readConnectionsExportEntries } from '../lib/connectionsExportFile'
+import { planConnectionsImport, previewConnectionsImport, runConnectionsImport } from '../lib/connectionsImport'
+import { downloadJson, type ImportMode, type ImportResult } from '../lib/jsonFile'
 import { invalidateCapabilitiesCache } from '../lib/useCapabilities'
+import { useHasPermission } from '../lib/useHasPermission'
 import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 import { CAPABILITY_UI } from '../i18n/connectionOptions'
 
-// エクスポート形式。認証情報は空文字で書き出す。
-//
-// アクセスキー / シークレットキーは暗号化して保存され、API は平文を返さない
-// (accessKeyIdMasked しか出てこない)。したがって「秘密を伏せる」というより
-// 「そもそも取り出せない」ので、両方とも空にして雛形として出す。
-// 取り込む側でファイルに書き足してもらう。
-interface ConnectionsExport {
-  mado: 'connections'
-  version: 2
-  connections: Array<{
-    name: string
-    endpoint: string
-    region: string
-    accessKeyId: string
-    secretAccessKey: string
-    forcePathStyle: boolean
-    listObjectsVersion: 'v1' | 'v2'
-    // 権限も持ち回す。省略されたファイル (v1 初期のエクスポート) は全許可扱い。
-    capabilities?: Partial<Capabilities>
-    // v2。ホワイトリストを公開接続として復元する fail-open を防ぐ。
-    visibility?: {
-      mode: 'public' | 'whitelist'
-      allowedUserIds: string[]
-    }
-  }>
-}
-
-function sanitizeVisibility(raw: unknown): {
-  mode: 'public' | 'whitelist'
-  allowedUserIds: string[]
-} {
-  if (!raw || typeof raw !== 'object') return { mode: 'public', allowedUserIds: [] }
-  const value = raw as Record<string, unknown>
-  const mode = value.mode === 'whitelist' ? 'whitelist' : 'public'
-  const allowedUserIds = Array.isArray(value.allowedUserIds)
-    ? [...new Set(value.allowedUserIds.filter((id): id is string => typeof id === 'string'))].sort()
-    : []
-  return { mode, allowedUserIds }
-}
-
-/** インポートしたファイルの capabilities を Capabilities に正規化する。
- *  boolean 以外 / 未知のキーは無視し、欠けているキーは既定 (許可) にする。 */
-function sanitizeCapabilities(raw: unknown): Capabilities {
-  const out = { ...ALL_CAPABILITIES_ON }
-  if (raw && typeof raw === 'object') {
-    for (const { key } of CAPABILITY_UI) {
-      const v = (raw as Record<string, unknown>)[key]
-      if (typeof v === 'boolean') out[key] = v
-    }
-  }
-  // 壊れたファイルで「編集だけ有効」が来ると API が 400 を返すので先に整える。
-  if (!out.readmeRead) out.readmeWrite = false
-  return out
-}
 
 /** 一覧の表の列。primary の列は狭い画面でも行に残し、ほかは行の下に開く詳細へ移す。 */
 interface Column {
@@ -117,11 +69,30 @@ function reducer(s: State, a: Action): State {
   }
 }
 
+/** 表の行の id。保存した接続の行へ送るのに使う。 */
+const connectionRowId = (connectionId: string) => `connection-row-${connectionId}`
+
 export default function ConnectionsPage() {
   useLocale()
   const [state, dispatch] = useReducer(reducer, initial)
   const { connections, loading, error, deleting } = state
   const isNarrow = useMediaQuery(narrowerThan('md'))
+  // 接続の追加・編集・デフォルトの切り替え・取り込みは connections:manage、削除は connections:delete (API の検査と同じ)。
+  // 書き出しも管理する人だけに出す。管理できない人の一覧には許可したユーザーが入らないので、書き出しが欠けるため。
+  const canManage = useHasPermission('connections:manage')
+  const canDelete = useHasPermission('connections:delete')
+  const location = useLocation()
+  const navigate = useNavigate()
+  // 編集の画面で保存して戻ってきたら、画面の移動に載ってきた知らせを出す。
+  const [savedNotice] = useState(() => readConnectionSavedNotice(location.state))
+  // 一覧の上に出す、済んだ操作の知らせ (保存・削除・書き出し)。
+  const [notice, setNotice] = useState<string | null>(() => savedNotice && translate(
+    savedNotice.kind === 'created' ? 'connectionsPage.connectionAdded' : 'connectionsPage.connectionSaved',
+    { value0: savedNotice.name },
+  ))
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  // 保存して戻ってきた接続。行を目立たせ、その行まで送る。
+  const savedConnectionId = savedNotice?.connectionId ?? null
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set())
   const toggleRow = (id: string) => setOpenIds(current => {
     const next = new Set(current)
@@ -140,14 +111,25 @@ export default function ConnectionsPage() {
   }, [])
   useEffect(() => { refresh() }, [refresh])
 
-  const handleDelete = (id: string) => async () => {
-    await api.deleteConnection(id)
+  // 保存の知らせは読んだら履歴から外し、再読み込みでもう一度出ないようにする。
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
+
+  useEffect(() => {
+    if (savedConnectionId === null) return
+    document.getElementById(connectionRowId(savedConnectionId))?.scrollIntoView?.({ block: 'center' })
+  }, [savedConnectionId, connections])
+
+  const handleDelete = (connection: Connection) => async () => {
+    await api.deleteConnection(connection.id)
     dispatch({ type: 'closeDelete' })
+    setNotice(translate('connectionsPage.connectionDeleted', { value0: connection.name }))
     refresh()
   }
-  const handleSetDefault = async (id: string) => {
+  const changeDefault = async (change: () => Promise<unknown>) => {
     try {
-      await api.setDefaultConnection(id)
+      await change()
       refresh()
     } catch (e) {
       dispatch({ type: 'loadErr', error: (e as Error).message })
@@ -155,90 +137,12 @@ export default function ConnectionsPage() {
   }
 
   const handleExport = () => {
-    const body: ConnectionsExport = {
-      mado: 'connections',
-      version: 2,
-      connections: connections.map(c => ({
-        name: c.name,
-        endpoint: c.endpoint,
-        region: c.region,
-        // 平文を取り出せないので雛形として空で出す (上のコメント参照)。
-        accessKeyId: '',
-        secretAccessKey: '',
-        forcePathStyle: c.forcePathStyle,
-        listObjectsVersion: c.listObjectsVersion,
-        capabilities: c.capabilities,
-        visibility: {
-          mode: c.visibility.mode,
-          allowedUserIds: c.visibility.allowedUsers.map(user => user.id).sort(),
-        },
-      })),
-    }
-    downloadJson('mado-connections.json', body)
+    downloadJson('mado-connections.json', buildConnectionsExport(connections))
+    setNotice(translate('connectionsPage.exportedWithoutKeys', { value0: connections.length }))
   }
 
-  // 同名の接続はスキップする。同じ名前が並ぶと Storage の CONN メニューで
-  // 見分けがつかなくなるため。
-  const handleImport = async (data: unknown, mode: ImportMode): Promise<ImportSummary> => {
-    const d = data as { mado?: unknown; connections?: unknown } | null
-    if (d?.mado !== 'connections' || !Array.isArray(d.connections)) {
-      throw new Error(translate('connectionsPage.thisIsNotAMadoConnectionExportFile'))
-    }
-    const existing = new Set(connections.map(c => c.name))
-    const summary: ImportSummary = { added: 0, skipped: 0, removed: 0, failed: [] }
-
-    // 置き換え = 同期。ファイルに無い接続を消す。ファイルに載っている接続は
-    // 作り直さないので、その README / お気に入り / タグ割り当ては
-    // そのまま残る。消える接続についてはそれらも CASCADE で一緒に消える。
-    if (mode === 'replace') {
-      const wanted = new Set(
-        (d.connections as unknown[])
-          .map(c => (c as Record<string, unknown>)?.name)
-          .filter((n): n is string => typeof n === 'string'),
-      )
-      for (const c of connections) {
-        if (wanted.has(c.name)) continue
-        try {
-          await api.deleteConnection(c.id)
-          summary.removed = (summary.removed ?? 0) + 1
-          existing.delete(c.name)
-        } catch (e) {
-          summary.failed.push(describeImportFailure(c.name, e))
-        }
-      }
-    }
-    for (const raw of d.connections as unknown[]) {
-      const c = raw as Record<string, unknown>
-      if (typeof c?.name !== 'string' || typeof c?.endpoint !== 'string' || typeof c?.region !== 'string') {
-        summary.failed.push(translate('connectionsPage.someItemsHaveNonStringNameEndpointOr'))
-        continue
-      }
-      if (existing.has(c.name)) { summary.skipped++; continue }
-      // 空のまま取り込むと API の min(1) で弾かれるので、先に理由を出す。
-      if (!c.accessKeyId || !c.secretAccessKey) {
-        summary.failed.push(translate('connectionsPage.accessKeyOrSecretKeyIsEmpty', { value0: c.name }))
-        continue
-      }
-      try {
-        await api.createConnection({
-          name: c.name,
-          endpoint: c.endpoint,
-          region: c.region,
-          accessKeyId: String(c.accessKeyId),
-          secretAccessKey: String(c.secretAccessKey),
-          forcePathStyle: c.forcePathStyle !== false,
-          listObjectsVersion: c.listObjectsVersion === 'v1' ? 'v1' : 'v2',
-          capabilities: sanitizeCapabilities(c.capabilities),
-          visibility: sanitizeVisibility(c.visibility),
-        })
-        existing.add(c.name)
-        summary.added++
-      } catch (e) {
-        summary.failed.push(describeImportFailure(c.name, e))
-      }
-    }
-    return summary
-  }
+  const handleImport = (data: unknown, mode: ImportMode) =>
+    runConnectionsImport(planConnectionsImport({ entries: readConnectionsExportEntries(data), existing: connections, mode }))
 
   const restrictions = (connection: Connection) =>
     CAPABILITY_UI.filter(({ key }) => !connection.capabilities[key]).map(({ label }) => label)
@@ -253,17 +157,19 @@ export default function ConnectionsPage() {
           <span className="connection-name">
             <strong>{connection.name}</strong>
             {connection.isDefault && (
-              <span className="status-badge status-accent" title={translate('connectionsPage.storageOpensThisConnection')}>
-                {translate('connectionsPage.default')}</span>
+              <span className="status-badge status-accent">{translate('connectionsPage.default')}</span>
             )}
-            {connection.visibility.mode === 'whitelist' && (
+            {/* 許可したユーザーは管理する人にだけ返るので、ほかの人には人数を出さない (0人と読めてしまう)。 */}
+            {connection.visibility.mode === 'whitelist' && (canManage ? (
               <span
                 className="status-badge status-neutral"
                 title={translate('connectionsPage.usersAllowed', { value0: connection.visibility.allowedUsers.length })}
               >
                 {translate('connectionsPage.allowlistCount', { value0: connection.visibility.allowedUsers.length })}
               </span>
-            )}
+            ) : (
+              <span className="status-badge status-neutral">{translate('connectionsPage.allowlist')}</span>
+            ))}
           </span>
           {/* 制限がかかっている接続は一覧から分かるようにする
               (編集画面を開かないと分からないと、事故の原因になる)。 */}
@@ -291,12 +197,15 @@ export default function ConnectionsPage() {
     },
     {
       key: 'other',
-      header: translate('common.other'),
+      header: canManage ? translate('connectionsPage.accessKeyAndCompatibility') : translate('connectionsPage.compatibility'),
       primary: false,
       className: 'mono muted',
       // 項目の途中 (list-v2 のハイフンなど) では折り返さず、項目の間で折り返す。
+      // アクセスキーの伏せ字は、API が鍵を扱う人 (管理する人) にだけ返す。
       render: connection => [
-        connection.accessKeyIdMasked,
+        connection.accessKeyIdMasked !== null
+          ? translate('connectionsPage.maskedAccessKey', { value0: connection.accessKeyIdMasked })
+          : null,
         connection.forcePathStyle ? 'path-style' : null,
         `list-${connection.listObjectsVersion}`,
       ].filter(item => item !== null).map((item, index) => (
@@ -313,23 +222,34 @@ export default function ConnectionsPage() {
       className: 'row-actions',
       render: connection => (
         <span className="row-actions__buttons">
-          {!connection.isDefault && (
+          <Link className="button small" to={`/storage/${encodeURIComponent(connection.id)}/`}>{translate('common.open')}</Link>
+          {canManage && (
+            <Link className="button small" to={`/settings/connections/${encodeURIComponent(connection.id)}`}>{translate('common.edit')}</Link>
+          )}
+          {canManage && (connection.isDefault ? (
             <button
               type="button"
               className="button small"
-              onClick={() => void handleSetDefault(connection.id)}
+              onClick={() => void changeDefault(() => api.updateConnection(connection.id, { isDefault: false }))}
+            >
+              {translate('connectionsPage.unsetDefault')}</button>
+          ) : (
+            <button
+              type="button"
+              className="button small"
+              onClick={() => void changeDefault(() => api.setDefaultConnection(connection.id))}
               title={translate('connectionsPage.makeThisTheConnectionStorageOpens')}
             >
               {translate('connectionsPage.setAsDefault')}</button>
+          ))}
+          {canDelete && (
+            <button
+              type="button"
+              className="button small danger"
+              onClick={() => dispatch({ type: 'openDelete', connection })}
+            >
+              {translate('common.delete')}</button>
           )}
-          <Link className="button small" to={`/storage/${encodeURIComponent(connection.id)}/`}>{translate('common.open')}</Link>
-          <Link className="button small" to={`/settings/connections/${encodeURIComponent(connection.id)}`}>{translate('common.edit')}</Link>
-          <button
-            type="button"
-            className="button small danger"
-            onClick={() => dispatch({ type: 'openDelete', connection })}
-          >
-            {translate('common.delete')}</button>
         </span>
       ),
     },
@@ -341,35 +261,47 @@ export default function ConnectionsPage() {
   return (
     <section>
       <SettingsSectionHeader
-        title={translate('connectionsPage.manageObjectStorageConnections')}
-        actions={
+        title={canManage ? translate('connectionsPage.manageObjectStorageConnections') : translate('connectionsPage.objectStorageConnections')}
+        actions={canManage && (
           <>
             <ImportExportButtons
-              what={translate('common.connection')}
-              replaceWarning={translate('connectionsPage.readmesFavoritesAndTagAssignmentsForDeletedConnections')}
+              what={translate('connectionsPage.importTarget')}
+              replaceWarning={translate('connectionDeleteConfirm.relatedDataIsDeleted')}
               onExport={handleExport}
               onImport={handleImport}
+              inspectFile={data => previewConnectionsImport(readConnectionsExportEntries(data), connections)}
+              onResult={setImportResult}
               onDone={refresh}
             />
             <Link className="button primary small" to="/settings/connections/new">
               <Plus size={14} aria-hidden="true" />
               {translate('common.add')}</Link>
           </>
-        }
+        )}
       />
 
+      {!canManage && <ViewOnlyNote permission="connections:manage" />}
+      <p className="muted connections-default-note">{translate('connectionsPage.defaultConnectionNote')}</p>
+      {notice && (
+        <DismissibleNotice tone="success" onDismiss={() => setNotice(null)}>{notice}</DismissibleNotice>
+      )}
+      {importResult && <ImportResultNotice result={importResult} onDismiss={() => setImportResult(null)} />}
       {loading && <p className="state-message">{translate('common.loading')}</p>}
       {error && <p className="notice error">{localizeMessage(error)}</p>}
 
       {!loading && connections.length === 0 && (
         <div className="empty-state">
           <h3>{translate('connectionsPage.noConnectionsYet')}</h3>
-          <p>
-            <TranslatedMessage message="connectionsPage.connectionsAvailableAt" values={{ value0: <code>/storage/&lt;id&gt;/</code> }} /><br />
-            {translate('connectionsPage.registerTheEndpointRegionAndAccessKeyTogether')}</p>
-          <Link className="button primary" to="/settings/connections/new">
-            <Plus size={15} aria-hidden="true" />
-            {translate('connectionsPage.addYourFirstConnection')}</Link>
+          {canManage && (
+            <>
+              <p>
+                <TranslatedMessage message="connectionsPage.connectionsAvailableAt" values={{ value0: <code>/storage/&lt;id&gt;/</code> }} /><br />
+                {translate('connectionsPage.registerTheEndpointRegionAndAccessKeyTogether')}</p>
+              <Link className="button primary" to="/settings/connections/new">
+                <Plus size={15} aria-hidden="true" />
+                {translate('connectionsPage.addYourFirstConnection')}</Link>
+            </>
+          )}
         </div>
       )}
 
@@ -395,7 +327,11 @@ export default function ConnectionsPage() {
                 const isOpen = isNarrow && openIds.has(connection.id)
                 const detailId = `connection-details-${connection.id}`
                 return [
-                  <tr key={connection.id}>
+                  <tr
+                    key={connection.id}
+                    id={connectionRowId(connection.id)}
+                    className={connection.id === savedConnectionId ? 'connection-row--saved' : undefined}
+                  >
                     {rowColumns.map(column => (
                       <td key={column.key} className={column.className}>{column.render(connection)}</td>
                     ))}
@@ -439,8 +375,8 @@ export default function ConnectionsPage() {
 
       {deleting && (
         <ConnectionDeleteConfirm
-          name={deleting.name}
-          onConfirm={handleDelete(deleting.id)}
+          connection={deleting}
+          onConfirm={handleDelete(deleting)}
           onCancel={() => dispatch({ type: 'closeDelete' })}
         />
       )}

@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, PinOff } from 'lucide-react'
 import { usePlayerDeck } from '../lib/playerDeck'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { classify } from '../lib/api/mime'
+import { previewItemContexts } from '../lib/previewItemContext'
+import { useConnectionNames } from '../lib/useConnectionNames'
 import { PlayerDeck } from './PlayerDeck'
 import { PinnedPreviewCard } from './PinnedPreviewCard'
+import { UndoNotice } from './UndoNotice'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -30,17 +33,27 @@ function publishDockHeight(el: HTMLDivElement | null): (() => void) | undefined 
 // デッキ 0 トラック & ピン 0 件なら何も出さない。
 // 左端はサイドバーの右に揃える (preview.css の .bottom-dock が .app-shell の
 // data-navigation を見て決める)。
+const NO_CONNECTION_NAMES: ReadonlyMap<string, string> = new Map()
+
 export function BottomDock() {
   useLocale()
-  const { tracks } = usePlayerDeck()
-  const { pins, clearPins } = usePinnedPreviews()
+  const { tracks, clearedTrackCount } = usePlayerDeck()
+  const { pins, clearPins, undoClearPins, clearedPinCount } = usePinnedPreviews()
   const [pinsCollapsed, setPinsCollapsed] = useState(false)
-  if (tracks.length === 0 && pins.length === 0) return null
+  // 接続の一覧を読めないあいだは、接続名を出さずにバケットとフォルダだけを出す。
+  const connectionNames = useConnectionNames(tracks.length > 0 || pins.length > 0) ?? NO_CONNECTION_NAMES
+  const pinContexts = useMemo(() => previewItemContexts(pins, connectionNames), [pins, connectionNames])
+  // まとめて消した直後は空でも「元に戻す」を出しておくため、ドックを残す。
+  const undoPending = clearedTrackCount > 0 || clearedPinCount > 0
+  if (tracks.length === 0 && pins.length === 0 && !undoPending) return null
+  const pinsUndoNotice = clearedPinCount > 0 && (
+    <UndoNotice message={translate('bottomDock.unpinnedAll', { value0: clearedPinCount })} onUndo={undoClearPins} />
+  )
   return (
     <div ref={publishDockHeight} className="bottom-dock touch-targets">
       {/* ドック全体は最大高さ付きで縦スクロール。ピンを積んでも本文を覆い尽くさない。 */}
       <div className="bottom-dock-scroll">
-        <PlayerDeck />
+        <PlayerDeck connectionNames={connectionNames} />
         {pins.length > 0 && (
           <section className="dock-section">
             <div className="dock-section-header">
@@ -59,6 +72,7 @@ export function BottomDock() {
                 <PinOff size={14} aria-hidden="true" />
                 {translate('bottomDock.unpinAll')}</button>
             </div>
+            {pinsUndoNotice}
             {!pinsCollapsed && (
               <div className="pinned-grid">
                 {pins.map(item => (
@@ -72,13 +86,14 @@ export function BottomDock() {
                         : undefined
                     }
                   >
-                    <PinnedPreviewCard item={item} />
+                    <PinnedPreviewCard item={item} context={pinContexts.get(item.id)} />
                   </div>
                 ))}
               </div>
             )}
           </section>
         )}
+        {pins.length === 0 && pinsUndoNotice && <section className="dock-section">{pinsUndoNotice}</section>}
       </div>
     </div>
   )

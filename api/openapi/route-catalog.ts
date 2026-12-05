@@ -4,7 +4,7 @@ import { AccessTokenCreateBody, AccessTokenPatchBody, ExpectedRevision } from '.
 import { PasswordResetBody, UserCreateBody, UserPatchBody, UserRolesBody } from '../routes/admin-users.js'
 import { AuditEventQuery } from '../routes/audit.js'
 import { ChangePasswordBody, LocalLoginBody, ProfileBody } from '../routes/auth.js'
-import { ConnectionCreateBody, ConnectionUpdateBody } from '../routes/connections.js'
+import { ConnectionCheckBody, ConnectionCreateBody, ConnectionUpdateBody } from '../routes/connections.js'
 import { CapacityPrefixHistoryQuery } from '../routes/storage-capacity.js'
 import { ReadmePutBody } from '../routes/storage-readme.js'
 import { TagAssignmentBody, TagCreateBody, TagUpdateBody } from '../routes/storage-tags.js'
@@ -13,16 +13,18 @@ import { AuditEventPage } from '../shared/schemas/audit.js'
 import { AuthConfig, AuthUserResponse, LogoutResult } from '../shared/schemas/auth.js'
 import { CapacityOverview, CapacityPrefixHistory, CapacityScanResponse } from '../shared/schemas/capacity.js'
 import { Connection, ConnectionAccessUsers, ConnectionList } from '../shared/schemas/connections.js'
+import { ConnectionCheckResult } from '../shared/schemas/connection-check.js'
 import { PricingStatus, TransferEstimate } from '../shared/schemas/estimate.js'
 import { IntegrationAccessToken, IntegrationConnections } from '../shared/schemas/integration.js'
-import { Job, StartJobOk } from '../shared/schemas/jobs.js'
+import { Job, LatestJobs, StartJobOk } from '../shared/schemas/jobs.js'
 import {
   PutReadmeOk, Readme, ReadmeHistoryList, ReadmeHistoryVersion, ReadmeSearchResult,
 } from '../shared/schemas/markdown-documents.js'
 import { AppSettings } from '../shared/schemas/settings.js'
 import { FavoriteBuckets, ListBuckets, MediaAnalyze, StorageList } from '../shared/schemas/storage.js'
 import { ApiErrorBody, Health, OkResult } from '../shared/schemas/system.js'
-import { Tag, TagAssignmentMap, TagList, TagSearchResult } from '../shared/schemas/tags.js'
+import { TagWithUsageList } from '../shared/schemas/tag-settings.js'
+import { Tag, TagAssignmentMap, TagSearchResult } from '../shared/schemas/tags.js'
 import { PasswordResetResult, UserList, UserResponse } from '../shared/schemas/users.js'
 
 // api-internal の全ルート。media-worker の /analyze は Compose の中だけの入口なので載せない。
@@ -43,8 +45,13 @@ const HistoryLimit = z.coerce.number().int().min(1).max(200).optional().describe
 const Cursor = z.string().min(1).optional().describe('前のページの応答の nextCursor。最初のページは省く')
 
 // ── JSON でない本文 ──
-function binary(contentType: string, description: string): NonJsonContent {
-  return { contentType, description }
+function binary(contentType: string, description: string, headers?: NonJsonContent['headers']): NonJsonContent {
+  return { contentType, description, ...(headers ? { headers } : {}) }
+}
+// 先頭だけを返すとき、全体を見たと思い込ませないためのヘッダー (テキストのプレビューと tar-entry の maxBytes)。
+const PREVIEW_HEAD_HEADERS = {
+  'X-Preview-Truncated': '先頭で打ち切ったときに 1。全体を返したときは付かない',
+  'X-Preview-Total-Bytes': '全体のバイト数 (tar-entry ではエントリの大きさ)。ストレージが大きさを返さないときは付かない',
 }
 const OBJECT_BYTES = binary('application/octet-stream', 'オブジェクトの中身')
 const TAR_ENTRY_ERRORS = [
@@ -52,8 +59,11 @@ const TAR_ENTRY_ERRORS = [
   ...routeError(413, 'archive_index_too_large', 'preview_limit_exceeded'),
 ]
 const STORAGE_READ_ERRORS = [
-  ...routeError(403, 'capability_disabled', 'blocked_endpoint'),
-  ...routeError(502, 'storage_request_failed', 'storage_unavailable'),
+  ...routeError(403, 'capability_disabled'),
+  ...routeError(404, 'bucket_not_found'),
+  ...routeError(409, 'blocked_endpoint'),
+  ...routeError(500, 'storage_request_failed'),
+  ...routeError(502, 'storage_unavailable', 'storage_access_denied'),
   ...routeError(503, 'request_queue_full'),
 ]
 const OBJECT_READ_ERRORS = [
@@ -77,7 +87,10 @@ export const API_ROUTES: readonly ApiRoute[] = [
   {
     method: 'post', path: '/api/auth/local/login', tag: 'auth', summary: 'Local User でログインし、session cookie を受け取る',
     access: { kind: 'public' }, body: LocalLoginBody, responses: { 200: AuthUserResponse },
-    errors: [...routeError(401, 'invalid_credentials'), ...routeError(404, 'local_login_disabled'), ...routeError(429, 'rate_limited', 'authentication_busy')],
+    errors: [
+      ...routeError(401, 'invalid_credentials'), ...routeError(403, 'account_disabled'), ...routeError(404, 'local_login_disabled'),
+      ...routeError(429, 'rate_limited', 'authentication_busy'),
+    ],
   },
   {
     method: 'get', path: '/api/auth/oidc/start', tag: 'auth', summary: 'SSO のログインを始め、IdP へリダイレクトする',
@@ -137,7 +150,16 @@ export const API_ROUTES: readonly ApiRoute[] = [
   {
     method: 'post', path: '/api/internal/connections', tag: 'connections', summary: '接続を登録する',
     access: { kind: 'internal' }, body: ConnectionCreateBody, responses: { 200: Connection },
-    errors: [...routeError(400, 'unknown_allowlist_users', 'readme_read_required'), ...routeError(409, 'already_exists')],
+    errors: [
+      ...routeError(400, 'unknown_allowlist_users', 'readme_read_required', 'scheduled_capacity_requires_scan', 'scheduled_capacity_requires_metrics'),
+      ...routeError(409, 'already_exists'),
+    ],
+  },
+  {
+    method: 'post', path: '/api/internal/connections/check', tag: 'connections',
+    summary: '保存前の値で ListBuckets を 1 回試す (connectionId を渡して鍵を省くと保存済みの鍵を使う)',
+    access: { kind: 'internal' }, body: ConnectionCheckBody, responses: { 200: ConnectionCheckResult },
+    errors: routeError(404, 'not_found'),
   },
   {
     method: 'put', path: '/api/internal/connections/:id/default', tag: 'connections', summary: '既定の接続にする',
@@ -190,7 +212,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   {
     method: 'get', path: '/api/internal/storage/:connectionId/preview/text', tag: 'preview', summary: 'テキストの先頭 (MDC_PREVIEW_TEXT_LIMIT バイトまで)',
     access: { kind: 'internal' }, query: ObjectQuery,
-    responses: { 200: binary('text/plain; charset=utf-8', 'テキストの先頭') }, errors: OBJECT_READ_ERRORS,
+    responses: { 200: binary('text/plain; charset=utf-8', 'テキストの先頭', PREVIEW_HEAD_HEADERS) }, errors: OBJECT_READ_ERRORS,
   },
   {
     method: 'get', path: '/api/internal/storage/:connectionId/preview/raw', tag: 'preview', summary: 'オブジェクトをダウンロードする',
@@ -220,7 +242,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
     }),
     responses: {
       200: binary('application/x-ndjson; charset=utf-8',
-        '1 行 1 つの JSON。{"mode"} → {"entry"} の並び → {"done":{truncated,hasMore,offset,limit}}。途中の失敗は {"error"}'),
+        '1 行 1 つの JSON。{"mode"} → {"entry"} の並び → {"done":{truncated,hasMore,offset,limit}}。'
+        + '途中で {"progress":{bytes,requests?,totalBytes?}} (totalBytes は圧縮の tar の全体のバイト数) を挟む。途中の失敗は {"error","code"}'),
     },
     errors: [...OBJECT_READ_ERRORS, ...routeError(400, 'unsupported_archive')],
   },
@@ -232,7 +255,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
       maxBytes: z.coerce.number().int().min(1).optional().describe('先頭だけを読むときのバイト数'),
     }),
     responses: {
-      200: binary('application/octet-stream', 'エントリの中身'), 202: ApiErrorBody,
+      200: binary('application/octet-stream', 'エントリの中身 (maxBytes を付けたときは先頭)', PREVIEW_HEAD_HEADERS), 202: ApiErrorBody,
       206: binary('application/octet-stream', 'Range で求めた部分'),
     },
     errors: [...OBJECT_READ_ERRORS, ...TAR_ENTRY_ERRORS],
@@ -286,7 +309,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   // ── tags ──
   {
     method: 'get', path: '/api/internal/tags', tag: 'tags', summary: 'タグの定義 (全接続で共有)',
-    access: { kind: 'internal' }, responses: { 200: TagList },
+    access: { kind: 'internal' }, responses: { 200: TagWithUsageList },
   },
   {
     method: 'post', path: '/api/internal/tags', tag: 'tags', summary: 'タグを定義する',
@@ -328,10 +351,10 @@ export const API_ROUTES: readonly ApiRoute[] = [
 
   // ── jobs ──
   {
-    method: 'get', path: '/api/internal/jobs/latest', tag: 'jobs', summary: '実行中か最後のジョブ (画面を開き直したときにつなぎ直すため)',
+    method: 'get', path: '/api/internal/jobs/latest', tag: 'jobs', summary: '実行中のジョブ、最後に成功したジョブ、その後に失敗したジョブ (画面を開き直したときにつなぎ直し、前回の結果と失敗の理由を出すため)',
     access: { kind: 'internal' },
     query: z.object({ kind: z.string().min(1).describe('ジョブの種類 (storage.scan など)'), dedupKey: z.string().min(1) }),
-    responses: { 200: Job }, errors: routeError(404, 'not_found'),
+    responses: { 200: LatestJobs }, errors: routeError(404, 'not_found'),
   },
   {
     method: 'get', path: '/api/internal/jobs/:id', tag: 'jobs', summary: 'ジョブの進み具合と結果',
@@ -404,7 +427,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     access: { kind: 'internal' }, body: UserPatchBody, responses: { 200: UserResponse },
     errors: [
       ...routeError(403, 'unrestricted_admin_required'), ...routeError(404, 'not_found'),
-      ...routeError(409, 'already_exists', 'last_active_admin'),
+      ...routeError(409, 'already_exists', 'last_active_admin', 'cannot_change_own_status', 'sso_email_managed'),
     ],
   },
   {
@@ -412,7 +435,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
     access: { kind: 'internal' }, body: UserRolesBody, responses: { 200: UserResponse },
     errors: [
       ...routeError(400, 'unknown_role'), ...routeError(403, 'unrestricted_admin_required'), ...routeError(404, 'not_found'),
-      ...routeError(409, 'last_active_admin'),
+      ...routeError(409, 'last_active_admin', 'cannot_change_own_roles'),
     ],
   },
   {

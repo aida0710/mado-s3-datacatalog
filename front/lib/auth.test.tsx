@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SignatureSettings } from '../components/SignatureSettings'
 import ReadmeEditPage from '../pages/ReadmeEditPage'
@@ -8,6 +8,8 @@ import { api } from './api/client'
 import { clearAllCaches } from './api/cache'
 import { AuthGate } from './auth'
 import type { AuthUser } from './auth-context'
+import { ConnectionContext } from './connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 // Monaco は jsdom で動かないので、本文を見られる textarea に差し替える。
 vi.mock('../components/MonacoMarkdownEditor', () => ({
@@ -18,7 +20,8 @@ vi.mock('../components/MonacoMarkdownEditor', () => ({
 
 const signedInUser: AuthUser = {
   id: '6f0f7b52-3c1e-4a0e-9d5b-2b7c1f0e8a11', username: 'aida', email: null, displayName: '相田',
-  signatureName: '相田', roles: ['admin'], permissions: [], mustChangePassword: false, authMethods: ['local'],
+  // README の編集画面を開けるよう、README を編集できるロールにする。
+  signatureName: '相田', roles: ['curator'], permissions: ['storage:read', 'content:write'], mustChangePassword: false, authMethods: ['local'],
 }
 
 const otherUser: AuthUser = {
@@ -27,7 +30,7 @@ const otherUser: AuthUser = {
 
 const LOCAL_LOGIN_CONFIG = { localEnabled: true, oidc: { enabled: false } }
 const SSO_ONLY_CONFIG = { localEnabled: false, oidc: { enabled: true, id: 'authentik', label: 'Authentik' } }
-const SAVED_README = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 21 }
+const SAVED_README = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 21, has_history: true }
 const README_PATH = '/api/internal/storage/c/readme'
 const README_EDITOR_URL = '/storage/c/edit-readme/b/docs/'
 const README_BODY_LABEL = 'README 本文 (Markdown)'
@@ -57,12 +60,15 @@ function stubServer(routes: Record<string, Route>) {
   }
 }
 
+// Account の画面 (SignatureSettings) は、サインアウトのあとに画面を移すので router の中に置く。
 function renderGate() {
   return render(
-    <AuthGate>
-      <p>ログイン後の画面</p>
-      <SignatureSettings />
-    </AuthGate>,
+    <MemoryRouter>
+      <AuthGate>
+        <p>ログイン後の画面</p>
+        <SignatureSettings />
+      </AuthGate>
+    </MemoryRouter>,
   )
 }
 
@@ -71,7 +77,14 @@ function renderGate() {
 function renderReadmeEditorInGate() {
   const router = createMemoryRouter(
     [
-      { path: '/storage/c/edit-readme/:bucket/*', element: <AuthGate><ReadmeEditPage connectionId="c" /></AuthGate> },
+      {
+        path: '/storage/c/edit-readme/:bucket/*',
+        element: (
+          <AuthGate>
+            <ConnectionContext.Provider value={connectionFixture('c')}><ReadmeEditPage connectionId="c" /></ConnectionContext.Provider>
+          </AuthGate>
+        ),
+      },
       { path: '*', element: <AuthGate><p>保存後の画面</p></AuthGate> },
     ],
     { initialEntries: [README_EDITOR_URL] },
@@ -154,6 +167,27 @@ describe('AuthGate — API の 401', () => {
     expect(await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
     expect(screen.getByText('セッションが切れました。もう一度ログインしてください。')).toBeInTheDocument()
     expect(screen.getByText('ログイン後の画面').closest('[inert]')).not.toBeNull()
+  })
+
+  it('使っている間に User を無効にされたら、ログイン画面に「切れた」「入り直せば戻る」ではなく無効にされたことを API の文で出す', async () => {
+    const disabledMessage = 'this account is disabled. Ask an administrator to enable it'
+    let accountDisabled = false
+    stubServer({
+      '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
+      '/api/auth/me': () => accountDisabled
+        ? json(401, { error: disabledMessage, code: 'account_disabled' })
+        : json(200, { user: signedInUser }),
+      '/api/internal/settings': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+    })
+    renderGate()
+    await screen.findByText('ログイン後の画面')
+
+    accountDisabled = true
+    await act(async () => { await api.settings().catch(() => {}) })
+
+    expect(await screen.findByText(disabledMessage, {}, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
+    expect(screen.queryByText('セッションが切れました。もう一度ログインしてください。')).not.toBeInTheDocument()
+    expect(screen.queryByText('同じアカウントでログインすると、開いていた画面に戻ります。')).not.toBeInTheDocument()
   })
 
   it('画面が出た直後に API が 401 を返しても取りこぼさず、ログイン画面を重ねる', async () => {
@@ -252,6 +286,26 @@ describe('AuthGate — API の 401', () => {
     // 起動時の未ログインは「切れた」のではないので、理由は出さない。
     expect(screen.queryByText('セッションが切れました。もう一度ログインしてください。')).not.toBeInTheDocument()
   })
+
+  it('無効にされたアカウントで正しいパスワードを入れたら、パスワードの誤りではなく無効であることを API の文のまま出す', async () => {
+    stubServer({
+      '/api/auth/config': () => json(200, LOCAL_LOGIN_CONFIG),
+      '/api/auth/me': () => json(401, { error: 'unauthorized', code: 'authentication_required' }),
+      '/api/auth/local/login': () => json(403, {
+        error: 'this account is disabled. Ask an administrator to enable it', code: 'account_disabled',
+      }),
+    })
+    const user = userEvent.setup()
+    renderGate()
+    await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })
+
+    await user.type(screen.getByLabelText('ユーザー名またはメールアドレス'), 'aida')
+    await user.type(screen.getByLabelText('パスワード'), 'correct-password')
+    await user.click(screen.getByRole('button', { name: 'ログイン' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('this account is disabled. Ask an administrator to enable it')
+    expect(screen.queryByText('ログイン後の画面')).not.toBeInTheDocument()
+  })
 })
 
 describe('AuthGate — 編集中に session が切れたとき', () => {
@@ -327,7 +381,7 @@ describe('AuthGate — 編集中に session が切れたとき', () => {
       { timeout: SESSION_CHECK_TIMEOUT_MS },
     )
     expect(screen.queryByDisplayValue(DRAFT)).not.toBeInTheDocument()
-    expect(screen.getByLabelText('編集者名')).toHaveValue(otherUser.signatureName)
+    expect(screen.getByText(/^署名:/)).toHaveTextContent(`署名: ${otherUser.signatureName}`)
   })
 
   it('SSO は新しいタブでログインさせ、このタブへ戻ったときに入り直せていれば、画面をそのまま戻す', async () => {
@@ -443,6 +497,7 @@ describe('AuthGate — サインアウト', () => {
     await user.click(screen.getByRole('button', { name: 'サインアウト' }))
 
     expect(await screen.findByRole('heading', { name: 'ログイン' }, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('サインアウトしました。')
     expect(localStorage.getItem(CACHED_LIST_KEY)).toBeNull()
     expect(screen.queryByText('ログイン後の画面')).not.toBeInTheDocument()
   })

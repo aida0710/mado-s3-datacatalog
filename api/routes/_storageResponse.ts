@@ -7,8 +7,31 @@ import { RequestQueueFullError } from '../lib/shared-requests.js'
 import { TarIndexLimitError } from '../lib/tar-index-store.js'
 import { TarScanLimitError } from '../lib/tar-stream.js'
 import { apiError } from '../lib/api-error.js'
+import { explainStorageError, type ExplainedError } from '../lib/storageError.js'
 
-export function storageError(c: Context, error: unknown): Response {
+/** プレビューで開こうとしたオブジェクトの場所。 */
+export type ObjectLocation = Pick<ObjectRequest, 'bucket' | 'key'>
+
+// 共有 URL の先が消えたとき、「not found」だけでは何が無いのか分からないので、対象の場所を文に入れる。
+export function objectNotFoundMessage({ bucket, key }: ObjectLocation): string {
+  return `object not found: s3://${bucket}/${key}`
+}
+
+/**
+ * オブジェクトを開くときの S3 のエラーを、API のエラーにする。一覧や README と同じく、鍵が断られた (403) のは
+ * storage_access_denied、バケットが無いのは bucket_not_found にする (lib/storageError.ts)。
+ * オブジェクトが無いときは、どのオブジェクトかを文に入れる。HEAD の 404 は本文が無く、
+ * バケットが無いのかオブジェクトが無いのかを見分けられないので、オブジェクトが無いとして扱う。
+ * S3 のエラーに見えないものは null (呼び出し側で扱う)。
+ */
+export function explainObjectError(error: unknown, object: ObjectLocation): ExplainedError | null {
+  if (error instanceof NoSuchKey) return { status: 404, code: 'not_found', message: objectNotFoundMessage(object) }
+  const explained = explainStorageError(error)
+  if (explained?.code === 'not_found') return { ...explained, message: objectNotFoundMessage(object) }
+  return explained
+}
+
+export function storageError(c: Context, error: unknown, object: ObjectLocation): Response {
   if (error instanceof TarIndexLimitError) return c.json(apiError('archive_index_too_large', error.message), 413)
   if (error instanceof TarScanLimitError) {
     return c.json({ ...apiError('preview_limit_exceeded', error.message), limitBytes: error.limitBytes }, 413)
@@ -17,17 +40,18 @@ export function storageError(c: Context, error: unknown): Response {
     return c.json(apiError('archive_index_pending', error.message), 202, { 'Retry-After': '1', 'X-Tar-Index-Pending': '1', 'Cache-Control': 'private, no-store' })
   }
   if (error instanceof RequestQueueFullError) return c.json(apiError('request_queue_full', error.message), 503, { 'Retry-After': '1' })
-  if (error instanceof NoSuchKey || (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) {
-    return c.json(apiError('not_found', 'not found'), 404)
-  }
+  // 412・416 は Range と If-Match の結果で、ストレージの不調ではないので先に分ける。
   const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode
   if (status === 412) return c.json(apiError('object_changed', 'object changed; retry the request'), 412)
   if (status === 416) return c.json(apiError('range_not_satisfiable', 'range not satisfiable'), 416)
-  console.error('storage preview failed', {
-    name: error instanceof Error ? error.name : 'unknown',
-    status,
-  })
-  return c.json(apiError('storage_request_failed', 'storage request failed'), 500)
+  const explained = explainObjectError(error, object) ?? {
+    status: 500, code: 'storage_request_failed', message: 'storage request failed',
+  } satisfies ExplainedError
+  // 無いオブジェクトは利用者の操作で普通に起きるので、ストレージ側の失敗だけをログに残す。
+  if (explained.status >= 500) {
+    console.error('storage preview failed', { name: error instanceof Error ? error.name : 'unknown', status })
+  }
+  return c.json(apiError(explained.code, explained.message), explained.status)
 }
 
 interface OpenedObject {
@@ -51,7 +75,7 @@ export async function openObject(
       contentRange: response.ContentRange,
     }
   } catch (error) {
-    return storageError(c, error)
+    return storageError(c, error, { bucket, key })
   }
 }
 

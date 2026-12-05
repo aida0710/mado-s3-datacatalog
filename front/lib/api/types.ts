@@ -6,6 +6,7 @@ export * from '../../../api/shared/schemas/storage'
 export * from '../../../api/shared/schemas/capacity'
 export * from '../../../api/shared/schemas/markdown-documents'
 export * from '../../../api/shared/schemas/connections'
+export * from '../../../api/shared/schemas/connection-check'
 export * from '../../../api/shared/schemas/tags'
 export * from '../../../api/shared/schemas/settings'
 export * from '../../../api/shared/schemas/jobs'
@@ -31,9 +32,19 @@ export const ALL_CAPABILITIES_ON: Capabilities = {
   audioInfo: true, audioSpectrogram: true, readmeRead: true, readmeWrite: true,
 }
 
+/** 走査・計測・一覧キャッシュの設定。作成と更新で同じ項目を送る。 */
+export interface ConnectionBehaviorInput {
+  scanEnabled?: boolean
+  scanPageSize?: 100 | 250 | 500 | 1000
+  capacityMetricsEnabled?: boolean
+  listCacheTtlSec?: number
+  capacityTracking?: { enabled: boolean; intervalSeconds: number }
+}
+
 // フォームが POST /api/internal/connections に送信するデータ。
-// 全フィールド必須; シークレット/アクセスキーは平文で LAN 上の HTTP(S) で送信される。
-export interface ConnectionCreateInput {
+// シークレット/アクセスキーは平文で LAN 上の HTTP(S) で送信される。
+// 走査・計測・見積もりは省くと API の既定になる。
+export interface ConnectionCreateInput extends ConnectionBehaviorInput {
   name: string
   endpoint: string
   region: string
@@ -43,11 +54,12 @@ export interface ConnectionCreateInput {
   listObjectsVersion: ListObjectsVersion
   capabilities: Capabilities
   visibility?: { mode: 'public' | 'whitelist'; allowedUserIds: string[] }
+  pricing?: ConnectionPricingInput
 }
 
 // PUT /api/internal/connections/:id — 部分更新。認証情報フィールドを省略すると既存の値が保持される。
 // capabilities も差分 — 変えたキーだけ送る。
-export interface ConnectionUpdateInput {
+export interface ConnectionUpdateInput extends ConnectionBehaviorInput {
   name?: string
   endpoint?: string
   region?: string
@@ -57,15 +69,23 @@ export interface ConnectionUpdateInput {
   listObjectsVersion?: ListObjectsVersion
   capabilities?: Partial<Capabilities>
   visibility?: { mode?: 'public' | 'whitelist'; allowedUserIds?: string[] }
-  scanEnabled?: boolean
-  scanPageSize?: 100 | 250 | 500 | 1000
-  capacityMetricsEnabled?: boolean
-  listCacheTtlSec?: number
-  capacityTracking?: { enabled: boolean; intervalSeconds: number }
   /** 見積もり設定の差分。**null = 既定に戻す** (設定行を消す)、
    *  未指定 = 触らない。プロバイダの既定が「エンドポイントから推定」なので
    *  この区別が要る。 */
   pricing?: ConnectionPricingInput
+  /** デフォルトから外す。デフォルトにするのは setDefaultConnection。 */
+  isDefault?: false
+}
+
+// POST /api/internal/connections/check — 保存前の値で ListBuckets を試す。
+// connectionId を渡して鍵を省くと、その接続に保存してある鍵で試す。
+export interface ConnectionCheckInput {
+  connectionId?: string
+  endpoint: string
+  region: string
+  accessKeyId?: string
+  secretAccessKey?: string
+  forcePathStyle: boolean
 }
 
 export interface ConnectionPricingInput {

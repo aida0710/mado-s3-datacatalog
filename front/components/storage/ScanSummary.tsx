@@ -3,33 +3,49 @@
 // もとは Σ ボタンだったが、押すまで何も分からなかった。4 分かけて数えた
 // 結果がボタンの向こうに隠れているのはもったいないので、走査済みなら
 // 数字をその場に出す。未走査のときだけ誘い文句になる。
+//
+// 帯の左の「いつ取得した一覧か」と並ぶので、集計にも走査した日時を添える。
+// 添えないと、3 日前の集計でも今の値に読める。
 
-import { fmtCount, fmtSize } from '../../lib/format'
-import type { ScanResult } from '../../lib/api/types'
+import { fmtCacheAge, fmtCount, fmtDateTime, fmtSize } from '../../lib/format'
+import type { DirectoryScan } from './useDirectoryScan'
+import { useMinuteTick } from './useMinuteTick'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
 interface Props {
-  /** 最後に成功した走査の結果。null = まだ走査していない。 */
-  result: ScanResult | null
-  /** 実行中の走査があるか。リロードしても worker 側で走り続けるので、
-   *  ここで拾って「走査中」を出す。 */
-  running?: boolean
+  scan: Pick<DirectoryScan, 'result' | 'scannedAt' | 'running' | 'scannedCount' | 'error'>
+  /** 走査を始められるか (useScanAccess)。始められなければ集計を誘わず、走査済みの結果だけを出す。 */
+  canStartScan: boolean
   /** 内訳ダイアログを開く。 */
   onOpen: () => void
 }
 
-export function ScanSummary({ result, running, onOpen }: Props) {
+export function ScanSummary({ scan, canStartScan, onOpen }: Props) {
   useLocale()
-  // 走査中は前回の結果より現在の状態を優先して伝える。
+  // 走査した日時の相対表示 (「3日前」) を、開いたままでも古くしない。
+  useMinuteTick()
+  const { result, scannedAt, running, scannedCount, error } = scan
+
+  // 走査中は前回の結果より現在の状態を優先して伝える。数えた件数も出し、進んでいることを見せる。
   if (running) {
     return (
-      <button type="button" className="link-button" onClick={onOpen}>
-        {translate('scanSummary.scanningDirectory')}</button>
+      <button type="button" className="link-button scan-summary-running" onClick={onOpen}>
+        <span className="storage-pulse-dot" aria-hidden="true" />
+        {translate('scanSummary.scanningDirectory', { value0: fmtCount(scannedCount), count: scannedCount })}
+      </button>
     )
   }
 
   if (!result) {
+    // 失敗した走査は、ダイアログを閉じていても帯で分かるようにする。理由はダイアログに出す。
+    if (error) {
+      return (
+        <button type="button" className="link-button scan-summary-failed" onClick={onOpen}>
+          {translate('scanSummary.scanFailed')}</button>
+      )
+    }
+    if (!canStartScan) return null
     return (
       <button type="button" className="link-button" onClick={onOpen}>
         {translate('scanSummary.summarizeDirectory')}</button>
@@ -44,12 +60,18 @@ export function ScanSummary({ result, running, onOpen }: Props) {
       {result.partial && (
         <span
           className="scan-summary-partial"
-          title={translate('scanSummary.anErrorOccurredDuringTheScanTheSummary')}
-          aria-label={translate('scanSummary.partialSummary')}
+          title={translate('scanModal.partialAfterCounting', { value0: fmtCount(result.objectCount) })}
         >
-          *
+          {translate('scanSummary.partialSummary')}
         </span>
       )}
+      {scannedAt && (
+        <time className="scan-summary-at" dateTime={scannedAt} title={fmtDateTime(scannedAt)}>
+          {translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt), new Date(), { compact: true }) })}
+        </time>
+      )}
+      {/* 数字は前回成功した走査のもの。そのあとの再走査が失敗したことを添え、理由は内訳のダイアログに出す。 */}
+      {error && <span className="scan-summary-failed scan-summary-rescan-failed">{translate('scanSummary.rescanFailed')}</span>}
       <button type="button" className="link-button" onClick={onOpen}>{translate('common.breakdown')}</button>
     </span>
   )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absoluteUrl, encPath, fileLinkToDirRedirect, parseS3Path, tarEntryWebUrl } from './route'
+import { absoluteUrl, encPath, fileLinkToDirRedirect, parseS3Path, storagePathFromWebUrl, tarEntryWebUrl } from './route'
 
 describe('encPath', () => {
   it('スラッシュ構造を保ったままセグメント単位で encode する', () => {
@@ -146,5 +146,44 @@ describe('parseS3Path', () => {
     expect(parseS3Path('')).toBeNull()
     expect(parseS3Path('   ')).toBeNull()
     expect(parseS3Path('s3://')).toBeNull()
+  })
+
+  it('http:// などの URL は `http:` というバケットとして読まず null にする', () => {
+    expect(parseS3Path('http://127.0.0.1:8080/storage/c1/example-bucket/')).toBeNull()
+    expect(parseS3Path('https://example.com/x')).toBeNull()
+  })
+
+  it('バケット名に入らない文字 (空白など) を含むバケットは null にする', () => {
+    expect(parseS3Path('example bucket/x')).toBeNull()
+  })
+
+  it('大文字や _ を含むバケット名は、許す実装があるので読む', () => {
+    expect(parseS3Path('s3://Legacy_Bucket/x')).toEqual({ bucket: 'Legacy_Bucket', prefix: 'x' })
+  })
+})
+
+describe('storagePathFromWebUrl', () => {
+  const origin = 'https://mado.example.com'
+
+  it('同じ origin の /storage/ の URL は、画面の中のパスにする (?preview= も残す)', () => {
+    expect(storagePathFromWebUrl(`${origin}/storage/c1/example-bucket/foo/?preview=foo%2Fa.wav`, origin))
+      .toBe('/storage/c1/example-bucket/foo/?preview=foo%2Fa.wav')
+  })
+
+  it('前後の空白は無視する', () => {
+    expect(storagePathFromWebUrl(`  ${origin}/storage/c1/example-bucket/  `, origin)).toBe('/storage/c1/example-bucket/')
+  })
+
+  it('ほかの origin の URL は null', () => {
+    expect(storagePathFromWebUrl('https://other.example.com/storage/c1/example-bucket/', origin)).toBeNull()
+  })
+
+  it('/storage/ の外の URL は null', () => {
+    expect(storagePathFromWebUrl(`${origin}/settings/connections`, origin)).toBeNull()
+  })
+
+  it('URL でない文字列は null', () => {
+    expect(storagePathFromWebUrl('s3://example-bucket/x', origin)).toBeNull()
+    expect(storagePathFromWebUrl('example-bucket/x', origin)).toBeNull()
   })
 })

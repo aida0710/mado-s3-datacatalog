@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Moon, Sun } from 'lucide-react'
 import {
   NavigationDrawer, UserMenu, useTheme, type NavigationLayout, type UserMenuLinkRenderer,
@@ -28,6 +28,7 @@ export function TopBar({ navigation }: { navigation: NavigationLayout }) {
   useLocale()
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const theme = useTheme({ storageKey: THEME_STORAGE_KEY })
   const compact = useIsCompact()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -38,6 +39,8 @@ export function TopBar({ navigation }: { navigation: NavigationLayout }) {
     setLogoutError(null)
     try {
       await logout()
+      // 次にこの端末でログインした人が、前の人の見ていた画面へ入らないよう、ホームへ移しておく。
+      navigate('/', { replace: true })
     } catch (cause) {
       setLogoutError(cause instanceof Error ? cause.message : translate('common.couldNotSignOut'))
     } finally {

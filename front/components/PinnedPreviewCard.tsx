@@ -1,27 +1,31 @@
 import { Download, X } from 'lucide-react'
-import { useCodeLanguage } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import { classify, classifyEntry } from '../lib/api/mime'
-import { basename, fullEntryLabel, prettyPrintJson } from '../lib/format'
+import { basename, fullEntryLabel } from '../lib/format'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
-import { CODE_LANGUAGE_STORAGE_KEY } from '../lib/codeLanguage'
 import { useSniffedText } from '../lib/useSniffedText'
+import type { Capabilities } from '../lib/api/types'
 import { usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
-import { useCapabilities } from '../lib/useCapabilities'
-import { CodeView } from './CodeView'
+import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
+import { previewItemTitle, type PreviewItemContext } from '../lib/previewItemContext'
+import { useLoadedCapabilities } from '../lib/useCapabilities'
 import { CopyablePath } from './CopyablePath'
+import { ImageView } from './ImageView'
 import { PreviewImage } from './PreviewImage'
 import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
+import { PreviewDisabledNotice } from './PreviewDisabledNotice'
+import { PreviewItemContextLine } from './PreviewItemContextLine'
+import { TextPreviewBody } from './TextPreviewBody'
 import { UnsupportedPreview } from './UnsupportedPreview'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 // ピンカード内のテキスト/JSON 表示。url は単体ファイルなら api.textPreviewUrl、
-// tar エントリなら api.tarEntryUrl。minify された 1 行 JSON でも潰れないよう固定高さ
-// (音声カードのスペクトログラム相当) にして縦横スクロールで読ませる。name は拡張子
-// 判定用のファイル名 (単体は key、tar エントリは entryPath)。
+// tar エントリなら api.tarEntryUrl。name は拡張子判定用のファイル名 (単体は key、tar エントリは entryPath)。
+// ドロワーと同じ TextPreviewBody で描き、先頭だけ読んだことや行数、折り返しをカードでも分かるようにする。
+// 本文の高さは pinned-text で固定し、minify された 1 行 JSON でも潰れないよう縦横スクロールで読ませる。
 function PinnedTextBody({ name, url }: { name: string; url: string }) {
   useLocale()
   const sniffed = useSniffedText(url)
@@ -29,32 +33,31 @@ function PinnedTextBody({ name, url }: { name: string; url: string }) {
   if (sniffed.status === 'error') return <p className="notice error">{sniffed.message}</p>
   if (sniffed.status === 'loading') return <p className="muted">{translate('common.loading')}</p>
   if (sniffed.status === 'binary') return <UnsupportedPreview />
-  return <PinnedText name={name} text={prettyPrintJson(name, sniffed.text)} />
+  return (
+    <div className="preview-stack pinned-text">
+      <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} />
+    </div>
+  )
 }
 
-// カードは狭いので選択欄は置かず、推測した形式か、プレビューでこの拡張子に選んだ形式で色を付ける。
-function PinnedText({ name, text }: { name: string; text: string }) {
-  useLocale()
-  const code = useCodeLanguage({ storageKey: CODE_LANGUAGE_STORAGE_KEY, fileName: name, text })
-  return <CodeView text={text} language={code.language} className="preview-code pinned-text" />
-}
-
-function PinnedPreviewBody({ item }: { item: PinnedItem }) {
+function PinnedPreviewBody({ item, capabilities }: { item: PinnedItem; capabilities: Capabilities }) {
   useLocale()
   const { connectionId, bucket, key, entryPath } = item
+  // ドロワーと同じ判定で出し分ける。本文を取れなくても見せられるものがあるのは、解析だけが
+  // 許された音声で、PreviewAudio が波形と情報を出して再生の場所に理由を書く。
+  const access = previewAccess(item, capabilities)
+  if (!hasViewablePreview(access)) return <PreviewDisabledNotice capability={access.contentCapability} />
+  if (!access.content) {
+    return <PreviewAudio connectionId={connectionId} bucket={bucket} k={key} entryPath={entryPath} />
+  }
   if (entryPath != null) {
     const kind = classifyEntry(entryPath)
     if (kind === 'audio') {
       return <PreviewAudio connectionId={connectionId} bucket={bucket} k={key} entryPath={entryPath} />
     }
+    // 単体の画像と同じく、解像度と大きさを出し、押すと原寸で見られるようにする。
     if (kind === 'image') {
-      return (
-        <img
-          className="preview-image"
-          src={api.tarEntryUrl({ connectionId, bucket, key, entry: entryPath })}
-          alt={entryPath}
-        />
-      )
+      return <ImageView src={api.tarEntryUrl({ connectionId, bucket, key, entry: entryPath })} name={entryPath} />
     }
     if (kind === 'video') {
       return <PreviewVideo connectionId={connectionId} bucket={bucket} k={key} entryPath={entryPath} />
@@ -78,14 +81,19 @@ function PinnedPreviewBody({ item }: { item: PinnedItem }) {
   return <PinnedTextBody name={key} url={api.textPreviewUrl(connectionId, bucket, key)} />
 }
 
-/** 画面下のドックに並べる、ピン留めしたプレビューのカード。上の帯にファイル名と操作。 */
-export function PinnedPreviewCard({ item }: { item: PinnedItem }) {
+/**
+ * 画面下のドックに並べる、ピン留めしたプレビューのカード。上の帯にファイル名と操作、その下に
+ * 「接続名 / バケット / フォルダ」。context は並んでいるカードどうしを比べて BottomDock が作る。
+ */
+export function PinnedPreviewCard({ item, context }: { item: PinnedItem; context?: PreviewItemContext }) {
   useLocale()
   const { removePin } = usePinnedPreviews()
   const { connectionId, bucket, key, entryPath } = item
   // ピンカードは <Routes> の外 (BottomDock) に居るので connectionId を明示して引く。
-  const caps = useCapabilities(connectionId)
-  const fullPath = fullEntryLabel(key, entryPath)
+  // 許可を読み終えるまでは中身を取りに行かない。全許可として取りに行くと、許されていない接続では
+  // 403 になり、エラーが一瞬出てから理由の文に替わる。
+  const caps = useLoadedCapabilities(connectionId)
+  const fullPath = fullEntryLabel({ bucket, key, entryPath })
   const filename = basename(entryPath ?? key)
   const downloadUrl = entryPath != null
     ? api.tarEntryUrl({ connectionId, bucket, key, entry: entryPath })
@@ -94,9 +102,9 @@ export function PinnedPreviewCard({ item }: { item: PinnedItem }) {
   return (
     <div className="pinned-card">
       <header className="pinned-card-header">
-        <CopyablePath text={filename} fullPath={fullPath} />
+        <CopyablePath text={filename} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
         {/* tar エントリのダウンロードは archive 権限側 (中身の取り出し) が担当する。 */}
-        {(entryPath != null ? caps.archive : caps.download) && (
+        {caps && (entryPath != null ? caps.archive : caps.download) && (
           <a
             className="icon-button"
             href={downloadUrl}
@@ -117,8 +125,9 @@ export function PinnedPreviewCard({ item }: { item: PinnedItem }) {
           <X size={16} aria-hidden="true" />
         </button>
       </header>
+      <PreviewItemContextLine context={context} />
       <div className="pinned-card-body">
-        <PinnedPreviewBody item={item} />
+        {caps ? <PinnedPreviewBody item={item} capabilities={caps} /> : <p className="muted">{translate('common.loading')}</p>}
       </div>
     </div>
   )

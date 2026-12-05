@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fmtCacheAge, fmtDateTime, fmtDurationRange, fmtSize, fmtUsd, prettyPrintJson } from './format'
+import { setLocale } from '../i18n/locale'
+import { fmtCacheAge, fmtDateTime, fmtDateTimeWithSeconds, fmtDurationRange, fmtMonthDay, fmtSize, fmtTime, fmtUsd, prettyPrintJson } from './format'
 
 describe('prettyPrintJson', () => {
   it('.json は minify されていても整形する', () => {
@@ -28,8 +29,8 @@ describe('prettyPrintJson', () => {
 describe('fmtCacheAge', () => {
   const NOW = new Date('2026-08-18T16:14:00+09:00')
 
-  it('絶対時刻は YYYY/MM/DD HH:mm', () => {
-    expect(fmtCacheAge(NOW, NOW)).toMatch(/^2026\/08\/18 16:14\(/)
+  it('絶対時刻は YYYY-MM-DD HH:mm', () => {
+    expect(fmtCacheAge(NOW, NOW)).toMatch(/^2026-08-18 16:14\(/)
   })
 
   // 経過時間はデザインシステムの formatRelativeTime (Intl.RelativeTimeFormat、numeric: 'auto')。
@@ -67,14 +68,19 @@ describe('fmtCacheAge — compact', () => {
     expect(fmtCacheAge(d, NOW, { compact: true })).toBe('16:09(5分前)')
   })
 
-  it('日を跨いだら MM/DD を足す (時刻だけでは曖昧になるため)', () => {
+  it('日を跨いだら MM-DD を足す (時刻だけでは曖昧になるため)', () => {
     const d = new Date('2026-08-16T22:13:00+09:00')
     // 8/16 22:13 → 8/18 16:14 は 41 時間 = 1日前 (24 時間単位の切り捨て) なので「昨日」
-    expect(fmtCacheAge(d, NOW, { compact: true })).toBe('08/16 22:13(昨日)')
+    expect(fmtCacheAge(d, NOW, { compact: true })).toBe('08-16 22:13(昨日)')
   })
 
   it('compact でない既定は年から出す', () => {
-    expect(fmtCacheAge(NOW, NOW)).toBe('2026/08/18 16:14(今)')
+    expect(fmtCacheAge(NOW, NOW)).toBe('2026-08-18 16:14(今)')
+  })
+
+  it('英語でも絶対時刻は同じ形で、相対時刻は括弧に入れる', () => {
+    setLocale('en')
+    expect(fmtCacheAge(new Date(NOW.getTime() - 5 * 60_000), NOW)).toBe('2026-08-18 16:09 (5 minutes ago)')
   })
 })
 
@@ -139,12 +145,47 @@ describe('fmtDurationRange', () => {
 })
 
 describe('fmtDateTime', () => {
-  it('年月日と時分を 2 桁で出す', () => {
-    expect(fmtDateTime(new Date(2026, 8, 18, 3, 5))).toBe('2026/09/18 03:05')
-    expect(fmtDateTime('2026-09-18T03:05:00')).toBe('2026/09/18 03:05')
+  it('年月日と時分を YYYY-MM-DD HH:mm で、月日・時分を 2 桁にして出す', () => {
+    expect(fmtDateTime(new Date(2026, 8, 18, 3, 5))).toBe('2026-09-18 03:05')
+    expect(fmtDateTime('2026-09-18T03:05:00')).toBe('2026-09-18 03:05')
+    expect(fmtDateTime(new Date(2026, 8, 18, 3, 5).getTime())).toBe('2026-09-18 03:05')
+  })
+
+  it('UTC の日付ではなく、ブラウザの時間帯の日付を出す', () => {
+    // CI もこのマシンも TZ=Asia/Tokyo で動かす。UTC で 12-04 の 23:30 は、日本時間では 12-05 08:30。
+    expect(fmtDateTime('2026-12-04T23:30:00Z')).toBe('2026-12-05 08:30')
+  })
+
+  it('英語の画面でも同じ形で出す', () => {
+    setLocale('en')
+    expect(fmtDateTime(new Date(2026, 11, 5, 0, 2))).toBe('2026-12-05 00:02')
   })
 
   it('解釈できない文字列はそのまま返す', () => {
     expect(fmtDateTime('not a date')).toBe('not a date')
+  })
+})
+
+describe('fmtDateTimeWithSeconds', () => {
+  it('fmtDateTime と同じ形に秒を 2 桁で足す', () => {
+    expect(fmtDateTimeWithSeconds(new Date(2026, 11, 5, 0, 2, 7))).toBe('2026-12-05 00:02:07')
+  })
+
+  it('英語の画面でも同じ形で出す', () => {
+    setLocale('en')
+    expect(fmtDateTimeWithSeconds('2026-12-05T00:07:45+09:00')).toBe('2026-12-05 00:07:45')
+  })
+
+  it('解釈できない値は fmtDateTime と同じく、文字列ならそのまま返す', () => {
+    expect(fmtDateTimeWithSeconds('not a date')).toBe('not a date')
+    expect(fmtDateTimeWithSeconds(Number.NaN)).toBe('')
+  })
+})
+
+describe('fmtMonthDay と fmtTime', () => {
+  it('ほかの日時と同じ ISO の並びで、月日だけ・時分だけを 0 埋めして出す', () => {
+    const value = new Date(2026, 8, 8, 3, 5).getTime()
+    expect(fmtMonthDay(value)).toBe('09-08')
+    expect(fmtTime(value)).toBe('03:05')
   })
 })

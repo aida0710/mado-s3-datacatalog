@@ -4,6 +4,8 @@ import { api } from '../lib/api/client'
 import type { Tag, TargetKind } from '../lib/api/types'
 import { Dialog } from '@mado/design-system/react'
 import { TagBadge } from './TagBadge'
+import { ViewOnlyNote } from './PermissionNotice'
+import { useHasPermission } from '../lib/useHasPermission'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -25,6 +27,7 @@ interface Props {
 // チェックを切り替えるたびにその場で保存するので、下のボタンは「閉じる」だけ。
 // 新規タグの作成はここではできない (Settings の TagsSettings のみ) —
 // 一覧作業中に語彙が無秩序に増えるのを防ぐため。
+// 付けるのは tags:write、外すのは tags:delete (API の検査と同じ)。権限が無ければ今のタグを見せるだけにする。
 export function TagPicker({
   connectionId, bucket, kind, path, label, allTags, assignedTagIds, onChange, onClose,
 }: Props) {
@@ -32,6 +35,8 @@ export function TagPicker({
   const [assigned, setAssigned] = useState<Set<string>>(new Set(assignedTagIds))
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const canAssign = useHasPermission('tags:write')
+  const canUnassign = useHasPermission('tags:delete')
 
   const toggle = async (tag: Tag) => {
     const wasAssigned = assigned.has(tag.id)
@@ -70,18 +75,23 @@ export function TagPicker({
 
   return (
     <Dialog
-      title={translate('common.editTags')}
+      title={translate('tagPicker.assignTags')}
       subtitle={label}
       onClose={onClose}
       // 下の「閉じる」ボタンと読み上げの名前が重ならないよう、×と背景には別の名前を付ける。
-      closeLabel={translate('tagPicker.closeTagEditor')}
+      // 名前は題の「タグを付ける」に合わせる (履歴を閉じる・エントリを閉じる と同じ形)。
+      closeLabel={translate('tagPicker.closeTagAssignment')}
       narrowLayout="sheet"
       footer={<button type="button" className="button" onClick={onClose}>{translate('common.close')}</button>}
     >
       <div className="dialog-body">
+        {!canAssign && !canUnassign && <ViewOnlyNote permission="tags:write" />}
         {allTags.length === 0 ? (
           <p className="muted">
-            <TranslatedMessage message="common.createTagsInSettings" values={{ value0: <Link to="/settings/features">{translate('section.settings')}</Link> }} />
+            {/* タグは Settings で作る (tags:write)。作れない人には、開いても何もできない Settings へ案内しない。 */}
+            {canAssign
+              ? <TranslatedMessage message="common.createTagsInSettings" values={{ value0: <Link to="/settings/features">{translate('section.settings')}</Link> }} />
+              : translate('common.noTagsYet')}
           </p>
         ) : (
           <ul className="tag-picker-list">
@@ -92,7 +102,7 @@ export function TagPicker({
                     type="checkbox"
                     aria-label={tag.name}
                     checked={assigned.has(tag.id)}
-                    disabled={busyId === tag.id}
+                    disabled={busyId === tag.id || (assigned.has(tag.id) ? !canUnassign : !canAssign)}
                     onChange={() => toggle(tag)}
                   />
                   <TagBadge tag={tag} />

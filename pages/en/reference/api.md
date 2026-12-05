@@ -46,6 +46,21 @@ This example needs `permissions: ["connections:read"]` and selected connections.
 
 Lists that continue over several pages (audit log, directory listing) take `limit` and `cursor`. Pass the response's `nextCursor` unchanged as the next request's `cursor`; `null` means the last page. The cursor is opaque: do not build or parse it. A value the API cannot read returns 400 `invalid_cursor`.
 
+## Branch on the `code` in error responses
+
+The body of every API error response has the form `{ "error": "<English sentence>", "code": "<reason name>" }`. `error` is an explanation for people, and its wording may change. When your script needs to handle errors differently, check `code`, not the wording. The main storage-related codes are as follows.
+
+| `code` | HTTP | Meaning and what to do |
+| --- | --- | --- |
+| `storage_access_denied` | 502 | The storage does not accept the key or signature, or the key has no permission for the bucket. Check the access key in the connection settings and the permissions on the storage |
+| `bucket_not_found` | 404 | The bucket does not exist. Check the bucket name in the URL and whether the bucket has been deleted |
+| `not_found` | 404 | The object or other target does not exist |
+| `storage_unavailable` | 502 | The storage cannot be reached or does not respond. Retry later, and check the endpoint if it continues |
+| `forbidden` | 403 | A permission is missing. The message and `permission` name the missing permission |
+| `account_disabled` | 401 | The signed-in user has been disabled |
+
+All codes are listed in [`api/shared/api-error-codes.ts`](https://github.com/aida0710/mado-s3-datacatalog/blob/main/api/shared/api-error-codes.ts).
+
 ## Collect capacity metrics with Prometheus
 
 Metrics are served on the same intranet entry point as the UI.
@@ -74,13 +89,13 @@ Replace `mado.example.com` with your actual UI hostname. For the list of metrics
 
 ## Edit, regenerate, or disable a token
 
-Open the **…** menu beside a token.
+Use the **⋯** menu at the right of a token (the "Actions for {name}" menu).
 
 - **Edit** changes the name, purpose note, permissions, connections, or expiration date. The value stays the same.
 - **Regenerate** immediately invalidates the old value and shows a new value once. Permissions, expiration, and disabled status are preserved. Update the integration with the new value.
-- **Disable / Enable** pauses or resumes use of the same value.
+- **Disable** / **Enable** pauses or resumes use of the same value.
 - **Delete** permanently ends access and removes the token from the list. Audit history is retained.
 
-Values issued up to v0.4.0 start with `mado_lin_` and stop working when you update to v0.5.0. The name, permissions, and expiration date remain, so **regenerate** each token and distribute the new value to its integration.
+Values issued up to v0.4.0 start with `mado_lin_` and stop working when you update to v0.5.0. The name, permissions, and expiration date remain, so use **Regenerate** on each token and distribute the new value to its integration.
 
 Internal APIs require a browser session or an access token. README edits use the account signature or token name as the editor. An `editor` field in the PUT body produces a 400 validation error.

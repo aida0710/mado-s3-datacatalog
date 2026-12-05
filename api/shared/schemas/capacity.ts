@@ -50,6 +50,8 @@ export const CapacityOverview = z.object({
   tracking: CapacityTracking,
   scan: z.object({ jobs: z.array(CapacityScanJob) }),
   buckets: z.array(CapacityBucketHistory),
+  /** ストレージからバケットの一覧を取れなかった理由 (英語の文)。取れなかったときの buckets は、計測の対象のバケット。 */
+  bucketListError: z.string().nullable(),
 })
 export type CapacityOverview = z.infer<typeof CapacityOverview>
 export type CapacityBucketHistory = z.infer<typeof CapacityBucketHistory>

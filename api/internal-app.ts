@@ -32,6 +32,7 @@ import { createOidcProvisioning } from './lib/auth-oidc-provisioning.js'
 import { sessionCookieName } from './lib/auth-types.js'
 import { createAuditWriter } from './lib/audit.js'
 import { auditActivity } from './lib/audit-activity.js'
+import { readConnectionName, readConnectionNames } from './lib/audit-targets.js'
 import { createServiceKeyAuthenticator } from './lib/service-key-authenticator.js'
 import { createOidcProvider } from './lib/auth-oidc.js'
 import { requirePasswordChangeComplete } from './lib/auth-middleware.js'
@@ -206,18 +207,23 @@ export function createInternalApplication(env: Env) {
     pools,
     env,
   })
+  const connectionName = (connectionId: string) => readConnectionName(pools.ro, connectionId)
   mountJobRoutes(api, {
     store: jobStore,
     canAccessConnection: (c, connectionId) => canAccessConnection(pools.ro, c, connectionId),
     getConnectionConfig: storageFactory.getConnectionConfig,
+    readConnectionName: connectionName,
   })
-  mountStorageScanRoutes(api, { store: jobStore, getConnectionConfig: storageFactory.getConnectionConfig })
+  mountStorageScanRoutes(api, {
+    store: jobStore, getConnectionConfig: storageFactory.getConnectionConfig, readConnectionName: connectionName,
+  })
   mountStorageCapacityRoutes(api, {
     store: capacityStore,
     jobs: jobStore,
     pools,
     getConnectionConfig: storageFactory.getConnectionConfig,
     listBuckets: connectionId => listStorageBucketNames(storageFactory.getStorage, connectionId),
+    readConnectionName: connectionName,
   })
   // 見積もりは S3 を叩かないので接続ごとの権限ガードには載せない (lib/storage-capability-routes.ts)。
   mountStorageEstimateRoutes(api, { pools, store: jobStore, pricing: pricingStore })
@@ -234,6 +240,7 @@ export function createInternalApplication(env: Env) {
   })
   const accessTokens = createAccessTokenStore(pools.rw)
   mountAccessTokenRoutes(api, { store: accessTokens, audit,
+    readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds),
     visibleConnections: principal => connectionIdsForPrincipal(pools.ro, principal) })
   mountAuditRoutes(api, { pool: pools.ro })
 

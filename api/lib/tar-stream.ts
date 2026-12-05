@@ -102,6 +102,8 @@ export interface TarEntryBody {
   buffer: Buffer
   /** エントリ本体が byteLimit より大きく、途中で打ち切った場合 true。 */
   truncated: boolean
+  /** tar のヘッダーにある、エントリ本体の大きさ。打ち切っても全体の大きさを画面に伝えられる。 */
+  sizeBytes: number
 }
 
 // tar ストリームから特定の名前のエントリ本体を取り出してバイト列として解決する。
@@ -148,6 +150,7 @@ export function extractTarEntry({ source, kind, entryName, byteLimit, scanByteLi
         return
       }
       found = true
+      const sizeBytes = header.size
       const chunks: Buffer[] = []
       let total = 0
       let settled = false
@@ -158,7 +161,7 @@ export function extractTarEntry({ source, kind, entryName, byteLimit, scanByteLi
         settled = true
         ;(source as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.()
         ext.destroy()
-        resolveP({ buffer: Buffer.concat(chunks), truncated })
+        resolveP({ buffer: Buffer.concat(chunks), truncated, sizeBytes })
       }
 
       stream.on('data', chunk => {

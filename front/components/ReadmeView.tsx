@@ -6,9 +6,12 @@ import { api } from '../lib/api/client'
 import type { z } from 'zod'
 import { Readme } from '../lib/api/types'
 import { encPath } from '../lib/route'
+import { fmtDateTime } from '../lib/format'
 import { CacheBanner } from './storage/CacheBanner'
 import { MarkdownView } from './MarkdownView'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useHasPermission } from '../lib/useHasPermission'
+import { canRetryReadmeLoad } from './readmeLoadFailure'
 import { createRevalidationReceiver } from '../lib/revalidationReceiver'
 import { loadFailedMessage } from '../i18n/loadFailedMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -35,11 +38,19 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
+  /** この場所にオブジェクトが 1 つも無いか (一覧の 1 ページ目が空)。分からない間は undefined。
+   *  S3 では空のディレクトリとパスの誤りを区別できないので、バケットの直下以外で 0 件なら
+   *  README を作る導線を出さない (打ち間違えた URL に README を作らないため)。 */
+  directoryIsEmpty?: boolean
 }
 
-export function ReadmeView({ connectionId, bucket, prefix }: Props) {
+export function ReadmeView({ connectionId, bucket, prefix, directoryIsEmpty }: Props) {
   useLocale()
   const caps = useCapabilities(connectionId)
+  // 作成・編集・履歴からの書き戻しは、接続で編集を許していて、かつユーザーが readmes:write を持つとき
+  // (どちらも API が確かめる)。
+  const canWriteReadme = useHasPermission('readmes:write')
+  const canEdit = caps.readmeWrite && canWriteReadme
   // 取得の失敗は「README なし」と分けて持つ。失敗を「なし」と見せると「作成」から
   // 書き始めて、既存の README を保存で上書きしてしまうため。
   const [readmeState, setReadmeState] = useState<ReadmeState>(LOADING)
@@ -123,7 +134,12 @@ export function ReadmeView({ connectionId, bucket, prefix }: Props) {
   // prefix は `/` を含み得るので encPath で path segment ごとに encode。
   const editHref = `/storage/${encodeURIComponent(connectionId)}/edit-readme/${encodeURIComponent(bucket)}/${encPath(prefix)}`
 
-  const editLabel = data?.exists ? translate('common.edit') : translate('common.create')
+  const pathHasNoObjects = directoryIsEmpty === true && prefix !== ''
+  const canCreate = canEdit && !pathHasNoObjects
+  // オブジェクトの無いパスで、README も履歴も無ければ、出すものが無いので欄ごと出さない。
+  if (data && !data.exists && pathHasNoObjects && !data.has_history) return null
+
+  const editLabel = translate('common.editReadme')
   // is-collapsed: max-height でクリップ (高さ判定に必須なので未展開なら常時付与)。
   // is-faded: 下端のもや。実際にあふれている時だけ — 短い README には出さない。
   const collapseClass = expanded ? undefined : needsExpand ? 'is-collapsed is-faded' : 'is-collapsed'
@@ -134,30 +150,36 @@ export function ReadmeView({ connectionId, bucket, prefix }: Props) {
         <div className="readme-panel__title">
           <h2 id={headingId}>{translate('readmeView.readme')}</h2>
           {data?.exists && data.last_editor && (
-            <span className="muted">{translate('common.lastBy')}{' '}{data.last_editor}</span>
+            <span className="muted">
+              {translate('common.lastBy')}{' '}{data.last_editor}
+              {data.last_edited_at && <> · <time dateTime={data.last_edited_at}>{fmtDateTime(data.last_edited_at)}</time></>}
+            </span>
           )}
         </div>
         <div className="readme-panel__actions">
           <span className="readme-panel__icons">
-            {caps.readmeWrite && data && (
+            {canEdit && data?.exists && (
               <Link
                 className="icon-button"
                 to={editHref}
                 aria-label={editLabel}
-                title={translate('readmeView.readme2', { value0: editLabel })}
+                title={editLabel}
               >
-                {data.exists ? <Pencil size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+                <Pencil size={16} aria-hidden="true" />
               </Link>
             )}
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setHistoryOpen(true)}
-              aria-label={translate('common.history')}
-              title={translate('common.showEditHistory')}
-            >
-              <History size={16} aria-hidden="true" />
-            </button>
+            {/* 履歴はこの接続で記録したものだけ。無ければ「履歴はありません」だけのダイアログを開かせない。 */}
+            {data?.has_history && (
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setHistoryOpen(true)}
+                aria-label={translate('common.history')}
+                title={translate('common.showEditHistory')}
+              >
+                <History size={16} aria-hidden="true" />
+              </button>
+            )}
           </span>
           <CacheBanner
             fetchedAt={api.lastFetched.readme(connectionId, bucket, prefix)}
@@ -171,9 +193,11 @@ export function ReadmeView({ connectionId, bucket, prefix }: Props) {
         {readmeState.status === 'failed' ? (
           <ErrorNotice
             message={loadFailedMessage({ subject: 'README', error: readmeState.error })}
-            retry={retryAfterFailure}
+            retry={canRetryReadmeLoad(readmeState.error) ? retryAfterFailure : undefined}
             retryLabel={translate('common.retry')}
           />
+        ) : data?.exists && data.body.trim() === '' ? (
+          <p className="muted">{translate('readmeView.readmeIsEmpty')}</p>
         ) : data?.exists ? (
           <>
             <MarkdownView ref={bodyRef} source={data.body} className={collapseClass} />
@@ -190,7 +214,15 @@ export function ReadmeView({ connectionId, bucket, prefix }: Props) {
             )}
           </>
         ) : (
-          <p className="muted">{translate('readmeView.noReadme')}</p>
+          <div className="readme-panel__absent">
+            <p className="muted">{translate('readmeView.noReadme')}</p>
+            {canCreate && (
+              <Link className="button small" to={editHref}>
+                <Plus size={14} aria-hidden="true" />
+                {translate('readmeView.createReadme')}
+              </Link>
+            )}
+          </div>
         )}
       </div>
       {historyOpen && (
@@ -200,6 +232,7 @@ export function ReadmeView({ connectionId, bucket, prefix }: Props) {
             bucket={bucket}
             prefix={prefix}
             currentBody={data?.exists ? data.body : null}
+            canEdit={canEdit}
             onClose={() => setHistoryOpen(false)}
           />
         </Suspense>

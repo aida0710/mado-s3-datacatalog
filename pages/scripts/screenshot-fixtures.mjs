@@ -31,10 +31,10 @@ export const connections = [
   visibility: { mode: 'public', allowedUsers: [] }, createdAt: capturedAt, updatedAt: capturedAt,
 }))
 
+// 組み込みのロール admin が持つ権限（api/migrations/021_auth.sql）。画面は権限の無い操作を出さないので、全部を持たせる。
 const permissions = [
-  'connections:manage', 'users:manage', 'service_accounts:manage', 'audit:read',
-  'settings:manage', 'storage:read', 'storage:download', 'storage:write',
-  'content:write', 'jobs:operate', 'tags:manage',
+  'storage:read', 'content:write', 'jobs:operate', 'connections:manage',
+  'settings:manage', 'users:manage', 'service_accounts:manage', 'audit:read',
 ]
 const user = {
   id: '5a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d', username: 'demo-admin', email: 'admin@example.com',
@@ -99,21 +99,26 @@ const scan = {
 const scanJob = { id: 1, status: 'done', progress: null, result: scan, finishedAt: capturedAt, error: null }
 function sampleTags(text) {
   return [
-    { id: 'audio', name: text.tagNames.audio, color: '#6b7f62' },
-    { id: 'ready', name: text.tagNames.ready, color: '#6e7f98' },
-    { id: 'working', name: text.tagNames.working, color: '#a67a45' },
+    { id: 'audio', name: text.tagNames.audio, color: '#6b7f62', assignment_count: 2 },
+    { id: 'ready', name: text.tagNames.ready, color: '#6e7f98', assignment_count: 8 },
+    { id: 'working', name: text.tagNames.working, color: '#a67a45', assignment_count: 0 },
   ]
 }
+
+const MEASUREMENT_INTERVAL_MS = 21600000 // 定期計測の既定の間隔（6時間）。
+// 容量メトリクスの画面の既定の期間（90日）を埋める回数。横軸は選んだ期間になるので、短いと線が右端に寄る。
+const MEASUREMENT_COUNT = 90 * 4
 
 function capacityOverview(days) {
   const bucketNames = ['audio-datasets', 'training-data', 'results']
   return {
     connectionId: 'demo', days, capacityBytes: 50 * 1024 ** 4,
-    tracking: { enabled: true, intervalSeconds: 21600, nextRunAt: new Date(Date.now() + 21600000).toISOString(), lastAttemptAt: capturedAt, lastStatus: 'waiting', lastError: null, consecutiveFailures: 0 },
+    tracking: { enabled: true, intervalSeconds: MEASUREMENT_INTERVAL_MS / 1000, nextRunAt: new Date(Date.now() + MEASUREMENT_INTERVAL_MS).toISOString(), lastAttemptAt: capturedAt, lastStatus: 'waiting', lastError: null, consecutiveFailures: 0 },
     scan: { jobs: [] },
+    bucketListError: null,
     buckets: bucketNames.map((bucket, bucketIndex) => ({
       bucket, lastSuccessAt: capturedAt, lastStatus: 'success', lastError: null,
-      points: Array.from({ length: 56 }, (_, measurement) => ({ totalBytes: (2.8 + bucketIndex * 1.3 + measurement * 0.024 + Math.sin(measurement / 4) * 0.08) * 1024 ** 4, objectCount: 360000 + bucketIndex * 210000 + measurement * 4550, collectedAt: new Date(Date.now() - (55 - measurement) * 21600000).toISOString() })),
+      points: Array.from({ length: MEASUREMENT_COUNT }, (_, measurement) => ({ totalBytes: (2.8 + bucketIndex * 1.3 + measurement * 0.0037 + Math.sin(measurement / 26) * 0.08) * 1024 ** 4, objectCount: 360000 + bucketIndex * 210000 + measurement * 700, collectedAt: new Date(Date.now() - (MEASUREMENT_COUNT - 1 - measurement) * MEASUREMENT_INTERVAL_MS).toISOString() })),
       prefixes: ['train/', 'validation/', 'test/'].map((prefix, index) => ({ prefix, totalBytes: (2.2 - index * 0.9) * 1024 ** 4, objectCount: 230000 - index * 72000, previous: { totalBytes: (2.1 - index * 0.9) * 1024 ** 4, objectCount: 216000 - index * 70000 } })),
     })),
   }
@@ -122,11 +127,11 @@ function capacityOverview(days) {
 function transferEstimate(text) {
   return {
     source: { connectionId: 'demo', name: 'Research storage', provider: 'onprem', storageClass: null, storageClassLabel: null },
-    scan: { objectCount: scan.objectCount, totalBytes: scan.totalBytes, scannedAt: capturedAt },
+    scan: { objectCount: scan.objectCount, totalBytes: scan.totalBytes, partial: false, scannedAt: capturedAt },
     catalog: { asOf: '2026-10-08', awsPublishedAt: null, source: 'bundled', fetchedAt: null, stale: false, manualFacts: { verifiedOn: '2026-10-08', notes: ['awsMinimumRetention'], sources: [] } },
     candidates: [
-      { connectionId: 'archive', name: 'Archive storage', provider: 'onprem', storageClass: null, storageClassLabel: null, sameConnection: false, durationSec: { optimistic: 2304, pessimistic: 4608 }, upfront: { egress: 0, retrieval: 0, getRequests: 0, putRequests: 0, total: 0 }, monthlyUsd: 0, billableBytes: scan.totalBytes, putRequestCount: scan.objectCount, avgObjectBytes: scan.totalBytes / scan.objectCount, warnings: [] },
-      { connectionId: 'aws', name: 'AWS S3', provider: 'aws', storageClass: 'STANDARD', storageClassLabel: 'S3 Standard', sameConnection: false, durationSec: { optimistic: 3456, pessimistic: 6912 }, upfront: { egress: 0, retrieval: 0, getRequests: 0, putRequests: 0.06, total: 0.06 }, monthlyUsd: 2.02, billableBytes: scan.totalBytes, putRequestCount: scan.objectCount, avgObjectBytes: scan.totalBytes / scan.objectCount, warnings: [] },
+      { connectionId: 'archive', name: 'Archive storage', provider: 'onprem', storageClass: null, storageClassLabel: null, sameConnection: false, listingFailed: false, durationSec: { optimistic: 2304, pessimistic: 4608 }, upfront: { egress: 0, retrieval: 0, getRequests: 0, putRequests: 0, total: 0 }, monthlyUsd: 0, billableBytes: scan.totalBytes, putRequestCount: scan.objectCount, avgObjectBytes: scan.totalBytes / scan.objectCount, warnings: [] },
+      { connectionId: 'aws', name: 'AWS S3', provider: 'aws', storageClass: 'STANDARD', storageClassLabel: 'S3 Standard', sameConnection: false, listingFailed: false, durationSec: { optimistic: 3456, pessimistic: 6912 }, upfront: { egress: 0, retrieval: 0, getRequests: 0, putRequests: 0.06, total: 0.06 }, monthlyUsd: 2.02, billableBytes: scan.totalBytes, putRequestCount: scan.objectCount, avgObjectBytes: scan.totalBytes / scan.objectCount, warnings: [] },
     ],
   }
 }
@@ -152,11 +157,12 @@ export async function fulfillSampleApi({ route, media, login = false, unhandled,
     createdAt: capturedAt, expiresAt: null, regeneratedAt: null, lastUsedAt: capturedAt, revision: 1,
   }] })
   if (path === '/api/internal/audit-events') return sendJson({ events: [], nextCursor: null })
-  if (path === '/api/internal/jobs/latest' || path === '/api/internal/jobs/1') return sendJson(scanJob)
+  if (path === '/api/internal/jobs/latest') return sendJson({ active: null, latestDone: scanJob, latestFailure: null })
+  if (path === '/api/internal/jobs/1') return sendJson(scanJob)
   if (suffix === '/buckets') return sendJson({ buckets: ['audio-datasets', 'training-data', 'results', 'archive-2026', 'team-shared'].map(name => ({ name, creationDate: '2026-09-20T00:00:00Z' })), cache: { fetchedAt: capturedAt, expiresAt: new Date(Date.now() + 86400000).toISOString(), hit: true } })
   if (suffix === '/favorites') return sendJson(['audio-datasets', 'team-shared'])
   if (suffix === '/tags') return sendJson(Object.fromEntries(url.searchParams.getAll('paths').map(name => [name, name.includes('audio') || name.endsWith('.wav') ? ['audio'] : ['ready']])))
-  if (suffix === '/readme') return sendJson({ exists: true, body: text.readmeBody, last_editor: 'Sample team', last_edited_at: capturedAt, size_bytes: 620 })
+  if (suffix === '/readme') return sendJson({ exists: true, body: text.readmeBody, last_editor: 'Sample team', last_edited_at: capturedAt, size_bytes: 620, has_history: true })
   if (suffix === '/readme/history') return sendJson({ versions: [{ id: 3, editor: 'Sample team', edited_at: capturedAt, size_bytes: 620 }, { id: 2, editor: 'Sample team', edited_at: '2026-10-06T00:00:00Z', size_bytes: 410 }] })
   if (suffix.startsWith('/readme/history/')) return sendJson({ id: 3, bucket: SAMPLE_BUCKET, prefix: SAMPLE_PREFIX, body: text.readmeBody, editor: 'Sample team', edited_at: capturedAt, size_bytes: 620 })
   if (suffix === '/list') {

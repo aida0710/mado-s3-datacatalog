@@ -1,6 +1,8 @@
 import { Plus, RefreshCw } from 'lucide-react'
 import { ErrorNotice, LoadingMessage } from '@mado/design-system/react'
 import { useAccessTokens } from '../lib/useAccessTokens'
+import { moveKeyboardFocusPast } from '../lib/moveKeyboardFocusPast'
+import { useConnectionNames } from '../lib/useConnectionNames'
 import { AccessTokenRow } from '../components/AccessTokenRow'
 import { AccessTokenFormDialog } from '../components/AccessTokenFormDialog'
 import { ActionConfirmDialog } from '../components/ActionConfirmDialog'
@@ -15,6 +17,7 @@ import '../styles/accessTokens.css'
 export default function AccessTokensPage() {
   useLocale()
   const manager = useAccessTokens()
+  const connectionNames = useConnectionNames()
   const dialog = manager.dialog
   return (
     <section className="access-tokens-page">
@@ -27,6 +30,15 @@ export default function AccessTokensPage() {
         </button>
       </div>
       {manager.secret && <SecretNotice secret={manager.secret} note={translate('accessTokens.secretOnce')} onClose={manager.clearSecret} />}
+      {manager.notice && <p className="notice success access-token-notice" role="status">
+        <span>{manager.notice.message}</span>
+        {manager.notice.reenable && (
+          <button type="button" className="button small" disabled={manager.pendingId !== null}
+            onClick={click => { moveKeyboardFocusPast(click.currentTarget, click); void manager.reenable(manager.notice!.reenable!) }}>
+            {translate('common.undo')}
+          </button>
+        )}
+      </p>}
       <ErrorNotice message={manager.error && localizeMessage(manager.error)} />
       <ErrorNotice
         message={manager.tokens.error ? errorReason(manager.tokens.error) : null}
@@ -36,7 +48,7 @@ export default function AccessTokensPage() {
       {!manager.tokens.value && manager.tokens.loading && <LoadingMessage label={translate('common.loading')} />}
       {manager.tokens.value && <div className="access-token-list">
         {manager.tokens.value.length === 0 && <p className="muted">{translate('accessTokens.empty')}</p>}
-        {manager.tokens.value.map(token => <AccessTokenRow key={token.id} token={token} busy={manager.pendingId !== null}
+        {manager.tokens.value.map(token => <AccessTokenRow key={token.id} token={token} connectionNames={connectionNames} busy={manager.pendingId !== null}
           onEdit={() => manager.setDialog({ type: 'edit', token })}
           onRegenerate={() => manager.setDialog({ type: 'regenerate', token })}
           onDelete={() => manager.setDialog({ type: 'delete', token })}

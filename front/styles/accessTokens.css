@@ -11,7 +11,7 @@
 .access-token-row h3 { margin: 0 0 6px; font-size: var(--font-size-md); }
 .access-token-row p { margin: 4px 0; font-size: var(--font-size-sm); }
 .access-token-identity, .access-token-grants { min-width: 0; }
-.access-token-identity code { font-size: var(--font-size-xs); }
+.access-token-identity code { font-size: var(--font-size-sm); }
 .access-token-controls { display: flex; align-items: flex-start; gap: 12px; }
 .access-token-scope-list { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-size-sm); }
 .access-token-actions { position: relative; }
@@ -33,13 +33,15 @@
 .internal-permissions__row label, .token-connections__option { display: flex; align-items: center; gap: 8px; }
 .internal-permissions__row input, .token-connections__option input { width: auto; flex: 0 0 auto; }
 .token-connections__option { padding: 8px; overflow-wrap: anywhere; }
-.token-connections__option small { display: block; font-size: var(--font-size-xs); }
+.token-connections__option small { display: block; font-size: var(--font-size-sm); }
 .token-connections__list {
   /* 接続の一覧が長くても、フォームのボタンを手の届かない所へ押し出さないようにする。 */
   --connection-list-height: 200px;
   max-height: var(--connection-list-height); overflow: auto; margin-top: 8px;
 }
 .token-connections__option:hover { background: var(--surface); }
+/* 選んだ接続の要約。一覧が内側でスクロールしても、何を選んだかをここで確かめて外せる。 */
+.token-connections__selected { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: var(--font-size-sm); }
 @media (width < 640px) {
   .internal-permissions__row { grid-template-columns: 1fr; gap: 8px; }
   .internal-permissions__row label, .token-connections__option { min-height: var(--tap-target); }
@@ -49,3 +51,5 @@
   .access-token-grants { grid-column: 1 / -1; grid-row: 2; }
   .access-token-actions summary { min-width: var(--tap-target); min-height: var(--tap-target); justify-content: center; align-items: center; }
 }
+/* 無効にしたときの知らせ。「元に戻す」を文の横に置く。 */
+.access-token-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

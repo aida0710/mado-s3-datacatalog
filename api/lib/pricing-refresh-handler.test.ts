@@ -53,6 +53,15 @@ describe('createPricingRefreshHandler', () => {
     await expect(handler(ctx())).rejects.toThrow('boom')
   })
 
+  it('失敗したら、見積もりがどの単価で続いているかを文に書き足す', async () => {
+    const bundled = createPricingRefreshHandler({ store: fakeStore(), fetchImpl: fetchThrows('getaddrinfo ENOTFOUND') })
+    await expect(bundled(ctx())).rejects.toThrow(`; estimates keep using the bundled prices as of ${CATALOG.asOf}`)
+
+    const fetchedStore = { ...fakeStore(), get: (): Promise<CatalogSnapshot> => Promise.resolve({ catalog: CATALOG, source: 'fetched', fetchedAt: '2026-11-02T03:04:05.000Z' }) }
+    const fetched = createPricingRefreshHandler({ store: fetchedStore, fetchImpl: fetchThrows('getaddrinfo ENOTFOUND') })
+    await expect(fetched(ctx())).rejects.toThrow('; estimates keep using the prices fetched on 2026-11-02')
+  })
+
   it('取得できたら保存し、メタだけ返す', async () => {
     const store = fakeStore()
     const fetched: PricingCatalog = { ...CATALOG, asOf: '2030-01-01' }
@@ -80,8 +89,8 @@ describe('createPricingRefreshHandler', () => {
     const spy = vi.spyOn(
       await import('./pricing-fetch.js'), 'fetchCatalog',
     ).mockImplementation(async opts => {
-      opts?.onProgress?.('料金表を取得中')
-      opts?.onProgress?.('ap-northeast-1 の単価を取得中')
+      opts?.onProgress?.('fetching the S3 price list')
+      opts?.onProgress?.('fetching ap-northeast-1 prices')
       return CATALOG
     })
 
@@ -89,7 +98,7 @@ describe('createPricingRefreshHandler', () => {
       const c = ctx()
       await handler(c)
       expect(c.progress[0]).toEqual({
-        kind: 'ratio', done: 0, total: 3, label: '料金表を取得中',
+        kind: 'ratio', done: 0, total: 3, label: 'fetching the S3 price list',
       })
       expect(c.progress[1]).toMatchObject({ kind: 'ratio', done: 1, total: 3 })
     } finally {

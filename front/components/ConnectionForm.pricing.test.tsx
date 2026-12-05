@@ -1,8 +1,9 @@
 import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE } from '../lib/api/fixtures'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConnectionForm } from './ConnectionForm'
+import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import type { Connection } from '../lib/api/types'
 
@@ -46,10 +47,39 @@ function renderEdit(current: Connection, onSubmit = vi.fn().mockResolvedValue(un
   return onSubmit
 }
 
+afterEach(() => vi.restoreAllMocks())
+
 describe('ConnectionForm の見積もり設定', () => {
-  it('新規作成では出さない (既定で見積もりは出るため)', () => {
-    render(<ConnectionForm mode={{ kind: 'create', onSubmit: vi.fn() }} onClose={() => {}} />)
-    expect(screen.queryByLabelText('プロバイダ')).toBeNull()
+  it('新しい接続でも見積もりの項目を出し、選んだ値を作成で送る', async () => {
+    vi.spyOn(api, 'checkConnection').mockResolvedValue({ ok: true, bucketCount: 1 })
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<ConnectionForm mode={{ kind: 'create', onSubmit }} onClose={() => {}} />)
+    await userEvent.type(screen.getByRole('textbox', { name: '名前' }), 'archive')
+    await userEvent.type(screen.getByRole('textbox', { name: 'エンドポイント' }), 'https://s3.ap-northeast-1.amazonaws.com')
+    await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキーID' }), 'AKIAEXAMPLE12345')
+    await userEvent.type(screen.getByLabelText(/^シークレットアクセスキー/), 'secret-value')
+
+    expect(screen.getByLabelText('プロバイダ')).toHaveValue('')
+    await userEvent.selectOptions(screen.getByLabelText('プロバイダ'), 'aws')
+    await userEvent.selectOptions(screen.getByLabelText('ストレージクラス'), 'DEEP_ARCHIVE')
+    expect(screen.getByText('この設定で計算する単価は、保存したあとに編集画面で確認できます。')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      pricing: { provider: 'aws', storageClass: 'DEEP_ARCHIVE' },
+    }))
+  })
+
+  it('注記は保存済みの設定の単価だと書き、選び直したら保存後に反映されると添える', async () => {
+    renderEdit(connection)
+    expect(screen.getByText(/^保存済みの設定: 費用のかからない接続として計算します。$/)).toBeInTheDocument()
+    expect(screen.queryByText(/保存すると見積もりに反映されます/)).toBeNull()
+
+    await userEvent.selectOptions(screen.getByLabelText('プロバイダ'), 'aws')
+    await userEvent.selectOptions(screen.getByLabelText('ストレージクラス'), 'DEEP_ARCHIVE')
+    expect(screen.getByText(/^保存済みの設定: 費用のかからない接続として計算します。$/)).toBeInTheDocument()
+    expect(screen.getByText('選び直したプロバイダ・ストレージクラス・単価は、保存すると見積もりに反映されます。')).toBeInTheDocument()
   })
 
   it('自動判定の結果をプロバイダの既定として見せる', () => {
@@ -83,15 +113,15 @@ describe('ConnectionForm の見積もり設定', () => {
 
   it('費用のかからない接続はそう伝える', () => {
     renderEdit(connection)
-    expect(screen.getByText('費用のかからない接続として計算します。')).toBeInTheDocument()
+    expect(screen.getByText(/費用のかからない接続として計算します。/)).toBeInTheDocument()
   })
 
-  it('カタログに単価が無ければ「0 だが無料ではない」と伝える', () => {
+  it('カタログに単価が無ければ「0だが無料ではない」と伝える', () => {
     renderEdit({
       ...awsConn,
       pricing: { ...awsConn.pricing, ratesResolved: false, region: 'moon-base-1' },
     })
-    expect(screen.getByText(/moon-base-1 の単価が料金カタログにありません/)).toBeInTheDocument()
+    expect(screen.getByText(/moon-base-1の単価が料金カタログにありません/)).toBeInTheDocument()
     expect(screen.getByText(/無料という意味ではありません/)).toBeInTheDocument()
   })
 
@@ -215,6 +245,14 @@ describe('ConnectionForm の見積もり設定', () => {
       },
     })
     expect(screen.getByText(/単価はこの接続で上書き済み/)).toBeInTheDocument()
+  })
+
+  it('帯域を空にするとプロバイダの既定に戻す (0 にしない)', async () => {
+    const onSubmit = renderEdit(connection)
+    await userEvent.clear(screen.getByLabelText('読み出し帯域 (MB/s)'))
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit).toHaveBeenNthCalledWith(1, { pricing: { readMbps: null } })
   })
 
   it('不安定さは 0 も送れる (上振れ無しは意味のある設定)', async () => {

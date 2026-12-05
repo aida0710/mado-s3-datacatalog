@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-s3'
 import type { Hono } from 'hono'
 import { z } from 'zod'
-import { resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
+import { rejectImpossibleBucketName, resolveStorageOrFail, type GetStorage } from './_storageRequest.js'
 import type { ConnectionConfig } from '../storage.js'
 import { cacheKey, LIST_CACHE_TTL_MS, type CacheScope, type ResponseCache } from '../lib/storage-cache.js'
 import { SharedRequests } from '../lib/shared-requests.js'
@@ -147,6 +147,8 @@ export function mountStorageListRoutes(app: Hono, deps: StorageListDeps): void {
     const storage = r
     const bucket = c.req.query('bucket')
     if (!bucket) return c.json(apiError('invalid_request', 'bucket is required'), 400)
+    const invalidBucket = rejectImpossibleBucketName(c, bucket)
+    if (invalidBucket) return invalidBucket
     const prefix = c.req.query('prefix') ?? ''
     const cursor = c.req.query('cursor')
     const position = cursor === undefined ? null : decodePageCursor(cursor, ListPagePosition)

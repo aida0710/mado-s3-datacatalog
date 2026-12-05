@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isNotFoundError } from '@mado/design-system/http'
 import { api } from './api/client'
 import { looksBinary, TEXT_HEAD_BYTES } from './textSniff'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -6,9 +7,11 @@ import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 
 export type SniffedText =
   | { status: 'loading' }
-  | { status: 'text'; text: string }
+  // truncated: 先頭だけを読んだ (続きがある)。全体を見たと思わせない。totalBytes は全体の大きさ (API が返したとき)。
+  | { status: 'text'; text: string; truncated: boolean; totalBytes: number | null }
   | { status: 'binary' }
-  | { status: 'error'; message: string }
+  // notFound: 対象が無い (404)。ピン留めやダウンロードのような、対象がある前提の操作を出さないために使う。
+  | { status: 'error'; message: string; notFound: boolean }
 
 // loading は毎回同じ参照を返す。新しいオブジェクトを返すと、消費側がこの戻り値を
 // 依存配列に入れたときに無関係な再描画のたびに再発火する踏み台になる。
@@ -26,19 +29,19 @@ export function useSniffedText(url: string): SniffedText {
   useEffect(() => {
     let cancelled = false
     api.readHead(url, TEXT_HEAD_BYTES)
-      .then(head => {
+      .then(({ bytes, truncated, totalBytes }) => {
         if (cancelled) return
         // fatal なしの不可逆デコード。64KB 境界で割れたマルチバイト文字は
         // U+FFFD 1 個で済み、非 UTF-8 のテキストも従来どおり文字化けして表示される。
         setResult({
           url,
-          value: looksBinary(head)
+          value: looksBinary(bytes)
             ? { status: 'binary' }
-            : { status: 'text', text: new TextDecoder().decode(head) },
+            : { status: 'text', text: new TextDecoder().decode(bytes), truncated, totalBytes },
         })
       })
       .catch((e: unknown) => {
-        if (!cancelled) setResult({ url, value: { status: 'error', message: (e as Error).message } })
+        if (!cancelled) setResult({ url, value: { status: 'error', message: (e as Error).message, notFound: isNotFoundError(e) } })
       })
     return () => { cancelled = true }
   }, [url])

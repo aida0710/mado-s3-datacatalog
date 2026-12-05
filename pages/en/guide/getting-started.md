@@ -22,11 +22,13 @@ Your choice is saved in the browser and applies to other tabs in the same browse
 
 ## Open your first file from Storage
 
-1. Open **Storage** in the sidebar on the left (on a phone, open it from the menu button at the top left). If there is a default connection, it opens automatically.
+1. Open **Storage** in the sidebar on the left (on a phone, open it from the menu button at the top left). The default connection opens automatically. If there is no default, the connection added first opens.
 2. Select a bucket and move down through the directories.
 3. Click a file's row to open its preview on the right.
 
 To switch connections, use the **Connection** selector to the right of the page title. If there are no connections yet, an administrator needs to [register the storage](../setup/connections.md).
+
+The buttons you see depend on your permissions and the connection settings. Buttons for operations you cannot use are not shown. You can check your permissions under **Permissions** in **Settings → Account**.
 
 <Screenshot src="/screenshots/en/storage-buckets.png" alt="Storage screen showing the buckets in use and the other buckets" caption="Check the buckets you use often so you can open them from the top of the list." />
 

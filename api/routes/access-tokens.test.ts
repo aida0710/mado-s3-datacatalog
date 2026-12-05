@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { closePools, createPools } from '../db.js'
 import { createUserStore } from '../lib/auth-user-store.js'
 import { createServiceKeyAuthenticator } from '../lib/service-key-authenticator.js'
@@ -10,6 +10,7 @@ import { setSessionPrincipal } from '../lib/rbac.js'
 import { requireServiceKeyScope } from '../lib/service-key-auth.js'
 import { mountAccessTokenRoutes } from './access-tokens.js'
 import type { AccessToken } from '../lib/access-token-types.js'
+import { readConnectionNames } from '../lib/audit-targets.js'
 
 const connection = process.env.MDC_TEST_DATABASE_URL
 // このテストは認証の表を初期化するので、代わりにほかの開発者のDBを使うことは決してしない。
@@ -30,7 +31,8 @@ beforeEach(async () => {
     setSessionPrincipal(context, { kind: 'user', sessionId: 'fixture', user })
     await next()
   })
-  mountAccessTokenRoutes(application, { store: tokens, audit: createAuditWriter(pools.rw) })
+  mountAccessTokenRoutes(application, { store: tokens, audit: createAuditWriter(pools.rw),
+    readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds) })
   application.get('/probe/metrics:read', requireServiceKeyScope({ authenticate, scope: 'metrics:read' }),
     context => context.json({ ok: true }))
 })
@@ -148,7 +150,8 @@ describe('一階層のアクセストークン管理', () => {
       setSessionPrincipal(context, { kind: 'user', sessionId: 'fixture', user: viewer })
       await next()
     })
-    mountAccessTokenRoutes(limited, { store: tokens, audit: createAuditWriter(pools.rw) })
+    mountAccessTokenRoutes(limited, { store: tokens, audit: createAuditWriter(pools.rw),
+      readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds) })
     for (const [method, path] of [['GET', ''], ['POST', ''], ['PATCH', `/${issued.accessToken.id}`], ['POST', `/${issued.accessToken.id}/regenerate`], ['DELETE', `/${issued.accessToken.id}`]]) {
       expect((await limited.request(`/access-tokens${path}`, { method })).status).toBe(403)
     }
@@ -164,6 +167,66 @@ describe('一階層のアクセストークン管理', () => {
     ]) expect((await request(input)).status).toBe(400)
     expect(await authenticate(issued.token)).not.toBeNull()
     expect((await tokens.listTokens())[0].revision).toBe(1)
+  })
+
+  it('監査の詳細には、変わった項目だけを前と後の値で残し、scopeやrevisionは残さない', async () => {
+    const issued = await issue({ permissions: ['capacity:read'], description: '' })
+    const id = issued.accessToken.id
+    expect((await request({ path: `/${id}`, method: 'PATCH', body: {
+      permissions: ['capacity:read', 'tags:read'], description: 'Capacity integration', expectedRevision: 1,
+    } })).status).toBe(200)
+    expect((await request({ path: `/${id}/regenerate`, method: 'POST', body: { expectedRevision: 2 } })).status).toBe(200)
+
+    const details = async (action: string) => (await pools.rw.query(
+      'SELECT details FROM audit_events WHERE action = $1 AND resource_id = $2', [action, id])).rows[0].details
+    expect(await details('access_token.create')).toEqual({
+      target: { displayName: 'ML Tracking' },
+      changes: [
+        { field: 'name', label: '名前', before: null, after: 'ML Tracking' },
+        { field: 'permissions', label: '許可する操作', before: null, after: ['capacity:read'] },
+        { field: 'connections', label: '許可する接続', before: null, after: ['*'] },
+        { field: 'status', label: '状態', before: null, after: 'active' },
+      ],
+    })
+    expect(await details('access_token.update')).toEqual({
+      target: { displayName: 'ML Tracking' },
+      changes: [
+        { field: 'description', label: '用途のメモ', before: null, after: 'Capacity integration' },
+        { field: 'permissions', label: '許可する操作', before: ['capacity:read'], after: ['capacity:read', 'tags:read'] },
+      ],
+    })
+    expect(await details('access_token.regenerate')).toEqual({
+      target: { displayName: 'ML Tracking' },
+      changes: [{ field: 'token', label: 'トークンの値', before: null, after: '再発行' }],
+    })
+  })
+
+  // 接続を消したり名前を変えたりしても、許可していた接続が何だったか、監査から分かるようにする。
+  it('監査の詳細の許可する接続には、記録する時点の接続の名前を添える', async () => {
+    const connections = [['tokaudit01', 'Example storage'], ['tokaudit02', 'Example archive']]
+    await pools.rw.query('DELETE FROM storage_connections WHERE id = ANY($1::text[])', [connections.map(([id]) => id)])
+    for (const [id, name] of connections) {
+      await pools.rw.query(`INSERT INTO storage_connections
+        (id, name, endpoint, access_key_id_enc, secret_access_key_enc, access_key_id_masked)
+        VALUES ($1, $2, 'https://example.test', 'fixture', 'fixture', 'masked')`, [id, name])
+    }
+    onTestFinished(() => pools.rw.query('DELETE FROM storage_connections WHERE id = ANY($1::text[])', [connections.map(([id]) => id)]))
+    const issued = await issue({ connections: ['tokaudit01'] })
+    await pools.rw.query(`UPDATE storage_connections SET name = 'Renamed storage' WHERE id = 'tokaudit01'`)
+    expect((await request({ path: `/${issued.accessToken.id}`, method: 'PATCH', body: {
+      connections: ['tokaudit01', 'tokaudit02'], expectedRevision: 1,
+    } })).status).toBe(200)
+
+    const connectionChange = async (action: string) => (await pools.rw.query<{ details: { changes: Array<{ field: string }> } }>(
+      'SELECT details FROM audit_events WHERE action = $1 AND resource_id = $2', [action, issued.accessToken.id]))
+      .rows[0].details.changes.find(change => change.field === 'connections')
+    expect(await connectionChange('access_token.create')).toEqual({
+      field: 'connections', label: '許可する接続', before: null, after: ['Example storage (tokaudit01)'],
+    })
+    expect(await connectionChange('access_token.update')).toEqual({
+      field: 'connections', label: '許可する接続',
+      before: ['Renamed storage (tokaudit01)'], after: ['Renamed storage (tokaudit01)', 'Example archive (tokaudit02)'],
+    })
   })
 
   it('同じ内容の再保存ではrevisionと監査を増やさず、接続の重複も吸収する', async () => {

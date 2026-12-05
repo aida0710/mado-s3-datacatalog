@@ -13,10 +13,11 @@
 // 残り時間が出せないので割合は出さない。0.1 秒で終わるバケットでは一瞬光るだけで
 // ちらつくため、CSS の animation-delay で 200ms 伏せている (JS タイマーを持たない)。
 
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { cacheAgeLevel } from '../../lib/cacheAgeLevel'
 import { fmtCacheAge } from '../../lib/format'
+import { useMinuteTick } from './useMinuteTick'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 import { TranslatedMessage } from '../../i18n/TranslatedMessage'
@@ -29,23 +30,12 @@ interface Props {
   /** 再読み込みを押したとき。キャッシュを破棄してサーバーごと取り直す。 */
   onRefresh: () => void
   /** 狭い見出しの中に収める形。帯を敷かず、文言を落として時刻だけにする。
-   *  README / バケット一覧 / tar プレビューで使う。 */
+   *  README / バケット一覧 / tar プレビューで使う。時刻は日付を省かず、同じ画面の一覧の帯と同じ形で出す
+   *  (「10:13(今)」と「2026-12-05 10:10(3分前)」が並ぶと、同じ日か読み替えることになる)。 */
   compact?: boolean
   /** 右端に差し込む内容。一覧では配下の集計の要約が入る。
    *  CacheBanner 自体は走査を知らない (差し込む側の責務)。 */
   trailing?: ReactNode
-}
-
-// 相対時刻 ("2時間前") と経過時間の色は時間が経つと嘘になる。タブを開きっぱなしに
-// しても表示が追従するよう 1 分ごとに再描画する。絶対時刻も併記しているので
-// 実害は小さいが、見出しの情報が古いままなのは避ける。
-function useMinuteTick(): void {
-  useLocale()
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setTick(t => t + 1), 60_000)
-    return () => window.clearInterval(id)
-  }, [])
 }
 
 export function CacheBanner({ fetchedAt, revalidating, onRefresh, compact, trailing }: Props) {
@@ -55,7 +45,7 @@ export function CacheBanner({ fetchedAt, revalidating, onRefresh, compact, trail
   const age = fetchedAt ? cacheAgeLevel(fetchedAt, now) : null
   const timestamp = fetchedAt && age && (
     <time dateTime={fetchedAt.toISOString()} className="cache-banner-at" data-age={age.level} title={age.label}>
-      {fmtCacheAge(fetchedAt, now, { compact })}
+      {fmtCacheAge(fetchedAt, now)}
     </time>
   )
 

@@ -67,10 +67,11 @@ export interface JobStore {
   get(id: number): Promise<JobRow | null>
   latestDone(kind: string, dedupKey: string): Promise<JobRow | null>
   /** 実行中 (queued/running) があればそれを、無ければ最後に成功したジョブを返す。
-   *  リロードで jobId を失った UI が実行中のジョブへ再接続するために使う。 */
+   *  単価表の取得の状態を返すのに使う (失敗は latestAny で別に返す)。 */
   activeOrLatest(kind: string, dedupKey: string): Promise<JobRow | null>
   /** status を問わず最後に投入されたジョブ。**失敗も拾う**。
-   *  自動再投入の間隔を決めるのに使う (失敗し続ける処理を無限に投げ直さない)。 */
+   *  自動再投入の間隔を決めるのに使う (失敗し続ける処理を無限に投げ直さない)。
+   *  同じ対象は実行中が 1 件に限られ、前のジョブが終わってから次を投入するので、実行中が無ければ最後に終わったジョブでもある。 */
   latestAny(kind: string, dedupKey: string): Promise<JobRow | null>
   /** queued を 1 件 running にして返す。無ければ null。 */
   claim(): Promise<{ id: number; kind: string; payload: unknown } | null>
@@ -225,7 +226,7 @@ export function createJobStore(pools: Pools): JobStore {
       )
       const dead = await pools.rw.query(
         `UPDATE jobs SET status = 'error', finished_at = now(),
-                         error = 'worker が繰り返し停止しました'
+                         error = 'the worker stopped repeatedly while running this job'
           WHERE status = 'running'
             AND heartbeat_at < now() - make_interval(secs => $1)
             AND attempts >= $2`,

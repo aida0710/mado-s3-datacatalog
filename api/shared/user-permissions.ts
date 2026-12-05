@@ -1,4 +1,9 @@
-import type { InternalApiPermission } from '../shared/access-token-permissions.js'
+import type { InternalApiPermission } from './access-token-permissions.js'
+
+// ブラウザのユーザーが、ルートの求める権限を持っているか。
+// ルートは機能ごとの権限 (readmes:write など) で確かめるが、ユーザーのロールはまとめた権限
+// (content:write など) を持つ。その対応をここで決め、API の検査と画面の出し分けの両方で使う。
+// 画面で別の対応を書くと、API が断る操作を画面が出す (またはその逆) ずれが起きるため。
 
 // トークンは個別の許可を使い、既存のブラウザのロールはこれまでの振る舞いを保つ。
 const USER_PERMISSION_ALIASES: Partial<Record<InternalApiPermission, string>> = {

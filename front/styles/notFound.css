@@ -1,0 +1,15 @@
+/* 存在しない URL の画面 (NotFoundPage)。中身の並べ方は共通の .empty-state。 */
+
+/* 開こうとしたパス。長い URL でも枠からはみ出さないよう、どこでも折り返す。 */
+.not-found-path {
+  font-family: var(--mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* 戻る先のボタンは横に並べる (.empty-state は縦に積む)。 */
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}

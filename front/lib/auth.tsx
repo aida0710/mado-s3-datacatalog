@@ -4,10 +4,10 @@ import { isApiError, isUnauthorizedError, NETWORK_ERROR_CODE } from '@mado/desig
 import { AuthOverlay } from '../components/AuthOverlay'
 import { AUTH_TITLE_ID, ChangePasswordPage, LoginPage } from '../pages/LoginPage'
 import type { AuthConfig, LogoutResult } from '../../api/shared/schemas/auth'
-import { authClient } from './api/auth-client'
+import { authClient, type CheckedSession } from './api/auth-client'
 import { clearAllCaches } from './api/cache'
 import { subscribeUnauthorized } from './api/unauthorized-events'
-import { AuthContext, type AuthUser } from './auth-context'
+import { AuthContext } from './auth-context'
 import { nextAuthSession, SIGNED_OUT, type AuthSessionState } from './auth-session-state'
 import { errorReason } from '../i18n/loadFailedMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -24,6 +24,8 @@ function authPageFor({ config, session, onSessionChanged }: {
       <LoginPage
         config={config}
         sessionExpired={session.sessionExpired}
+        accountDisabledMessage={session.accountDisabledMessage}
+        signedOut={session.signedOut}
         idpLogoutIncomplete={session.idpLogoutIncomplete}
         overlay={session.screenUser !== null}
         onLoggedIn={onSessionChanged}
@@ -43,22 +45,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [startupFailure, setStartupFailure] = useState<{ cause: unknown } | null>(null)
   const confirmingSessionRef = useRef(false)
 
-  // /api/auth/me で確かめた User を反映する。session が無ければ、同じブラウザを次に使う人へ
+  // /api/auth/me で確かめた session を反映する。session が無ければ、同じブラウザを次に使う人へ
   // 前の User の一覧や README を残さないよう、キャッシュも消す。
-  const applyCurrentUser = useCallback((currentUser: AuthUser | null) => {
-    if (!currentUser) clearAllCaches()
-    dispatchSession({ type: 'checked', user: currentUser })
+  const applyCheckedSession = useCallback((checked: CheckedSession) => {
+    if (!checked.user) clearAllCaches()
+    dispatchSession({ type: 'checked', ...checked })
   }, [])
 
-  // 画面をログアウト状態にする。キャッシュも消す（理由は applyCurrentUser と同じ）。
+  // 画面をログアウト状態にする。キャッシュも消す（理由は applyCheckedSession と同じ）。
   const logoutLocally = useCallback(({ idpLogoutUnavailable = false }: { idpLogoutUnavailable?: boolean } = {}) => {
     clearAllCaches()
     dispatchSession({ type: 'loggedOut', idpLogoutUnavailable })
   }, [])
 
   const reload = useCallback(async () => {
-    applyCurrentUser(await authClient.currentUser())
-  }, [applyCurrentUser])
+    applyCheckedSession(await authClient.currentSession())
+  }, [applyCheckedSession])
 
   // API が 401 を返したときに、session が本当に切れたかを確かめる。
   const confirmSessionAfterUnauthorized = useCallback(async () => {
@@ -68,14 +70,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
     try {
       // session が有効なら画面はそのまま残す。User を入れ直すと画面全体が描き直され、
       // 同じ API を呼び直して 401 を繰り返すおそれがある。
-      if (await authClient.currentUser()) return
-      applyCurrentUser(null)
+      const checked = await authClient.currentSession()
+      if (checked.user) return
+      applyCheckedSession(checked)
     } catch {
       // /api/auth/me にも届かないときは session の状態が分からないので、画面を残す。
     } finally {
       confirmingSessionRef.current = false
     }
-  }, [applyCurrentUser])
+  }, [applyCheckedSession])
 
   // ログイン中だけ 401 を受け取る。
   // ログイン画面の表示中も受け取らない（パスワード誤りの 401 などで確認を繰り返さないため）。

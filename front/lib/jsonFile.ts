@@ -50,6 +50,26 @@ export function summaryText(s: ImportSummary): string {
   return parts.join(' / ')
 }
 
+/** 取り込む前に見せる、取り込み方法ごとの行き先。名前の一覧で持ち、件数と一緒に名前も出せるようにする。 */
+export interface ImportPreview {
+  added: string[]
+  skipped: string[]
+  /** 置き換えで、ファイルに無いので消すもの。 */
+  removed: string[]
+}
+export type ImportPreviews = Record<ImportMode, ImportPreview> & {
+  /**
+   * ファイルの中身が足りず取り込めないもの。「名前: 理由」の形。ファイルの中身だけで決まり、取り込み方法に
+   * よらないので、方法ごとには持たない (ダイアログでも 1 か所にだけ出す)。
+   */
+  rejected: string[]
+}
+
+/** 取り込みの結果。件数のまとめか、取り込めなかった理由。 */
+export type ImportResult =
+  | { kind: 'summary'; summary: ImportSummary }
+  | { kind: 'error'; message: string }
+
 // 取り込み方法。
 // - append:  ファイルにあるものを足すだけ。既存は触らない
 // - replace: ファイルの内容に同期する。ファイルに無い既存は消す。

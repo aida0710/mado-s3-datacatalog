@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import ConnectionsPage from './ConnectionsPage'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
+import { SignedInAs } from '../tests/SignedInAs'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -13,6 +14,7 @@ vi.mock('../lib/api/client', async importOriginal => {
       ...mod.api,
       listConnections: vi.fn(),
       setDefaultConnection: vi.fn(),
+      updateConnection: vi.fn(),
     },
   }
 })
@@ -43,11 +45,29 @@ const connection = (id: string, isDefault: boolean) => ({
 })
 
 describe('ConnectionsPage デフォルト切り替え', () => {
-  it('デフォルト行にバッジ、他の行にボタンが出る', async () => {
+  it('デフォルト行にバッジと外すボタン、他の行にデフォルトにするボタンが出る', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([connection('a', true), connection('b', false)])
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
-    await waitFor(() => expect(screen.getByText('DEFAULT')).toBeInTheDocument())
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await waitFor(() => expect(screen.getByText('デフォルト')).toBeInTheDocument())
     expect(screen.getAllByText('デフォルトにする')).toHaveLength(1)
+    expect(screen.getAllByText('デフォルトを外す')).toHaveLength(1)
+  })
+
+  it('デフォルトが何をするかを見出しの下に書く', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([connection('a', false)])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    expect(await screen.findByText(/Storageを開くと、デフォルトの接続を開きます。/)).toBeInTheDocument()
+  })
+
+  it('デフォルトを外すと isDefault: false で更新して一覧を取り直す', async () => {
+    vi.mocked(api.listConnections)
+      .mockResolvedValueOnce([connection('a', true)])
+      .mockResolvedValueOnce([connection('a', false)])
+    vi.mocked(api.updateConnection).mockResolvedValue(connection('a', false))
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    fireEvent.click(await screen.findByText('デフォルトを外す'))
+    await waitFor(() => expect(api.updateConnection).toHaveBeenCalledWith('a', { isDefault: false }))
+    await waitFor(() => expect(screen.getByText('デフォルトにする')).toBeInTheDocument())
   })
 
   it('ボタンで setDefaultConnection が呼ばれ一覧を再取得する', async () => {
@@ -55,7 +75,7 @@ describe('ConnectionsPage デフォルト切り替え', () => {
       .mockResolvedValueOnce([connection('a', true), connection('b', false)])
       .mockResolvedValueOnce([connection('a', false), connection('b', true)])
     vi.mocked(api.setDefaultConnection).mockResolvedValue(undefined)
-    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>)
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await waitFor(() => expect(screen.getByText('デフォルトにする')).toBeInTheDocument())
     fireEvent.click(screen.getByText('デフォルトにする'))
     await waitFor(() => expect(api.setDefaultConnection).toHaveBeenCalledWith('b'))

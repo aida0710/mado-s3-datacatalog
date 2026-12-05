@@ -17,6 +17,7 @@ function setup({ dirs = [], files = [] }: { dirs?: string[]; files?: string[] })
         <EntryTable
           dirs={dirs}
           files={files.map(key => ({ key, size: 2048, lastModified: '2026-10-10T00:00:00Z' }))}
+          previewableKeys={files}
           prefix=""
           connectionId="c"
           bucket="b"
@@ -45,7 +46,7 @@ describe('EntryTable 行を押したとき', () => {
 
   it('ディレクトリの行の操作のメニューを押しても、ディレクトリは開かない', () => {
     setup({ dirs: ['audio/'] })
-    fireEvent.click(screen.getByRole('button', { name: 'アクション' }))
+    fireEvent.click(screen.getByRole('button', { name: 'audio/の操作' }))
     expect(screen.getByTestId('location').textContent).toBe('/storage/c/b/')
   })
 

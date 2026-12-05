@@ -58,6 +58,11 @@ export interface SessionStore {
   createSession(input: NewSession): Promise<CreatedSession>
   authenticateSession(token: string, idleSeconds: number, touchIntervalSeconds?: number): Promise<SessionPrincipal | null>
   revokeSession(token: string): Promise<boolean>
+  /**
+   * 認証できなかった session が、User を無効にされた人のものか。使っている間に無効にされたとき、
+   * 画面に「ログインが切れた」でなく理由を出すため。session を持っていた人にだけ答える。
+   */
+  isDisabledAccountSession(token: string): Promise<boolean>
   getSessionOidcContext(token: string): Promise<OidcSessionContext | null>
   /** IdP の front-channel logout。失効した session があれば、同じ transaction で監査に残す。 */
   revokeOidcSessions(target: OidcSessionTarget, metadata?: RequestMetadata): Promise<number>
@@ -179,6 +184,16 @@ export function createSessionStore(pool: Pool, audit: AuditWriter,
         )
       }
       return { kind: 'user', sessionId: row.session_id, user }
+    },
+
+    async isDisabledAccountSession(token) {
+      if (!isPlausibleOpaqueToken(token)) return false
+      const r = await pool.query(
+        `SELECT 1 FROM auth_sessions s JOIN auth_users u ON u.id = s.user_id
+          WHERE s.token_hash = $1 AND u.status = 'disabled' AND u.deleted_at IS NULL`,
+        [sha256(token)],
+      )
+      return (r.rowCount ?? 0) > 0
     },
 
     async revokeSession(token) {

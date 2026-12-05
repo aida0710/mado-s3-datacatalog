@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PreviewDrawer } from './PreviewDrawer'
 import { PinnedPreviewsProvider } from '../lib/pinnedPreviews'
+import { previewHeadOf } from '../tests/previewHead'
 
 vi.mock('../lib/api/client', () => ({
   api: {
@@ -10,7 +11,7 @@ vi.mock('../lib/api/client', () => ({
     textPreviewUrl: vi.fn(() => 'http://x/text'),
     // unknown 拡張子もスニッフ経由でテキスト判定される。NUL を返してバイナリ扱いにし、
     // 「プレビュー非対応」表示のままにする (このテストの関心はピン留めボタンの有無)。
-    readHead: vi.fn(async () => new Uint8Array([0x00])),
+    readHead: vi.fn(async () => previewHeadOf(new Uint8Array([0x00]))),
     // tar (アーカイブ) 用の PreviewArchive がマウントされた際に呼ばれる。
     // ピン留めボタンの有無だけを見るテストなので中身は解決させず放置してよい。
     tarPreview: vi.fn(() => new Promise(() => {})),
@@ -95,15 +96,13 @@ describe('PreviewDrawer - ピン留めボタン', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  // tar アーカイブ自体はピン留め対象外 (個々のエントリは PreviewArchive の
-  // ⋯ メニューからピン留めできる)。ドロワーの 📌 はアーカイブ全体には出さない。
-  it('tar アーカイブ (classify → archive) では 📌 ボタンが出ない', () => {
+  // tar はカードに中身の一覧が出るので、アーカイブ自体も留められる (中のエントリはエントリのモーダルから)。
+  it('tar アーカイブでも 📌 ボタンが出る', () => {
     render(<Wrapper k="a.tar" />)
-    expect(screen.queryByRole('button', { name: 'ピン留め' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'ピン留め済み' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
   })
 
-  it('非アーカイブ (unknown) では引き続き 📌 ボタンが出る', () => {
+  it('非アーカイブ (unknown) でも 📌 ボタンが出る', () => {
     render(<Wrapper k="file.xyz" />)
     expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
   })

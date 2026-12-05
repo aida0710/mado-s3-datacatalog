@@ -1,0 +1,194 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../lib/api/client'
+import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE, STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
+import { ALL_CAPABILITIES_ON, type Connection, type ListBuckets } from '../lib/api/types'
+import { ConnectionContext } from '../lib/connectionContext'
+import { SignedInAs } from '../tests/SignedInAs'
+import type { BuiltInRole } from '../tests/authAsRole'
+import { ConnectionSwitcher } from './ConnectionSwitcher'
+
+afterEach(() => vi.restoreAllMocks())
+
+function makeConnection(id: string, name: string): Connection {
+  return {
+    id,
+    name,
+    endpoint: `https://${id}.example.com`,
+    region: 'auto',
+    accessKeyIdMasked: '****',
+    forcePathStyle: true,
+    listObjectsVersion: 'v2',
+    capabilities: ALL_CAPABILITIES_ON,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    isDefault: false,
+    visibility: { mode: 'public', allowedUsers: [] },
+    ...CONNECTION_SETTINGS_FIXTURE,
+    scanEnabled: true,
+    listCacheTtlSec: 86400,
+    pricing: PRICING_FIXTURE,
+  }
+}
+
+const research = makeConnection('c1', 'Research storage')
+const archive = makeConnection('c2', 'Archive storage')
+
+const bucketList = (...names: string[]): ListBuckets => ({
+  buckets: names.map(name => ({ name, creationDate: null })),
+  cache: STORAGE_CACHE_FIXTURE,
+})
+
+function deferred<Value>() {
+  let resolve!: (value: Value) => void
+  const promise = new Promise<Value>(accept => { resolve = accept })
+  return { promise, resolve }
+}
+
+function CurrentLocation() {
+  const location = useLocation()
+  return <output aria-label="current location">{location.pathname}</output>
+}
+
+function renderSwitcher(startPath: string, role: BuiltInRole = 'admin') {
+  vi.spyOn(api, 'listConnections').mockResolvedValue([archive, research])
+  const page = <><ConnectionSwitcher /><CurrentLocation /></>
+  return render(
+    <SignedInAs role={role}>
+      <MemoryRouter initialEntries={[startPath]}>
+        <ConnectionContext.Provider value={research}>
+          <Routes>
+            <Route path="/storage/:connectionId/:bucket/*" element={page} />
+            <Route path="/storage/:connectionId/" element={page} />
+          </Routes>
+        </ConnectionContext.Provider>
+      </MemoryRouter>
+    </SignedInAs>,
+  )
+}
+
+const currentLocation = () => screen.getByRole('status', { name: 'current location' }).textContent
+
+async function openMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /Connection/ }))
+  await screen.findByRole('menuitemradio', { name: /Archive storage/ })
+}
+
+describe('ConnectionSwitcher', () => {
+  it('今の接続もチェックを付けて一覧に出す', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    await openMenu(user)
+
+    expect(screen.getByRole('menuitemradio', { name: /Research storage/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: /Archive storage/ })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('「接続を管理…」は、スクロールする接続の一覧の外に置く', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    await openMenu(user)
+
+    const list = screen.getByRole('group', { name: 'Connections' })
+    expect(list).toContainElement(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+    expect(list).not.toContainElement(screen.getByRole('menuitem', { name: '接続を管理…' }))
+  })
+
+  it.each<BuiltInRole>(['viewer', 'curator', 'operator'])('接続を管理できない %s には「接続を管理…」を出さない', async role => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/', role)
+    await openMenu(user)
+
+    expect(screen.queryByRole('menuitem', { name: '接続を管理…' })).not.toBeInTheDocument()
+  })
+
+  it('バケットの中で切り替えると、切り替え先に同じバケットがあれば同じ場所を開く', async () => {
+    const buckets = vi.spyOn(api, 'buckets').mockResolvedValue(bucketList('example-bucket', 'other-bucket'))
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/samples/train/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+
+    await waitFor(() => expect(currentLocation()).toBe('/storage/c2/example-bucket/samples/train/'))
+    expect(buckets).toHaveBeenCalledWith('c2')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('切り替え先に同じバケットが無ければ、切り替え先のバケット一覧を開く', async () => {
+    vi.spyOn(api, 'buckets').mockResolvedValue(bucketList('other-bucket'))
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/samples/train/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+
+    await waitFor(() => expect(currentLocation()).toBe('/storage/c2/'))
+  })
+
+  it('切り替え先のバケットの一覧が取れなければ、切り替え先のバケット一覧を開く', async () => {
+    vi.spyOn(api, 'buckets').mockRejectedValue(new Error('storage service error'))
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/samples/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+
+    await waitFor(() => expect(currentLocation()).toBe('/storage/c2/'))
+  })
+
+  it('同じバケットがあるかを確かめている間は、その項目に出す', async () => {
+    const pending = deferred<ListBuckets>()
+    vi.spyOn(api, 'buckets').mockReturnValue(pending.promise)
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/samples/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+
+    const item = screen.getByRole('menuitemradio', { name: /Archive storage/ })
+    expect(item).toHaveAttribute('aria-busy', 'true')
+    expect(item).toHaveTextContent('example-bucketがあるか確認中…')
+    await act(async () => pending.resolve(bucketList('example-bucket')))
+    await waitFor(() => expect(currentLocation()).toBe('/storage/c2/example-bucket/samples/'))
+  })
+
+  it('確かめている間にメニューを閉じたら、あとで結果が届いても移らない', async () => {
+    const pending = deferred<ListBuckets>()
+    vi.spyOn(api, 'buckets').mockReturnValue(pending.promise)
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/samples/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+    await user.keyboard('{Escape}')
+    await act(async () => pending.resolve(bucketList('example-bucket')))
+
+    expect(currentLocation()).toBe('/storage/c1/example-bucket/samples/')
+  })
+
+  it('バケットの外で切り替えると、一覧を確かめずに切り替え先のバケット一覧を開く', async () => {
+    const buckets = vi.spyOn(api, 'buckets')
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
+
+    expect(currentLocation()).toBe('/storage/c2/')
+    expect(buckets).not.toHaveBeenCalled()
+  })
+
+  it('今の接続を選ぶと、移らずにメニューを閉じる', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/')
+    await openMenu(user)
+
+    await user.click(screen.getByRole('menuitemradio', { name: /Research storage/ }))
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(currentLocation()).toBe('/storage/c1/example-bucket/')
+  })
+})

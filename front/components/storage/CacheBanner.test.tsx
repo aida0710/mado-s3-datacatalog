@@ -21,7 +21,7 @@ describe('CacheBanner', () => {
 
   it('取得時刻を人間が読める形とマシンが読める形の両方で持つ', () => {
     render(<CacheBanner fetchedAt={AT} revalidating={false} onRefresh={noop} />)
-    const time = screen.getByText(/^2026\/08\/17 22:13\(/)
+    const time = screen.getByText(/^2026-08-17 22:13\(/)
     expect(time.tagName).toBe('TIME')
     expect(time).toHaveAttribute('dateTime', AT.toISOString())
   })
@@ -66,9 +66,9 @@ describe('更新ボタン', () => {
     render(<CacheBanner fetchedAt={AT} revalidating={false} onRefresh={noop} />)
     // 時刻は <time>、説明文はその兄弟テキストなので要素をまたぐ。
     // 親要素の textContent でつながりを確認する。
-    const time = screen.getByText(/^2026\/08\/17 22:13\(/)
+    const time = screen.getByText(/^2026-08-17 22:13\(/)
     expect(time.parentElement?.textContent)
-      .toMatch(/^2026\/08\/17 22:13\(.+\)に取得した情報です$/)
+      .toMatch(/^2026-08-17 22:13\(.+\)に取得した情報です$/)
   })
 
   it('更新中はボタンを押せない', () => {
@@ -78,10 +78,10 @@ describe('更新ボタン', () => {
 })
 
 describe('compact', () => {
-  it('文言を落として時刻だけにする (狭いヘッダ行用)', () => {
+  it('文言を落として時刻だけにし、時刻は一覧の帯と同じく日付から出す (狭いヘッダ行用)', () => {
     render(<CacheBanner fetchedAt={AT} revalidating={false} onRefresh={noop} compact />)
     expect(screen.queryByText(/に取得した情報です/)).toBeNull()
-    expect(screen.getByText(/^\d{2}\/\d{2} \d{2}:\d{2}\(|^\d{2}:\d{2}\(/)).toBeInTheDocument()
+    expect(screen.getByText(/^2026-08-17 22:13\(/)).toBeInTheDocument()
   })
 
   it('compact でも再読み込みは同じ形で出る', () => {

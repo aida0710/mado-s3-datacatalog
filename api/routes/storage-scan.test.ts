@@ -24,6 +24,7 @@ mountStorageScanRoutes(app, {
     scanEnabled,
     listCacheTtlSec: 86400,
   } as ConnectionConfig),
+  readConnectionName: async () => 'example-connection',
 })
 
 beforeEach(() => { enqueued = []; scanEnabled = true; created = true })

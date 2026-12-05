@@ -1,16 +1,18 @@
 import { useRef } from 'react'
 import { MoreHorizontal } from 'lucide-react'
-import { fmtDateTimeWithSeconds } from '../lib/format'
+import { fmtDateTime } from '../lib/format'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
-import { translateInternalPermission } from '../i18n/translateInternalPermission'
+import { summarizeInternalPermissions } from '../i18n/translateInternalPermission'
+import { tokenConnectionLabels } from '../i18n/tokenConnectionLabels'
 import type { AccessToken } from '../types/accessTokens'
 
 const statusLabels = { active: 'accessTokens.active', disabled: 'accessTokens.disabled', expired: 'accessTokens.expired' } as const
 const statusClasses = { active: 'status-success', disabled: 'status-neutral', expired: 'status-attention' }
 
-export function AccessTokenRow({ token, busy, onEdit, onRegenerate, onDelete, onToggle }: {
+export function AccessTokenRow({ token, connectionNames, busy, onEdit, onRegenerate, onDelete, onToggle }: {
   token: AccessToken
+  connectionNames: ReadonlyMap<string, string> | null
   busy: boolean
   onEdit: () => void
   onRegenerate: () => void
@@ -35,12 +37,11 @@ export function AccessTokenRow({ token, busy, onEdit, onRegenerate, onDelete, on
       </div>
       <div className="access-token-grants">
         <div className="access-token-scope-list">
-          {token.permissions.map(permission => <span className="chip" key={permission}>{translateInternalPermission(permission)}</span>)}
+          {summarizeInternalPermissions(token.permissions).map(summary => <span className="chip" key={summary}>{summary}</span>)}
         </div>
-        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {token.connections.includes('*')
-          ? translate('accessTokens.allConnections') : token.connections.join(', ')}</p>}
-        <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTimeWithSeconds(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
-        <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTimeWithSeconds(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
+        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {tokenConnectionLabels(token.connections.map(id => ({ id })), connectionNames)}</p>}
+        <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTime(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
+        <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTime(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
       </div>
       <div className="access-token-controls">
         <span className={`status-badge ${statusClasses[token.status]}`}>{translate(statusLabels[token.status])}</span>

@@ -165,7 +165,7 @@ describe('fetchCatalog', () => {
       { usagetype: 'APN1-DataTransfer-Out-Bytes', tiers: [{ begin: '0', end: 'Inf', usd: '0' }] },
     ])
     await expect(fetchCatalog({ fetchImpl: fakeFetch({ dt }), now: NOW }))
-      .rejects.toThrow(/単価が全て 0/)
+      .rejects.toThrow(/every data transfer price for .* is 0/)
   })
 
   it('egress の usagetype が無ければ落とす', async () => {
@@ -173,7 +173,7 @@ describe('fetchCatalog', () => {
       { usagetype: 'Global-DataTransfer-Out-Bytes', tiers: [{ begin: '0', end: '100', usd: '0' }] },
     ])
     await expect(fetchCatalog({ fetchImpl: fakeFetch({ dt }), now: NOW }))
-      .rejects.toThrow(/usagetype が見つかりません/)
+      .rejects.toThrow(/no data transfer usage type/)
   })
 
   it('料金の行が消えていたら落とす (静かに 0 にしない)', async () => {
@@ -181,18 +181,35 @@ describe('fetchCatalog', () => {
     delete rows['Glacier Storage per GB Mo']
     const metered = { regions: { [TOKYO]: rows, [VIRGINIA]: meteredRows() } }
     await expect(fetchCatalog({ fetchImpl: fakeFetch({ metered }), now: NOW }))
-      .rejects.toThrow(/料金の行が見つかりません/)
+      .rejects.toThrow(/the AWS price list has no row/)
   })
 
   it('リージョンが料金表に無ければ落とす', async () => {
     const metered = { regions: { [VIRGINIA]: meteredRows() } }
     await expect(fetchCatalog({ fetchImpl: fakeFetch({ metered }), now: NOW }))
-      .rejects.toThrow(/リージョンがありません/)
+      .rejects.toThrow(/the AWS price list has no region/)
   })
 
   it('HTTP エラーは伝える', async () => {
     const failing = vi.fn(async () => new Response('nope', { status: 503 })) as unknown as typeof fetch
-    await expect(fetchCatalog({ fetchImpl: failing, now: NOW })).rejects.toThrow(/503/)
+    await expect(fetchCatalog({ fetchImpl: failing, now: NOW })).rejects.toThrow(/calculator\.aws returned 503/)
+  })
+
+  // 外に出られない環境の fetch は「fetch failed」とだけ言う。どこに何で接続できなかったかを文に入れる。
+  it('接続できなければ、相手のホストと原因を入れた文で落ちる', async () => {
+    const offline = vi.fn(async () => {
+      throw new TypeError('fetch failed', { cause: new Error('getaddrinfo EAI_AGAIN calculator.aws') })
+    }) as unknown as typeof fetch
+    await expect(fetchCatalog({ fetchImpl: offline, now: NOW }))
+      .rejects.toThrow('could not connect to calculator.aws (getaddrinfo EAI_AGAIN calculator.aws)')
+  })
+
+  it('時間内に応答が無ければ、待った秒数を入れた文で落ちる', async () => {
+    const silent = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('This operation was aborted')))
+    })) as unknown as typeof fetch
+    await expect(fetchCatalog({ fetchImpl: silent, now: NOW, timeoutMs: 10 }))
+      .rejects.toThrow('calculator.aws did not respond within 0.01 seconds')
   })
 
   it('キャンセルされたら中断する', async () => {
@@ -209,8 +226,8 @@ describe('fetchCatalog', () => {
   it('進捗を通知する', async () => {
     const seen: string[] = []
     await fetchCatalog({ fetchImpl: fakeFetch(), now: NOW, onProgress: m => seen.push(m) })
-    expect(seen[0]).toContain('料金表')
-    expect(seen).toContain('ap-northeast-1 の単価を取得中')
+    expect(seen[0]).toBe('fetching the S3 price list')
+    expect(seen).toContain('fetching ap-northeast-1 prices')
   })
 
   it('Wasabi の定額を載せる', async () => {

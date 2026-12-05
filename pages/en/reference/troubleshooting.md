@@ -12,7 +12,9 @@ Check that an administrator has registered the connection in **Settings → Conn
 
 ## Buckets or files cannot be retrieved
 
-Check the connection's endpoint, region, access key, path-style, and ListObjects settings. The credentials for the endpoint need permission to list buckets and objects.
+Check the connection's endpoint, region, access key, path-style, and ListObjects settings. The credentials for the endpoint need permission to list buckets and objects. Administrators can test the connection with **Check connection** on the connection's edit screen.
+
+Error messages on the screens are the English sentences returned by the API. If the message contains `InvalidAccessKeyId`, `SignatureDoesNotMatch`, or `AccessDenied` (the `code` is `storage_access_denied`), the storage is not accepting the key. Check the access key in the connection settings and the permissions granted to that key on the storage. For `bucket not found` (`bucket_not_found`), check that the bucket name in the URL is correct and that the bucket has not been deleted. If the endpoint cannot be reached (`storage_unavailable`), reload after a while, and check the endpoint and network if it continues.
 
 If an S3-compatible implementation responds slowly to list requests, reduce the scan page size from 1,000 to 500 or 250 items. Endpoints that point to loopback or link-local addresses are rejected by the endpoint restrictions.
 
@@ -22,7 +24,9 @@ Click **Reload**, the circular arrow button on the bar above the list, to fetch 
 
 ## Preview or download actions are missing
 
-The operations may be disabled for the connection. Have an administrator check the [connection's operation permissions](../setup/connections.md#connection-capabilities). Even if you open the URL directly, the API applies the same restrictions.
+When operations are disabled for the connection, a notice such as "Disabled for this connection: …" appears above the list. Have an administrator check the [connection's operation permissions](../setup/connections.md#connection-capabilities). Even if you open the URL directly, the API applies the same restrictions.
+
+Operations that need a permission you do not have are not shown either. You can check your permissions under **Permissions** in **Settings → Account**.
 
 ## A video does not play {#video-playback}
 
@@ -32,7 +36,7 @@ Standalone videos and videos inside uncompressed tar files support partial retri
 
 ## A tar listing seems stuck in preparation
 
-For uncompressed tar files, mado fetches the rest of the archive while recording file positions in an index. Archives with many entries can take a while to prepare.
+For uncompressed tar files, mado fetches the rest of the archive while recording file positions in an index. Archives with many entries can take a while to prepare. While loading, **Fetching parts…** or **Decompressing…** is shown, and the number of entries read, the amount read, and the elapsed time keep increasing.
 
 If an error is shown, check its message. If the S3 object has been updated, reloading rebuilds the index for the new content.
 
@@ -42,11 +46,13 @@ Check that **Audio information and waveforms** and **Spectrograms** are enabled 
 
 ## You cannot edit a README
 
-Check the Curator or Admin permission, the connection's **Edit READMEs** setting, and S3 write permission on the endpoint. On connections where **Read READMEs** is disabled, editing is not available either.
+Check the Curator or Admin permission, the connection's **Edit READMEs** setting, and S3 write permission on the endpoint. On connections where **Read READMEs** is disabled, editing is not available either. If you cannot save in the editor, set your signature in **Settings → Account**.
 
 ## You are asked to log in again on a page where you were logged in
 
 If your session has expired, log in again. If you complete the SSO login again in a new tab, return to the original tab afterward.
+
+If the sign-in screen says that your account has been disabled, an administrator has disabled your User. Ask an administrator to enable it.
 
 ## Check the logs as an administrator
 

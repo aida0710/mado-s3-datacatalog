@@ -5,11 +5,13 @@ import StoragePage from './pages/StoragePage'
 import StorageLanding from './pages/StorageLanding'
 import SettingsPage from './pages/SettingsPage'
 import NotFoundPage from './pages/NotFoundPage'
-import { PlayerDeckProvider, usePlayerDeck } from './lib/playerDeck'
-import { PinnedPreviewsProvider, usePinnedPreviews } from './lib/pinnedPreviews'
+import { PlayerDeckProvider } from './lib/playerDeck'
+import { PinnedPreviewsProvider } from './lib/pinnedPreviews'
+import { useBottomDockVisible } from './lib/useBottomDockVisible'
 import { BottomDock } from './components/BottomDock'
 import { NavigationLinkList } from './components/shell/NavigationLinkList'
 import { TopBar } from './components/shell/TopBar'
+import { useDocumentTitle } from './components/shell/useDocumentTitle'
 import './App.css'
 import { useLocale } from './i18n/useLocale'
 import { translate } from './i18n/translate'
@@ -21,13 +23,10 @@ function StoragePageWithKey() {
 }
 
 // BottomDock (同期プレイヤー + ピン留め) は画面下部に fixed でドックされるため、
-// デッキにトラックがある / ピンがある間は本文の下端がドックに隠れないよう下の余白を
-// 広げる。usePlayerDeck()/usePinnedPreviews() は各 Provider の内側でしか使えない
-// ので、Provider に包まれるこの小さなラッパーで読む。
+// ドックが出ている間は本文の下端がドックに隠れないよう下の余白を広げる。
+// ドックの状態は各 Provider の内側でしか読めないので、Provider に包まれるこの小さなラッパーで読む。
 function MainContent({ children }: { children: ReactNode }) {
-  const { tracks } = usePlayerDeck()
-  const { pins } = usePinnedPreviews()
-  const docked = tracks.length > 0 || pins.length > 0
+  const docked = useBottomDockVisible()
   return (
     <main id="content" className="page" data-docked={docked ? 'true' : undefined}>
       {children}
@@ -42,6 +41,7 @@ function MainContent({ children }: { children: ReactNode }) {
  */
 export default function App() {
   useLocale()
+  useDocumentTitle()
   const navigation = useNavigationLayout({ storageKeyPrefix: 'mado.navigation' })
   return (
     <PlayerDeckProvider>

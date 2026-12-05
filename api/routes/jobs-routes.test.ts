@@ -27,7 +27,8 @@ function job(id: number, connectionId = 'restricted1') {
 function fixture(canAccess: boolean, { listEnabled = true }: { listEnabled?: boolean } = {}) {
   const row = job(7)
   const store = {
-    activeOrLatest: vi.fn().mockResolvedValue(row),
+    latestAny: vi.fn().mockResolvedValue(row),
+    latestDone: vi.fn().mockResolvedValue(null),
     get: vi.fn().mockResolvedValue(row),
     cancel: vi.fn().mockResolvedValue(true),
   } as unknown as JobStore
@@ -36,6 +37,7 @@ function fixture(canAccess: boolean, { listEnabled = true }: { listEnabled?: boo
     store,
     canAccessConnection: vi.fn().mockResolvedValue(canAccess),
     getConnectionConfig: vi.fn().mockResolvedValue({ capabilities: { list: listEnabled } } as ConnectionConfig),
+    readConnectionName: vi.fn().mockResolvedValue('example-connection'),
   })
   return { app, store }
 }
@@ -67,6 +69,48 @@ describe('job routeの接続ホワイトリスト', () => {
   })
 })
 
+describe('/jobs/latest', () => {
+  const done = { ...job(5), status: 'done' as const, result: { objectCount: 1 }, finishedAt: '2026-09-01T01:00:00.000Z' }
+  const failed = { ...job(6), status: 'error' as const, error: 'the scan stopped before counting any object', finishedAt: '2026-09-01T02:00:00.000Z' }
+  const canceled = { ...job(7), status: 'canceled' as const, finishedAt: '2026-09-01T03:00:00.000Z' }
+
+  async function latestOf(jobs: { latestAny: unknown; latestDone: unknown }) {
+    const { app, store } = fixture(true)
+    vi.mocked(store.latestAny).mockResolvedValue(jobs.latestAny as Awaited<ReturnType<JobStore['latestAny']>>)
+    vi.mocked(store.latestDone).mockResolvedValue(jobs.latestDone as Awaited<ReturnType<JobStore['latestDone']>>)
+    return app.request('/jobs/latest?kind=storage.scan&dedupKey=key')
+  }
+
+  // 再走査が失敗しても、前回の成功の結果を出したまま、失敗の理由を添えられるようにする。
+  it('最後の成功のあとに失敗していれば、前回の成功と失敗を別々に返す', async () => {
+    const res = await latestOf({ latestAny: failed, latestDone: done })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ active: null, latestDone: { id: 5, status: 'done' }, latestFailure: { id: 6, error: failed.error } })
+  })
+
+  it('最後に投入したのが成功なら、失敗は返さない', async () => {
+    expect(await (await latestOf({ latestAny: done, latestDone: done })).json())
+      .toMatchObject({ active: null, latestDone: { id: 5 }, latestFailure: null })
+  })
+
+  // 画面でも、走査を始めた時点で前の失敗を消す。開き直しても同じ表示にする。
+  it('走査し直している間は、実行中のジョブと前回の成功を返し、前の失敗は返さない', async () => {
+    const running = { ...job(8), status: 'running' as const }
+    expect(await (await latestOf({ latestAny: running, latestDone: done })).json())
+      .toMatchObject({ active: { id: 8, status: 'running' }, latestDone: { id: 5 }, latestFailure: null })
+  })
+
+  it('失敗のあとに中止したら、前の失敗は返さない', async () => {
+    expect(await (await latestOf({ latestAny: canceled, latestDone: done })).json())
+      .toMatchObject({ active: null, latestDone: { id: 5 }, latestFailure: null })
+  })
+
+  it('最後の成功も失敗も実行中も無ければ 404', async () => {
+    expect((await latestOf({ latestAny: canceled, latestDone: null })).status).toBe(404)
+    expect((await latestOf({ latestAny: null, latestDone: null })).status).toBe(404)
+  })
+})
+
 describe('接続を持たないjob', () => {
   const token: Omit<AccessTokenPrincipal, 'connections'> = { kind: 'service_account', serviceAccountId: 'owner', serviceAccountName: 'Integration', keyId: 'key',
     keyName: 'Operator', tokenName: 'Operator', expiresAt: null, scopes: [],
@@ -76,7 +120,10 @@ describe('接続を持たないjob', () => {
     const row = { ...job(8), kind: 'pricing.refresh', payload: {} }
     const store = { get: vi.fn().mockResolvedValue(row), cancel: vi.fn().mockResolvedValue(true) } as unknown as JobStore
     const app = createTestAppWithPrincipal(principal)
-    mountJobRoutes(app, { store, canAccessConnection: vi.fn().mockResolvedValue(true), getConnectionConfig: vi.fn() })
+    mountJobRoutes(app, {
+      store, canAccessConnection: vi.fn().mockResolvedValue(true), getConnectionConfig: vi.fn(),
+      readConnectionName: vi.fn().mockResolvedValue('example-connection'),
+    })
     return { app, store }
   }
 

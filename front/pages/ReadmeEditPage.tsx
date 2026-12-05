@@ -1,17 +1,27 @@
 // `/storage/:connectionId/edit-readme/:bucket/*` — 任意 prefix の README を Monaco で編集する
 // 2-pane ページ。左ペインに「現在 prefix の直下のファイル/ディレクトリ」を出し、
-// 行クリックで Monaco の現在カーソル位置に `[name](/storage/connection/bucket/path)` を挿入する。
+// 行クリックで Monaco の現在カーソル位置に README からの相対リンク `[name](./path)` を挿入する。
+//
+// `?version=<履歴の id>` 付きで開くと、そのバージョンの本文から編集を始める (履歴のダイアログの
+// 「このバージョンを編集に読み込む」)。保存するまで README は変わらない。
 //
 // 保存後は元の StorageBucket ページに戻る。
 
-import { useRef } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useRef, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ErrorNotice, LoadingMessage, useQuery } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
+import { fmtDateTime } from '../lib/format'
 import { encPath } from '../lib/route'
 import { useCapabilities } from '../lib/useCapabilities'
+import { useHasPermission } from '../lib/useHasPermission'
+import { canRetryReadmeLoad } from '../components/readmeLoadFailure'
+import { useConnection } from '../lib/connectionContext'
+import type { Crumb } from '../components/Breadcrumb'
 import { EditorPageHeader, EditorShell } from '../components/EditorShell'
+import { PermissionRequiredNotice } from '../components/PermissionNotice'
 import { InsertableFileList, type InsertableEntry } from '../components/InsertableFileList'
+import { linkInsertionText, markdownLink, readmeRelativeHref } from '../lib/readmeLinks'
 import {
   MonacoMarkdownEditor,
   type MonacoMarkdownEditorHandle,
@@ -32,12 +42,20 @@ export default function ReadmeEditPage({ connectionId }: Props) {
   const prefix = splat === '' ? '' : splat.endsWith('/') ? splat : splat + '/'
 
   const navigate = useNavigate()
+  const connection = useConnection()
   const caps = useCapabilities(connectionId)
+  // 保存 (PUT) は readmes:write (API の検査と同じ)。接続で編集を許していても、権限が無ければ編集を始めない。
+  const canWriteReadme = useHasPermission('readmes:write')
+  const canEdit = caps.readmeWrite && canWriteReadme
   const editorRef = useRef<MonacoMarkdownEditorHandle>(null)
+  const [searchParams] = useSearchParams()
+  const versionParam = searchParams.get('version')
+  const versionId = versionParam === null ? null : Number(versionParam)
+  const versionIdIsValid = versionId === null || (Number.isSafeInteger(versionId) && versionId > 0)
 
-  // 編集できない (バケットが無い・接続で編集が無効) 間は読まない。
+  // 編集できない (バケットが無い・接続で編集が無効・権限が無い) 間は読まない。
   const readme = useQuery({
-    key: bucket && caps.readmeWrite ? `readme:${connectionId}:${bucket}:${prefix}` : null,
+    key: bucket && canEdit ? `readme:${connectionId}:${bucket}:${prefix}` : null,
     load: () => {
       // キャッシュ（最大 6 時間前）の本文から編集を始めると、その間にほかの人が保存した
       // 更新を、保存で黙って上書きしてしまう。編集の元は必ずサーバーから取り直す。
@@ -45,69 +63,95 @@ export default function ReadmeEditPage({ connectionId }: Props) {
       return api.readme({ connectionId, bucket, prefix })
     },
   })
+  const version = useQuery({
+    key: bucket && canEdit && versionId !== null && versionIdIsValid ? `readme-version:${connectionId}:${versionId}` : null,
+    load: () => api.readmeHistoryVersion(connectionId, versionId ?? 0),
+  })
 
   if (!bucket) {
     return <p className="state-message">{translate('readmeEditPage.noBucketSpecified')}</p>
   }
 
-  // 見出しの下に出す場所。bucket と prefix を / で繋ぐ。空 prefix は (root) と表記。
-  const readmeLocation = prefix
-    ? `${bucket} / ${prefix.replace(/\/$/, '')}`
-    : `${bucket} / (root)`
-  const title = translate('readmeEditPage.editReadme')
-  const description = <span className="mono">{readmeLocation}</span>
+  // 接続 › バケット › ディレクトリ…。最後が README のあるディレクトリで、押すとそこへ戻る。
+  const bucketHref = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/`
+  const segments = prefix.split('/').filter(Boolean)
+  const crumbs: Crumb[] = [
+    { label: connection.name, to: `/storage/${encodeURIComponent(connectionId)}/` },
+    { label: bucket, to: bucketHref },
+    ...segments.map((segment, index) => ({
+      label: segment, to: bucketHref + encPath(segments.slice(0, index + 1).join('/') + '/'),
+    })),
+  ]
+  const title = translate('common.editReadme')
+  // README のあるディレクトリの一覧。保存・取り消しのあとと、編集を始められないときに戻る先。
+  const directoryHref = bucketHref + encPath(prefix)
+  // 編集を始められないときの画面。理由だけだと戻る手段がパンくずしか無いので、一覧へ戻るボタンを添える。
+  const blocked = (reason: ReactNode) => (
+    <EditorBlockedPage title={title} crumbs={crumbs} directoryHref={directoryHref}>{reason}</EditorBlockedPage>
+  )
 
   // 導線は ReadmeView 側で隠しているが、URL を直に開かれた場合の受け皿。
   // 実際の遮断は API 側 (PUT が 403) が担う。
+  if (!canWriteReadme) return blocked(<PermissionRequiredNotice permission="readmes:write" />)
   if (!caps.readmeWrite) {
-    return (
-      <>
-        <EditorPageHeader title={title} description={description} />
-        <p className="state-message">{translate('readmeEditPage.readmeEditingIsDisabledForThisConnection')}</p>
-      </>
-    )
+    return blocked(<p className="state-message">{translate('readmeEditPage.readmeEditingIsDisabledForThisConnection')}</p>)
   }
   if (readme.error) {
-    return (
-      <>
-        <EditorPageHeader title={title} description={description} />
-        <ErrorNotice
-          message={loadFailedMessage({ subject: 'README', error: readme.error })}
-          retry={readme.reload}
-          retryLabel={translate('common.retry')}
-          detail={translate('common.editingIsDisabledUntilTheContentLoadsTo')}
-        />
-      </>
+    return blocked(
+      <ErrorNotice
+        message={loadFailedMessage({ subject: 'README', error: readme.error })}
+        retry={canRetryReadmeLoad(readme.error) ? readme.reload : undefined}
+        retryLabel={translate('common.retry')}
+        detail={translate('common.editingIsDisabledUntilTheContentLoadsTo')}
+      />,
+    )
+  }
+  // 読み込むバージョンが別の場所の README のものなら、ここで編集を始めない (取り違えて上書きしないため)。
+  const versionIsForAnotherReadme = version.value !== undefined
+    && (version.value.bucket !== bucket || version.value.prefix !== prefix)
+  if (!versionIdIsValid || versionIsForAnotherReadme) {
+    return blocked(<p className="notice error" role="alert">{translate('readmeEditPage.theVersionIsNotForThisReadme')}</p>)
+  }
+  if (version.error) {
+    return blocked(
+      <ErrorNotice
+        message={loadFailedMessage({ subject: translate('readmeEditPage.theVersion'), error: version.error })}
+        retry={canRetryReadmeLoad(version.error) ? version.reload : undefined}
+        retryLabel={translate('common.retry')}
+      />,
     )
   }
   const data = readme.value
-  if (!data) {
+  const loadedVersion = version.value
+  if (!data || (versionId !== null && !loadedVersion)) {
     return (
       <>
-        <EditorPageHeader title={title} description={description} />
+        <EditorPageHeader title={title} crumbs={crumbs} />
         <LoadingMessage label={translate('common.loading')} />
       </>
     )
   }
+  const savedBody = data.exists ? data.body : null
 
   const handleInsert = (entry: InsertableEntry) => {
+    const editor = editorRef.current
+    if (!editor) return
     // 表示テキスト: ディレクトリには末尾 / を付ける。
-    const display = entry.isDir ? `${entry.name}/` : entry.name
-    // mado 内 URL を組み立て。fullKey は S3 のフルキー (prefix 含む)。
-    const url = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/${encPath(entry.fullKey)}`
-    editorRef.current?.insertAtCursor(`[${display}](${url})`)
+    const link = markdownLink(entry.isDir ? `${entry.name}/` : entry.name, readmeRelativeHref(prefix, entry.fullKey))
+    editor.insertAtCursor(linkInsertionText(link, editor.isCursorAtLineStart()))
   }
 
-  const goBack = () => {
-    const back = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/${encPath(prefix)}`
-    navigate(back)
-  }
+  const goBack = () => navigate(directoryHref)
 
   return (
     <EditorShell
       title={title}
-      description={description}
-      initialBody={data.exists ? data.body : ''}
+      crumbs={crumbs}
+      savedBody={savedBody}
+      initialBody={loadedVersion?.body ?? savedBody ?? ''}
+      notice={loadedVersion && translate('readmeEditPage.loadedTheVersionSavedBy', {
+        value0: loadedVersion.editor, value1: fmtDateTime(loadedVersion.edited_at),
+      })}
       onSave={body =>
         api.putReadme({ connectionId, bucket, prefix, body }).then(() => undefined)
       }
@@ -132,5 +176,24 @@ export default function ReadmeEditPage({ connectionId }: Props) {
         />
       )}
     </EditorShell>
+  )
+}
+
+/** 編集を始められないときの画面。見出しと理由に、README のあるディレクトリの一覧へ戻るボタンを添える。 */
+function EditorBlockedPage({ title, crumbs, directoryHref, children }: {
+  title: string
+  crumbs: Crumb[]
+  directoryHref: string
+  children: ReactNode
+}) {
+  useLocale()
+  return (
+    <>
+      <EditorPageHeader title={title} crumbs={crumbs} />
+      {children}
+      <p>
+        <Link className="button" to={directoryHref}>{translate('readmeEditPage.backToList')}</Link>
+      </p>
+    </>
   )
 }

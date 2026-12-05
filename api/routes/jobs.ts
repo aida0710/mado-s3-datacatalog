@@ -1,8 +1,10 @@
 import type { Context, Hono } from 'hono'
 import type { JobStore } from '../lib/jobs.js'
 import type { ConnectionConfig } from '../storage.js'
-import { markAuditNoChange } from '../lib/audit-activity.js'
+import { describeAuditActivity, markAuditNoChange } from '../lib/audit-activity.js'
+import { storageLocationName } from '../lib/audit-targets.js'
 import { SCAN_KIND } from './storage-scan.js'
+import { PRICING_CATALOG_NAME, PRICING_REFRESH_KIND } from './pricing.js'
 import { getRequestPrincipal } from '../lib/rbac.js'
 import { coversAllConnections } from '../lib/access-token-authority.js'
 import { apiError } from '../lib/api-error.js'
@@ -16,12 +18,24 @@ export interface JobRoutesDeps {
   canAccessConnection: (c: Context, connectionId: string) => Promise<boolean>
   /** 走査の結果にはサブディレクトリ名が入るので、接続の「一覧」の権限が無効なら見せない。 */
   getConnectionConfig: (connectionId: string) => Promise<ConnectionConfig>
+  /** 監査の対象に出す接続の名前 (lib/audit-targets.ts の readConnectionName)。 */
+  readConnectionName: (connectionId: string) => Promise<string>
 }
 
 function connectionIdOf(job: { payload?: unknown }): string | null {
   if (!job.payload || typeof job.payload !== 'object') return null
   const connectionId = (job.payload as Record<string, unknown>).connectionId
   return typeof connectionId === 'string' ? connectionId : null
+}
+
+/** 中止したジョブの監査に残す対象の名前。走査は場所、単価の更新は料金表の名前。 */
+async function jobTargetName(job: { kind: string; payload?: unknown }, deps: JobRoutesDeps): Promise<string> {
+  if (job.kind === PRICING_REFRESH_KIND) return PRICING_CATALOG_NAME
+  const connectionId = connectionIdOf(job)
+  const payload = job.payload as { bucket?: unknown; prefix?: unknown } | undefined
+  if (job.kind !== SCAN_KIND || connectionId === null || typeof payload?.bucket !== 'string') return job.kind
+  const path = typeof payload.prefix === 'string' ? payload.prefix : ''
+  return storageLocationName({ connectionName: await deps.readConnectionName(connectionId), bucket: payload.bucket, path })
 }
 
 async function canReadJob(c: Context, job: { kind: string; payload?: unknown }, deps: JobRoutesDeps): Promise<boolean> {
@@ -46,11 +60,21 @@ export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
     const kind = c.req.query('kind')
     const dedupKey = c.req.query('dedupKey')
     if (!kind || !dedupKey) return c.json(apiError('invalid_request', 'kind and dedupKey are required'), 400)
-    // 実行中があればそれを返す。リロードした UI が走査中のジョブへ
-    // 再接続できるようにするため (完了済みだけだと見失う)。
-    const job = await deps.store.activeOrLatest(kind, dedupKey)
-    if (!job || !await canReadJob(c, job, deps)) return c.json(apiError('not_found', 'not found'), 404)
-    return c.json(job)
+    // 開き直した画面が、実行中のジョブへつなぎ直し、前回の成功の結果を出し、その後に失敗していれば理由を添えられるよう、
+    // 3 つを別々に返す。最後の成功は見積もり (storage-estimate.ts) と同じ latestDone で引き、画面の間で結果が食い違わないようにする。
+    // 失敗は最後に投入したジョブが失敗したときだけ返す。走査し直している間や、中止したあとは出さない
+    // (画面でも、走査を始めた時点で前の失敗の文を消す。開き直しても同じ表示にする)。
+    const [latest, latestDone] = await Promise.all([
+      deps.store.latestAny(kind, dedupKey),
+      deps.store.latestDone(kind, dedupKey),
+    ])
+    const active = latest?.status === 'queued' || latest?.status === 'running' ? latest : null
+    const latestFailure = latest?.status === 'error' ? latest : null
+    const found = [active, latestDone, latestFailure].filter(job => job !== null)
+    if (found.length === 0) return c.json(apiError('not_found', 'not found'), 404)
+    const readable = await Promise.all(found.map(job => canReadJob(c, job, deps)))
+    if (!readable.every(Boolean)) return c.json(apiError('not_found', 'not found'), 404)
+    return c.json({ active, latestDone, latestFailure })
   })
 
   app.get('/jobs/:id', async c => {
@@ -67,6 +91,7 @@ export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
     const job = await deps.store.get(id)
     if (!job || !await canReadJob(c, job, deps)) return c.json(apiError('not_found', 'not found'), 404)
     if (!await deps.store.cancel(id)) markAuditNoChange(c)
+    else describeAuditActivity(c, { target: { displayName: await jobTargetName(job, deps) } })
     return c.json({ ok: true })
   })
 }

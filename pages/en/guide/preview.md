@@ -1,20 +1,28 @@
 ---
-description: Check text, JSON, images, and video without downloading them. Changing the width and pinning.
+description: Check text, JSON, images, and video without downloading them. Move to the previous or next file, change the width, and pin previews.
 ---
 
 # View text, images, and video
 
 Click a file's row in Storage to open its preview. The preview's location is part of the URL, so sharing that URL opens the same file.
 
+## Move to the previous or next file and close with Escape
+
+Use **Previous file** and **Next file**, the up and down arrow buttons on the bar above the preview, to move to the neighboring file in the list. These moves do not add entries to the browser history.
+
+Press **Escape** to close the preview and return focus to the row you opened. When the screen is narrower than 900 px, opening a preview scrolls the page to it. Click **Back to list** to close the preview and return to that row.
+
 ## Read text and JSON
 
-Text and JSON appear in the panel on the right. Click **Copy content** to copy the displayed text to the clipboard.
+Text and JSON appear in the panel on the right. The number of lines is shown above the body. Use **Format** to choose a different highlighting format, and **Wrap lines** to wrap long lines. For Markdown files, **Render Markdown** shows the formatted text. Click **Copy content** to copy the displayed text to the clipboard.
 
 <Screenshot src="/screenshots/en/text-preview.png" alt="Preview showing the contents of metadata.json on the right" caption="You can read metadata and config files while keeping the file list in view." />
 
+For large text files, mado loads only the beginning and shows "Showing only the first … of …." with the total size. The copy button then becomes **Copy the shown …** and copies only the part that is shown. Download the file when you need all of it. An empty file shows "This file is empty".
+
 ## Open images
 
-Images open in the same preview. To save the original file, use **Download**, the button with a down arrow on the bar above the preview.
+Images open in the same preview, together with their resolution and file size. Click an image to view it at actual size, and press **Escape** to close that view. To save the original file, use **Download**, the button with a down arrow on the bar above the preview.
 
 <Screenshot src="/screenshots/en/image-preview.png" alt="Image preview showing spectrogram.png" caption="An image file opened in the preview. You can save the original file with the download button on the bar above." />
 
@@ -30,6 +38,8 @@ Whether a video plays depends not only on its file extension but also on its vid
 
 On a wide screen, drag the left edge of the preview to change its width. The browser remembers the width. **Reset preview width**, the rotating arrow button on the bar above, resets it; it appears only after you change the width.
 
-Click **Pin** to keep the preview at the bottom of the screen. You can still see the pinned content after you open another file or move to another directory. For a tar file, you pin individual files inside it, not the whole archive.
+Click **Pin**, the pin button on the bar above, to keep the preview at the bottom of the screen. You can still see the pinned content after you open another file or move to another directory. Each card also shows the connection name, bucket, and folder. You can pin a tar archive itself, and its card shows the list of its contents. You can also pin individual files inside a tar from the screen where you open the entry.
 
 <Screenshot src="/screenshots/en/pinned-preview.png" alt="An image opened while JSON stays pinned at the bottom of the screen" caption="Keep the content you want to refer to and move on to another file." />
+
+Pins stay after a reload in the same tab. If you remove them all at once with **Unpin all**, you can bring them back with the **Undo** that appears.

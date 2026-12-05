@@ -1,16 +1,13 @@
-import { useEffect, useReducer, useState, type KeyboardEvent } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { z } from 'zod'
-import { classify } from '../lib/api/mime'
-import { usePlayerDeck } from '../lib/playerDeck'
-import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { TarPreview } from '../lib/api/types'
-import { fmtSize } from '../lib/format'
-import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
+import { ARCHIVE_ENTRY_ORDERS, arrangeArchiveEntries, type ArchiveEntryOrder } from '../lib/archiveEntries'
+import { fmtCount, fmtSize } from '../lib/format'
+import { ArchiveEntryTable } from './ArchiveEntryTable'
 import { TarEntryModal } from './TarEntryModal'
 import { CacheBanner } from './storage/CacheBanner'
-import { CopyMenu, type MenuItem } from './CopyMenu'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -23,11 +20,14 @@ type Entry = Resp['entries'][number]
 type OpenedEntry = { name: string; size?: number; type?: string }
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const
-const DEFAULT_PAGE_SIZE = 10
+// 10 件だと 60 件ほどの tar でも 7 ページになり、目当てのエントリを探すのにページ送りを繰り返す。
+const DEFAULT_PAGE_SIZE = 50
 
 interface Progress {
   entries: number
   bytes: number
+  // 圧縮の tar だけ、オブジェクト全体のバイト数が分かる (無圧縮はヘッダーだけを拾い読みするので分母にならない)。
+  totalBytes?: number
   requests: number
   mode: '' | 'range' | 'stream'
   startedAt: number
@@ -48,7 +48,7 @@ type Action =
   | { type: 'setPageSize'; size: number }
   | { type: 'setMode'; mode: 'range' | 'stream' }
   | { type: 'incEntry' }
-  | { type: 'progress'; bytes: number; requests?: number }
+  | { type: 'progress'; bytes: number; requests?: number; totalBytes?: number }
   | { type: 'tick'; elapsed: number }
   | { type: 'loadOk'; data: Resp }
   | { type: 'loadErr'; error: string }
@@ -100,6 +100,7 @@ function reducer(s: State, a: Action): State {
         progress: {
           ...s.progress,
           bytes: a.bytes,
+          totalBytes: a.totalBytes ?? s.progress.totalBytes,
           requests: a.requests ?? s.progress.requests,
         },
       }
@@ -125,10 +126,11 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
   onEntryChange?: (entryPath: string | null) => void
 }) {
   useLocale()
-  const deck = usePlayerDeck()
-  const { addPin } = usePinnedPreviews()
   // 行クリックで積んだエントリ。size を出すためだけの enrichment で、開閉の真実源ではない。
   const [clicked, setClicked] = useState<Entry | null>(null)
+  // 絞り込みと並べ替えは読み込んだページの中だけ。ページを送っても語と並び順は残す。
+  const [query, setQuery] = useState('')
+  const [order, setOrder] = useState<ArchiveEntryOrder>('archive')
   const [state, dispatch] = useReducer(reducer, undefined, makeInitial)
   const { data, offset, pageSize, error, loading, progress } = state
 
@@ -163,14 +165,15 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
 
     api.tarPreview({
       connectionId, bucket, key: k, limit: pageSize, offset,
-      onMode: (mode: 'range' | 'stream') => {
+      // 引数の型は api.tarPreview の TarPreviewCallbacks から決まる。ここで書き直すと、API が送る欄を足したときにずれる。
+      onMode: mode => {
         if (!cancelled) dispatch({ type: 'setMode', mode })
       },
       onEntry: () => {
         if (!cancelled) dispatch({ type: 'incEntry' })
       },
-      onProgress: ({ bytes, requests }: { bytes: number; requests?: number }) => {
-        if (!cancelled) dispatch({ type: 'progress', bytes, requests })
+      onProgress: ({ bytes, requests, totalBytes }) => {
+        if (!cancelled) dispatch({ type: 'progress', bytes, requests, totalBytes })
       },
     })
       .then(r => { if (!cancelled) dispatch({ type: 'loadOk', data: r }) })
@@ -212,23 +215,10 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
 
   if (error) return <p className="notice error">{localizeMessage(error)}</p>
   if (!data) {
-    const modeLabel =
-      progress.mode === 'range' ? translate('previewArchive.fetchingParts')
-      : progress.mode === 'stream' ? translate('previewArchive.decompressing')
-      : translate('previewArchive.connecting')
     return (
       <div className="preview-stack">
         {sizeSelect}
-        <p className="muted mono">
-          {modeLabel}…{' '}
-          {progress.entries}
-          {translate('previewArchive.items', { count: progress.entries })}
-          {fmtSize(progress.bytes)}
-          {progress.requests > 0 && translate('previewArchive.requests', { value0: progress.requests })}
-          {' · '}
-          {progress.elapsed.toFixed(1)}
-          {'s'}
-        </p>
+        <p className="muted mono">{loadingProgressText(progress)}</p>
       </div>
     )
   }
@@ -236,6 +226,9 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
   const start = data.offset + 1
   const end = data.offset + data.entries.length
   const page = Math.floor(data.offset / pageSize) + 1
+  // 続きが無いページまで来たら、ここまでの件数が全体の件数になる。
+  const totalEntries = !data.hasMore && !data.truncated ? end : null
+  const shownEntries = arrangeArchiveEntries(data.entries, { query, order })
 
   // 開いているエントリ。URL 駆動なら initialEntry が真実源なので、ブラウザの
   // 戻る/進むがそのままモーダルの開閉になる。size はページに載っていれば拾い、
@@ -257,84 +250,45 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
       {data.truncated && (
         <p className="notice">{translate('previewArchive.theByteLimitHasBeenReachedNoMore')}</p>
       )}
+      <div className="preview-toolbar">
+        <input
+          type="search"
+          className="preview-archive-filter"
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+          placeholder={translate('previewArchive.filterThisPage')}
+          aria-label={translate('previewArchive.filterThisPage')}
+        />
+        <label className="preview-select">
+          {translate('previewArchive.order')}<select
+            value={order}
+            onChange={event => setOrder(ARCHIVE_ENTRY_ORDERS.find(value => value === event.target.value) ?? 'archive')}
+          >
+            {ARCHIVE_ENTRY_ORDERS.map(value => (
+              <option key={value} value={value}>{orderLabel(value)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
       <div>
-        <div className="table-scroll">
-          <table className="preview-archive-table">
-            <thead>
-              <tr>
-                <th>{translate('entryTable.name')}</th>
-                <th className="numeric">{translate('entryTable.size')}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.entries.map(e => {
-                const items: MenuItem[] = [
-                  ...(classify(e.name) === 'audio' ? [{
-                    kind: 'action' as const,
-                    label: translate('common.addToPlayer'),
-                    onSelect: () => deck.addTrack({
-                      label: e.name,
-                      connectionId, bucket, key: k, entryPath: e.name,
-                    }),
-                  }] : []),
-                  // 種別で出し分けない (EntryTable と同じ理由)。
-                  {
-                    kind: 'action' as const,
-                    label: translate('common.pin'),
-                    onSelect: () => addPin({ connectionId, bucket, key: k, entryPath: e.name }),
-                  },
-                  {
-                    kind: 'download',
-                    label: translate('previewArchive.downloadThisEntry'),
-                    href: api.tarEntryUrl({ connectionId, bucket, key: k, entry: e.name }),
-                    filename: e.name.split('/').pop() ?? e.name,
-                  },
-                  // 人に送る用 (このエントリを開いた状態で復元される) と、
-                  // curl / VLC / <audio src> にそのまま食わせる生データ用。
-                  // どちらもクリップボードに載せるので絶対 URL にする。
-                  {
-                    kind: 'copy',
-                    label: translate('common.copyWebUrl'),
-                    value: absoluteUrl(tarEntryWebUrl({ connectionId, bucket, tarKey: k, entryPath: e.name })),
-                  },
-                  {
-                    kind: 'copy',
-                    label: translate('common.copyRawDataUrl'),
-                    value: absoluteUrl(api.tarEntryUrl({ connectionId, bucket, key: k, entry: e.name })),
-                  },
-                ]
-                return (
-                  <tr
-                    key={e.name}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => openEntry(e)}
-                    onKeyDown={(ev: KeyboardEvent<HTMLTableRowElement>) => {
-                      if (ev.key === 'Enter' || ev.key === ' ') {
-                        ev.preventDefault()
-                        openEntry(e)
-                      }
-                    }}
-                  >
-                    <td className="preview-archive-name mono">{e.name}</td>
-                    <td className="numeric nowrap muted">{fmtSize(e.size)}</td>
-                    <td className="preview-archive-actions">
-                      <CopyMenu items={items} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        {shownEntries.length === 0 && query.trim() !== ''
+          ? <p className="muted">{translate('previewArchive.noEntriesMatchOnThisPage', { value0: query.trim() })}</p>
+          : (
+            <ArchiveEntryTable
+              connectionId={connectionId}
+              bucket={bucket}
+              archiveKey={k}
+              entries={shownEntries}
+              onOpen={openEntry}
+            />
+          )}
         <div className="table-footer">
           <span className="mono">
-            {translate('previewArchive.entriesOnPage', {
-              value0: data.entries.length > 0 ? `${start}-${end}` : translate('common.noEntries'),
-              value1: page,
-            })}
-            {data.hasMore || data.truncated ? '+' : ''}
+            {data.entries.length === 0
+              ? translate('common.noEntries')
+              : totalEntries != null
+                ? translate('previewArchive.entriesOfTotal', { value0: `${start}-${end}`, value1: fmtCount(totalEntries) })
+                : translate('previewArchive.entriesOnPageWithMore', { value0: `${start}-${end}`, value1: page })}
           </span>
           {/* 一覧のページャ (storage/Pager.tsx) と同じく、前後はアイコンのボタン。 */}
           <span>
@@ -352,7 +306,7 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
               type="button"
               className="icon-button"
               onClick={() => dispatch({ type: 'pageNext' })}
-              disabled={data.truncated || loading || data.entries.length === 0}
+              disabled={!data.hasMore || data.truncated || loading}
               aria-label={translate('common.nextPage')}
               title={translate('common.nextPage')}
             >
@@ -372,4 +326,32 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
       )}
     </div>
   )
+}
+
+// 読み込み中の 1 行。圧縮の tar は全体のバイト数を分母にして、あとどれくらいかを出す。
+function loadingProgressText(progress: Progress): string {
+  const modeLabel =
+    progress.mode === 'range' ? translate('previewArchive.fetchingParts')
+    : progress.mode === 'stream' ? translate('previewArchive.decompressing')
+    : translate('previewArchive.connecting')
+  const bytes = progress.totalBytes
+    ? translate('previewArchive.bytesOfTotal', {
+      value0: fmtSize(progress.bytes),
+      value1: fmtSize(progress.totalBytes),
+      value2: Math.min(100, Math.floor(progress.bytes / progress.totalBytes * 100)),
+    })
+    : fmtSize(progress.bytes)
+  return [
+    `${modeLabel}…`,
+    translate('previewArchive.entriesRead', { value0: progress.entries }),
+    bytes,
+    ...(progress.requests > 0 ? [translate('previewArchive.requests', { value0: progress.requests })] : []),
+    `${progress.elapsed.toFixed(1)}s`,
+  ].join(' · ')
+}
+
+function orderLabel(order: ArchiveEntryOrder): string {
+  if (order === 'name') return translate('previewArchive.orderByName')
+  if (order === 'size') return translate('previewArchive.orderBySize')
+  return translate('previewArchive.orderInArchive')
 }

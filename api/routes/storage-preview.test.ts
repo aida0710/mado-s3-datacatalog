@@ -2,7 +2,7 @@ import { GetObjectCommand, HeadObjectCommand, NoSuchKey, S3Client } from '@aws-s
 import { mockClient } from 'aws-sdk-client-mock'
 import { Readable } from 'node:stream'
 import { Hono } from 'hono'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createReadStream, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { dirname, resolve } from 'node:path'
@@ -45,6 +45,7 @@ beforeEach(() => {
   app = createPreviewApp(100 * 1024 * 1024)
   entryApp = createPreviewApp(ENTRY_MAX)
 })
+afterEach(() => vi.restoreAllMocks())
 
 describe('GET /storage/:connectionId/preview/text', () => {
   it('先頭 MDC_PREVIEW_TEXT_LIMIT バイトを text/plain で返す', async () => {
@@ -65,13 +66,90 @@ describe('GET /storage/:connectionId/preview/text', () => {
     expect(res.status).toBe(400)
   })
 
-  it('storage が NoSuchKey なら 404', async () => {
+  it('上限より長いときは、打ち切ったことと全体のバイト数をヘッダーで知らせる', async () => {
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(Buffer.from('hello world!! more content')) as never,
+      ContentLength: 26,
+    })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(await res.text()).toBe('hello wo')
+    expect(res.headers.get('x-preview-truncated')).toBe('1')
+    expect(res.headers.get('x-preview-total-bytes')).toBe('26')
+  })
+
+  it('ちょうど上限の長さなら打ち切りのヘッダーは付けない', async () => {
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(Buffer.from('12345678')) as never,
+      ContentLength: 8,
+    })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(await res.text()).toBe('12345678')
+    expect(res.headers.get('x-preview-truncated')).toBeNull()
+    expect(res.headers.get('x-preview-total-bytes')).toBe('8')
+  })
+
+  it('ContentLength が無くても、上限を超えたことは読んだバイト数で分かる', async () => {
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(Buffer.from('hello world!! more content')) as never,
+    })
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(res.headers.get('x-preview-truncated')).toBe('1')
+    expect(res.headers.get('x-preview-total-bytes')).toBeNull()
+  })
+
+  it('storage が NoSuchKey なら、無いオブジェクトの場所を文に入れて 404', async () => {
     storageMock.on(GetObjectCommand).rejects(
       new NoSuchKey({ message: 'no', $metadata: {} })
     )
-    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=missing.txt`)
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=example-bucket&key=samples/missing.txt`)
     expect(res.status).toBe(404)
-    expect(await res.json()).toEqual({ error: 'not found', code: 'not_found' })
+    expect(await res.json()).toEqual({ error: 'object not found: s3://example-bucket/samples/missing.txt', code: 'not_found' })
+  })
+
+  it('バケット名になりえない文字列 (URL など) は S3 に送らず、理由を書いた 400 を返す', async () => {
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=${encodeURIComponent('http:')}&key=a.txt`)
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: 'invalid_request', error: expect.stringContaining('invalid bucket name "http:"') })
+    expect(storageMock.calls()).toHaveLength(0)
+  })
+
+  it('鍵が断られた (403) なら、一覧や README と同じ storage_access_denied で 502', async () => {
+    storageMock.on(GetObjectCommand).rejects(
+      Object.assign(new Error('Access Denied'), { name: 'AccessDenied', $metadata: { httpStatusCode: 403 } }),
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ code: 'storage_access_denied', error: expect.stringContaining('AccessDenied') })
+  })
+
+  it('バケットが無ければ、オブジェクトが無いのと分けて bucket_not_found で 404', async () => {
+    storageMock.on(GetObjectCommand).rejects(
+      Object.assign(new Error('The specified bucket does not exist'), { name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } }),
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=missing-bucket&key=a.txt`)
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'bucket not found', code: 'bucket_not_found' })
+  })
+
+  it('ストレージが止まっていれば storage_unavailable で 502', async () => {
+    storageMock.on(GetObjectCommand).rejects(
+      Object.assign(new Error('Service Unavailable'), { name: 'ServiceUnavailable', $metadata: { httpStatusCode: 503 } }),
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ error: 'storage service error', code: 'storage_unavailable' })
+  })
+
+  // 500 の internal_error だと、mado の不具合に見える。
+  it('ストレージにつながらなければ、500 ではなく storage_unavailable で 502 にし、理由を書く', async () => {
+    storageMock.on(GetObjectCommand).rejects(
+      Object.assign(new Error('connect ECONNREFUSED 192.0.2.10:9000'), { code: 'ECONNREFUSED', $metadata: { attempts: 1, totalRetryDelay: 0 } }),
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ error: 'could not connect to the endpoint (ECONNREFUSED)', code: 'storage_unavailable' })
   })
 })
 
@@ -175,6 +253,7 @@ describe('GET /storage/:connectionId/preview/image', () => {
     )
     const res = await app.request(`/storage/${TEST_CONN_ID}/preview/image?bucket=b&key=missing.jpg`)
     expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'object not found: s3://b/missing.jpg', code: 'not_found' })
   })
 })
 
@@ -244,6 +323,7 @@ describe('GET /storage/:connectionId/preview/audio', () => {
     )
     const res = await app.request(`/storage/${TEST_CONN_ID}/preview/audio?bucket=b&key=missing.mp3`)
     expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'object not found: s3://b/missing.mp3', code: 'not_found' })
   })
 })
 
@@ -297,7 +377,8 @@ interface NdjsonDoneLine {
   done: { truncated: boolean; hasMore: boolean; offset: number; limit: number }
 }
 interface NdjsonErrorLine { error: string; code: string }
-type NdjsonLine = NdjsonEntryLine | NdjsonDoneLine | NdjsonErrorLine
+interface NdjsonProgressLine { progress: { bytes: number; requests?: number; totalBytes?: number } }
+type NdjsonLine = NdjsonEntryLine | NdjsonDoneLine | NdjsonErrorLine | NdjsonProgressLine
 
 async function readNdjson(res: Response): Promise<NdjsonLine[]> {
   const text = await res.text()
@@ -438,7 +519,41 @@ describe('GET /storage/:connectionId/preview/tar', () => {
     expect(res.status).toBe(200)
     const lines = await readNdjson(res)
     const errLine = lines.find((l): l is NdjsonErrorLine => 'error' in l)
-    expect(errLine).toEqual({ error: 'not found', code: 'not_found' })
+    expect(errLine).toEqual({ error: 'object not found: s3://b/foo.tar.gz', code: 'not_found' })
+  })
+
+  it('鍵が断られたら、一覧と同じ storage_access_denied の {error} 行を出す', async () => {
+    storageMock.on(GetObjectCommand).rejects(
+      Object.assign(new Error('Access Denied'), { name: 'AccessDenied', $metadata: { httpStatusCode: 403 } }),
+    )
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/tar?bucket=b&key=foo.tar.gz`)
+    const errLine = (await readNdjson(res)).find((l): l is NdjsonErrorLine => 'error' in l)
+    expect(errLine).toMatchObject({ code: 'storage_access_denied', error: expect.stringContaining('AccessDenied') })
+  })
+
+  it('無圧縮の tar が無いときも、無いオブジェクトの場所を {error} 行で出す', async () => {
+    storageMock.on(HeadObjectCommand).rejects(
+      Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } }),
+    )
+    const res = await app.request(
+      `/storage/${TEST_CONN_ID}/preview/tar?bucket=example-bucket&key=samples/missing.tar`,
+    )
+    const errLine = (await readNdjson(res)).find((l): l is NdjsonErrorLine => 'error' in l)
+    expect(errLine).toEqual({ error: 'object not found: s3://example-bucket/samples/missing.tar', code: 'not_found' })
+  })
+
+  it('圧縮の tar では、進み具合の行にオブジェクト全体のバイト数を添える', async () => {
+    const archive = readFileSync(fixture('sample.tar.gz'))
+    storageMock.on(GetObjectCommand).resolves({
+      Body: Readable.from(archive) as never,
+      ContentLength: archive.length,
+    })
+    const res = await app.request(
+      `/storage/${TEST_CONN_ID}/preview/tar?bucket=b&key=foo/sample.tar.gz`,
+    )
+    const progress = (await readNdjson(res)).flatMap(l => ('progress' in l ? [l.progress] : []))
+    expect(progress[0]).toEqual({ bytes: 0, totalBytes: archive.length })
+    expect(progress.at(-1)).toEqual({ bytes: archive.length, totalBytes: archive.length })
   })
 
   it('クライアントが reader.cancel() した後も S3 ストリームにデータが流れてプロセスが落ちない (stream mode)', async () => {
@@ -523,10 +638,20 @@ describe('GET /storage/:connectionId/preview/tar-entry', () => {
     expect(res.status).toBe(400)
   })
 
-  it('存在しないエントリは 404', async () => {
+  it('存在しないエントリは 404 で、どのアーカイブの中を探したかを文に入れる', async () => {
     serveTar(await packOneEntryTar('present.txt', 10))
     const res = await entryApp.request(entryUrl('missing.txt'))
     expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'entry not found: missing.txt in s3://b/a.tar', code: 'not_found', entry: 'missing.txt' })
+  })
+
+  it('アーカイブそのものが無ければ、無いオブジェクトの場所を 404 の文に入れる', async () => {
+    storageMock.on(HeadObjectCommand).rejects(
+      Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } }),
+    )
+    const res = await entryApp.request(entryUrl('present.txt'))
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'object not found: s3://b/a.tar', code: 'not_found' })
   })
 
   it('上限内なら 200 で本体を返し、拡張子から Content-Type を決める', async () => {
@@ -579,6 +704,16 @@ describe('GET /storage/:connectionId/preview/tar-entry', () => {
     const res = await entryApp.request(entryUrl('huge.bin', '&maxBytes=64'))
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Preview-Truncated')).toBe('1')
+    expect(res.headers.get('X-Preview-Total-Bytes')).toBe(String(ENTRY_MAX + 1))
+    expect((await res.arrayBuffer()).byteLength).toBe(64)
+  })
+
+  it('圧縮 tar の先頭だけを返すときも、エントリ全体の大きさをヘッダで知らせる', async () => {
+    serveTar(gzipSync(await packOneEntryTar('huge.bin', ENTRY_MAX + 1)))
+    const res = await entryApp.request(entryUrl('huge.bin', '&maxBytes=64').replace('key=a.tar', 'key=a.tar.gz'))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('X-Preview-Truncated')).toBe('1')
+    expect(res.headers.get('X-Preview-Total-Bytes')).toBe(String(ENTRY_MAX + 1))
     expect((await res.arrayBuffer()).byteLength).toBe(64)
   })
 
@@ -587,6 +722,7 @@ describe('GET /storage/:connectionId/preview/tar-entry', () => {
     const res = await entryApp.request(entryUrl('small.bin', '&maxBytes=1000'))
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Preview-Truncated')).toBeNull()
+    expect(res.headers.get('X-Preview-Total-Bytes')).toBe('32')
     expect((await res.arrayBuffer()).byteLength).toBe(32)
   })
 

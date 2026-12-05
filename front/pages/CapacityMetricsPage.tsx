@@ -1,35 +1,51 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
-import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob } from '../lib/api/types'
-import { useAuth } from '../lib/auth-context'
+import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
-import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTimeWithSeconds } from '../lib/format'
+import { useHasPermission } from '../lib/useHasPermission'
+import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
+import { ALL_TIME_DAYS } from '../lib/capacityChart'
 import { ViewBreadcrumb } from '../components/ViewBreadcrumb'
 import { BucketPrefixCapacity } from '../components/storage/BucketPrefixCapacity'
+import { ConnectionSettingsLink } from '../components/storage/ConnectionSettingsLink'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 const CapacityHistoryChart = lazy(() => import('../components/storage/CapacityHistoryChart'))
-const DAYS = [7, 30, 90, 400] as const
+const DAYS = [7, 30, 90, ALL_TIME_DAYS] as const
+
+type CapacityTracking = CapacityOverview['tracking']
+
+/** この接続で容量を計測できない理由。計測できれば null。メトリクス集計は配下の走査を使うので、走査の許可を先に見る。 */
+function measuringNotAllowedReason(connection: Pick<Connection, 'scanEnabled' | 'capacityMetricsEnabled'>): string | null {
+  if (!connection.scanEnabled) return translate('common.directoryScansAreNotAllowed')
+  if (connection.capacityMetricsEnabled === false) return translate('capacityMetricsPage.capacityScansAreNotAllowed')
+  return null
+}
 
 export default function CapacityMetricsPage({ connectionId }: { connectionId: string }) {
   useLocale()
   const [params, setParams] = useSearchParams()
   const parsedDays = Number(params.get('days'))
   const days = DAYS.includes(parsedDays as typeof DAYS[number]) ? parsedDays : 90
+  // バケットの直下の「容量メトリクスを見る」から来たときのバケット。そのカードへ移って枠で示す。
+  const focusedBucket = params.get('bucket')
   const [overview, setOverview] = useState<CapacityOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  /** 「今すぐ全バケットを計測」で始めた計測のバケット数。終わったかどうかは scan.jobs から読む。 */
+  const [startedScan, setStartedScan] = useState<{ bucketCount: number } | null>(null)
   const [clock, setClock] = useState(() => Date.now())
-  const auth = useAuth()
   const connection = useConnection()
-  const canManage = auth.user?.permissions.includes('connections:manage') ?? false
+  const canManageConnections = useHasPermission('connections:manage')
+  // 「今すぐ全バケットを計測」の API (POST /storage/:id/capacity/scan) が求める権限。
+  const canMeasureCapacity = useHasPermission('capacity:operate')
+  const measuringNotAllowed = measuringNotAllowedReason(connection)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -87,19 +103,21 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
     setParams(previous => {
       const next = new URLSearchParams(previous)
       next.set('view', 'capacity')
+      // 期間を替えても、見に来たバケットは同じなので bucket は残す。
       next.set('days', String(value))
-      next.delete('bucket')
       return next
     })
   }
 
   const scanAll = async () => {
     setScanning(true)
-    setNotice(null)
+    setStartedScan(null)
     try {
       const result = await api.startCapacityScan(connectionId)
-      setNotice(translate('capacityMetricsPage.startedMeasuringBucketsResultsAppearAsEachMeasurement', { value0: fmtCount(result.jobs.length) }))
-      setOverview(await api.capacityOverview(connectionId, days))
+      // 計測中のジョブを含む一覧と一緒に出す。先に出すと、古い一覧では計測が終わったように見える。
+      const nextOverview = await api.capacityOverview(connectionId, days)
+      setStartedScan({ bucketCount: result.jobs.length })
+      setOverview(nextOverview)
       setClock(Date.now())
       setError(null)
     } catch (cause) {
@@ -130,7 +148,11 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
 
       {overview && (
         <dl className="capacity-summary">
-          <Metric label={translate('capacityMetricsPage.totalBucketCapacity')} value={measuredCount ? fmtSize(totalBytes) : '—'} />
+          <Metric
+            label={translate('capacityMetricsPage.totalBucketCapacity')}
+            value={measuredCount ? fmtSize(totalBytes) : '—'}
+            limit={measuredCount && overview.capacityBytes !== null ? { usedBytes: totalBytes, capacityBytes: overview.capacityBytes } : undefined}
+          />
           <Metric label={translate('capacityMetricsPage.totalBucketObjectCount')} value={measuredCount ? fmtCount(totalObjects) : '—'} />
           <Metric label={translate('capacityMetricsPage.measurementCoverage')} value={translate('capacityMetricsPage.buckets', { value0: fmtCount(measuredCount), value1: fmtCount(bucketCount) })} />
         </dl>
@@ -142,24 +164,26 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         <div className="capacity-period" role="group" aria-label={translate('capacityMetricsPage.timeRange')}>
           {DAYS.map(value => (
             <button key={value} type="button" className="button small" aria-pressed={days === value} onClick={() => updateDays(value)}>
-              {value === 400 ? translate('capacityMetricsPage.allTime') : translate('capacityMetricsPage.days', { value0: value })}
+              {value === ALL_TIME_DAYS ? translate('capacityMetricsPage.allTime') : translate('capacityMetricsPage.days', { value0: value })}
             </button>
           ))}
         </div>
         <div className="capacity-toolbar-end">
-          {overview && (
+          {/* 一覧を取れないとき (鍵の誤りなど) こそ直す場所が要るので、接続設定へのリンクは失敗しても出す。 */}
+          {(overview || canManageConnections) && (
             <p className="muted">
-              {overview.tracking.enabled
-                ? translate('capacityMetricsPage.measureAllBucketsEveryHours', { value0: Math.round(overview.tracking.intervalSeconds / 3600) })
-                : translate('capacityMetricsPage.periodicMeasurementsStopped')}
-              {canManage && <> · <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link></>}
+              {overview && trackingScheduleText(overview.tracking)}
+              {overview && canManageConnections && ' · '}
+              {canManageConnections && <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link>}
             </p>
           )}
-          {canManage && (
+          {canMeasureCapacity && (
             <button
               type="button"
               className="button small"
-              disabled={scanning || scanActive || !connection.scanEnabled || connection.capacityMetricsEnabled === false}
+              // 一覧を取れていなければ、押しても計測するバケットが無い (計測も一覧から始める)。
+              disabled={!overview || overview.bucketListError !== null || scanning || scanActive || measuringNotAllowed !== null}
+              title={measuringNotAllowed ?? undefined}
               onClick={() => void scanAll()}
             >
               {scanning ? translate('capacityMetricsPage.starting') : scanActive ? translate('capacityMetricsPage.measuring') : translate('capacityMetricsPage.measureAllBucketsNow')}
@@ -178,10 +202,27 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         </div>
       </div>
 
-      {notice && <p className="notice">{localizeMessage(notice)}</p>}
+      {/* 計測できない理由を書かないと、今すぐ計測が灰色なだけで、カードも「2回計測すると…」のまま待たされる。 */}
+      {measuringNotAllowed && (
+        <p className="notice">
+          <span>{measuringNotAllowed}</span>
+          <ConnectionSettingsLink connectionId={connectionId} />
+        </p>
+      )}
+      {overview?.bucketListError && <BucketListFailure message={overview.bucketListError} />}
+      {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
+      {startedScan && (scanActive ? (
+        <p className="notice">
+          {translate('capacityMetricsPage.startedMeasuringBucketsResultsAppearAsEachMeasurement', { value0: fmtCount(startedScan.bucketCount) })}</p>
+      ) : (
+        <p className="notice success">{translate('capacityMetricsPage.measurementFinished')}</p>
+      ))}
       {error && <p className="notice error">{localizeMessage(error)}</p>}
       {loading && !overview && <p className="state-message">{translate('common.loading')}</p>}
-      {!loading && overview?.buckets.length === 0 && <p className="state-message">{translate('common.noBucketsFound')}</p>}
+      {/* 一覧を取れなかったときは、バケットが無いのか分からない。 */}
+      {!loading && overview?.buckets.length === 0 && overview.bucketListError === null && (
+        <p className="state-message">{translate('common.noBucketsFound')}</p>
+      )}
 
       {overview && (
         <div className="capacity-buckets" aria-busy={loading}>
@@ -191,13 +232,49 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
               connectionId={connectionId}
               history={bucket}
               days={days}
-              intervalSeconds={overview.tracking.intervalSeconds}
               scanJob={activeByBucket.get(bucket.bucket)}
+              focused={bucket.bucket === focusedBucket}
+              measuringNotAllowed={measuringNotAllowed}
             />
           ))}
         </div>
       )}
     </section>
+  )
+}
+
+/** 定期計測の予定。2 回目の計測 (グラフが出る) をいつまで待てばよいかが分かるよう、次回と前回の時刻を添える。 */
+function trackingScheduleText(tracking: CapacityTracking): string {
+  if (!tracking.enabled) return translate('capacityMetricsPage.periodicMeasurementsStopped')
+  const parts = [translate('capacityMetricsPage.measureAllBucketsEveryHours', { value0: Math.round(tracking.intervalSeconds / 3600) })]
+  if (tracking.nextRunAt) parts.push(translate('capacityMetricsPage.nextRun', { value0: fmtDateTime(tracking.nextRunAt) }))
+  if (tracking.lastAttemptAt) parts.push(translate('capacityMetricsPage.lastAttempt', { value0: fmtDateTime(tracking.lastAttemptAt) }))
+  return parts.join(' · ')
+}
+
+/** ストレージからバケットの一覧を取れなかったこと。出しているのは計測済みの値だと添え、理由は API の文をそのまま出す。 */
+function BucketListFailure({ message }: { message: string }) {
+  useLocale()
+  return (
+    <p className="notice error">
+      <span>
+        {translate('capacityMetricsPage.bucketListFailedShowingMeasuredValues')}
+        <span className="notice-detail">{localizeMessage(message)}</span>
+      </span>
+    </p>
+  )
+}
+
+/** 定期計測が失敗し続けていること。理由は API の文をそのまま出す。 */
+function TrackingFailure({ tracking }: { tracking: CapacityTracking }) {
+  useLocale()
+  return (
+    <p className="notice error">
+      <span>
+        {translate('capacityMetricsPage.scheduledMeasurementFailing', { value0: fmtCount(tracking.consecutiveFailures) })}
+        {tracking.lastError && <span className="notice-detail">{localizeMessage(tracking.lastError)}</span>}
+      </span>
+    </p>
   )
 }
 
@@ -250,18 +327,25 @@ function ScanActivity({ jobs, now }: { jobs: CapacityScanJob[]; now: number }) {
   )
 }
 
-function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob }: {
+function BucketMetrics({ connectionId, history, days, scanJob, focused, measuringNotAllowed }: {
   connectionId: string
   history: CapacityBucketHistory
   days: number
-  intervalSeconds: number
   scanJob?: CapacityScanJob
+  /** URL の bucket で指されたカード。開いたときに 1 度だけそこまで移る。 */
+  focused: boolean
+  /** この接続で計測できない理由。グラフが無いときに「2回計測すると…」の代わりに出す。 */
+  measuringNotAllowed: string | null
 }) {
   useLocale()
+  const article = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focused) article.current?.scrollIntoView?.({ block: 'start' })
+  }, [focused])
   const latest = history.points.at(-1)
   const previous = history.points.at(-2)
   return (
-    <article className="capacity-bucket">
+    <article ref={article} className={focused ? 'capacity-bucket focused' : 'capacity-bucket'} aria-current={focused || undefined}>
       <div className="capacity-bucket-heading">
         <h3 title={history.bucket}>{history.bucket}</h3>
         <div className="capacity-bucket-actions">
@@ -279,19 +363,14 @@ function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob }
         <CompactMetric label={translate('capacityMetricsPage.currentCapacity')} value={latest ? fmtSize(latest.totalBytes) : '—'} />
         <CompactMetric label={translate('common.changeSincePrevious')} value={latest && previous ? fmtCapacityDelta({ current: latest.totalBytes, previous: previous.totalBytes }) : '—'} />
         <CompactMetric label={translate('common.objectCount')} value={latest ? fmtCount(latest.objectCount) : '—'} />
-        <CompactMetric label={translate('capacityMetricsPage.lastRetrieved')} value={latest ? fmtDateTimeWithSeconds(latest.collectedAt) : '—'} />
+        <CompactMetric label={translate('capacityMetricsPage.lastRetrieved')} value={latest ? fmtDateTime(latest.collectedAt) : '—'} />
       </dl>
       {history.lastError && !scanJob && <p className="notice error">{localizeMessage(history.lastError)}</p>}
       <div className="capacity-chart">
-        {history.points.length >= 2 ? (
-          <Suspense fallback={<p className="capacity-chart-placeholder">{translate('common.loadingGraph')}</p>}>
-            <CapacityHistoryChart points={history.points} intervalSeconds={intervalSeconds} capacityBytes={null} label={history.bucket} />
-          </Suspense>
-        ) : (
-          <p className="capacity-chart-empty">{translate('common.aGraphIsAvailableAfterTwoMeasurements')}</p>
-        )}
+        <BucketChart history={history} days={days} measuringNotAllowed={measuringNotAllowed} />
       </div>
-      {latest && (
+      {/* 空のバケットには直下のディレクトリも無いので、内訳の欄ごと出さない。 */}
+      {latest && latest.objectCount > 0 && (
         <BucketPrefixCapacity
           connectionId={connectionId}
           bucket={history.bucket}
@@ -299,20 +378,55 @@ function BucketMetrics({ connectionId, history, days, intervalSeconds, scanJob }
           bucketObjectCount={latest.objectCount}
           prefixes={history.prefixes}
           days={days}
-          intervalSeconds={intervalSeconds}
         />
       )}
     </article>
   )
 }
 
-/** 見出しの下の合計。数字は h2 程度の大きさで出す。 */
-function Metric({ label, value }: { label: string; value: string }) {
+/** バケットの容量推移。ずっと空のバケットは 0 の線だけのグラフになるので、代わりに空だと書く。 */
+function BucketChart({ history, days, measuringNotAllowed }: {
+  history: CapacityBucketHistory
+  days: number
+  measuringNotAllowed: string | null
+}) {
   useLocale()
+  if (history.points.length > 0 && history.points.every(point => point.objectCount === 0)) {
+    return <p className="capacity-chart-empty">{translate('capacityMetricsPage.emptyBucket')}</p>
+  }
+  // 計測できない接続で「2回計測すると…」と書くと、待てば出るように読める。
+  if (history.points.length < 2) {
+    return <p className="capacity-chart-empty">{measuringNotAllowed ?? translate('common.aGraphIsAvailableAfterTwoMeasurements')}</p>
+  }
+  return (
+    <Suspense fallback={<p className="capacity-chart-placeholder">{translate('common.loadingGraph')}</p>}>
+      <CapacityHistoryChart points={history.points} days={days} label={history.bucket} />
+    </Suspense>
+  )
+}
+
+/** 見出しの下の合計。数字は h2 程度の大きさで出す。接続に容量の上限があれば、上限と使用率を添える。 */
+function Metric({ label, value, limit }: {
+  label: string
+  value: string
+  limit?: { usedBytes: number; capacityBytes: number }
+}) {
+  useLocale()
+  const overLimit = limit !== undefined && limit.usedBytes > limit.capacityBytes
   return (
     <div>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd className={overLimit ? 'capacity-over-limit' : undefined}>
+        {value}
+        {limit && (
+          <small className="capacity-limit">
+            {translate('capacityMetricsPage.ofCapacityLimit', {
+              value0: fmtSize(limit.capacityBytes),
+              value1: Math.round((limit.usedBytes / limit.capacityBytes) * 100),
+            })}
+          </small>
+        )}
+      </dd>
     </div>
   )
 }

@@ -56,7 +56,7 @@ describe('createJobRunner', () => {
     const { store, calls } = fakeStore({ id: 1, kind: 'unknown.kind', payload: {} })
     const runner = createJobRunner({ store, handlers: {} })
     await runner.runOnce()
-    expect(calls.fail[0][1]).toContain('unknown.kind')
+    expect(calls.fail[0][1]).toBe('unknown job kind: unknown.kind')
   })
 
   // ハンドラは呼び放題でよく、間引きは基盤側で行う。
