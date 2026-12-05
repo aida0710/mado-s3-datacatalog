@@ -25,13 +25,17 @@ interface Props {
   totalBytes: number | null
   /** 帯の右端に足す操作 (tar のエントリのピン留めなど)。 */
   actions?: ReactNode
+  /** 幅の狭い所 (ピンのカード) で、帯を 1 行に収めるよう「表示形式」の文字を読み上げだけに残す。 */
+  formatLabelHidden?: boolean
 }
 
 /**
  * 読み込んだテキストのプレビュー。ドロワーと tar のエントリのモーダルで同じ作りにする。
  * 帯の左に行数・表示形式・折り返し、右にコピーと呼び出し側の操作を置き、その下に本文を出す。
+ * 切り替えとコピーはアイコンだけのボタンにする。ラベルを並べると、ドロワーの既定の幅やピンのカードで
+ * 帯が 2〜3 行に折り返し、本文が下がるため。名前はツールチップ (title) と読み上げ (aria-label) で出す。
  */
-export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: Props) {
+export function TextPreviewBody({ name, text, truncated, totalBytes, actions, formatLabelHidden }: Props) {
   useLocale()
   if (text.length === 0) {
     return (
@@ -46,10 +50,10 @@ export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: 
       </>
     )
   }
-  return <LoadedText name={name} text={text} truncated={truncated} totalBytes={totalBytes} actions={actions} />
+  return <LoadedText name={name} text={text} truncated={truncated} totalBytes={totalBytes} actions={actions} formatLabelHidden={formatLabelHidden} />
 }
 
-function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: Props) {
+function LoadedText({ name, text: loadedText, truncated, totalBytes, actions, formatLabelHidden = false }: Props) {
   useLocale()
   // 同じ JSON は、開いた場所によらず同じ見え方にする。
   const text = useMemo(() => prettyPrintJson(name, loadedText), [name, loadedText])
@@ -65,22 +69,29 @@ function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: 
       <div className="preview-toolbar">
         <div className="preview-info">
           <span className="muted mono">{translate('textPreview.lines', { value0: countLines(text) })}</span>
-          <CodeFormatSelect code={code} />
+          <CodeFormatSelect code={code} labelHidden={formatLabelHidden} />
           {isMarkdown && (
-            <ToggleButton pressed={markdownPreview.on} onToggle={markdownPreview.toggle} icon={<Eye size={14} aria-hidden="true" />}>
-              {translate('textPreview.renderMarkdown')}
-            </ToggleButton>
+            <ToggleButton
+              pressed={markdownPreview.on}
+              onToggle={markdownPreview.toggle}
+              icon={<Eye size={16} aria-hidden="true" />}
+              label={translate('textPreview.renderMarkdown')}
+            />
           )}
           {!rendersMarkdown && (
-            <ToggleButton pressed={wrap.on} onToggle={wrap.toggle} icon={<WrapText size={14} aria-hidden="true" />}>
-              {translate('textPreview.wrapLines')}
-            </ToggleButton>
+            <ToggleButton
+              pressed={wrap.on}
+              onToggle={wrap.toggle}
+              icon={<WrapText size={16} aria-hidden="true" />}
+              label={translate('textPreview.wrapLines')}
+            />
           )}
         </div>
         <div className="preview-actions">
           <CopyButton
             value={text}
             label={truncated ? translate('textPreview.copyShownPart', { value0: shownSize }) : translate('previewText.copyContent')}
+            iconOnly
           />
           {actions}
         </div>
@@ -99,16 +110,16 @@ function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: 
   )
 }
 
-function ToggleButton({ pressed, onToggle, icon, children }: {
+/** オンとオフを切り替えるアイコンのボタン。オンの間は preview.css が --accent の色と淡い塗りで示す。 */
+function ToggleButton({ pressed, onToggle, icon, label }: {
   pressed: boolean
   onToggle: () => void
   icon: ReactNode
-  children: ReactNode
+  label: string
 }) {
   return (
-    <button type="button" className="button small" aria-pressed={pressed} onClick={onToggle}>
+    <button type="button" className="icon-button" aria-pressed={pressed} aria-label={label} title={label} onClick={onToggle}>
       {icon}
-      {children}
     </button>
   )
 }

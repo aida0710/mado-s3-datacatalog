@@ -7,6 +7,11 @@ import { clickTagInFilter, getTagFilterButton } from '../tests/tagFilterDropdown
 
 afterEach(() => vi.restoreAllMocks())
 
+/** 表の下のページャ。表の上 (取得時刻の帯) にも同じ名前の前へ・次へがあるので、下のほうに絞って押す。 */
+function bottomPager() {
+  return within(screen.getByRole('navigation', { name: 'ページ送り' }))
+}
+
 describe('StorageBrowser タグ', () => {
   it('一覧取得後にタグをバッチ取得してバッジ表示する', async () => {
     vi.spyOn(api, 'list').mockResolvedValue({
@@ -108,7 +113,7 @@ describe('StorageBrowser タグ', () => {
     )
     await screen.findByText('重要')
     await clickTagInFilter('重要')
-    fireEvent.click(screen.getByRole('button', { name: '次のページへ' }))
+    fireEvent.click(bottomPager().getByRole('button', { name: '次のページへ' }))
 
     expect(await screen.findByText('このページにはタグの絞り込みに一致する行がありません（1件を非表示）。')).toBeInTheDocument()
     expect(getTagFilterButton()).toHaveAccessibleName('タグで絞り込み(1)')

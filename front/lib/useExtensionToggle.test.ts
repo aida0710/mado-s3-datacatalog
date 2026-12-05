@@ -1,22 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { fileExtension, useExtensionToggle } from './useExtensionToggle'
+import { useExtensionToggle } from './useExtensionToggle'
 
 const STORAGE_KEY = 'test.toggle'
 
 afterEach(() => localStorage.clear())
-
-describe('fileExtension', () => {
-  it('パスの最後の名前から小文字の拡張子を取り出す', () => {
-    expect(fileExtension('logs/2026/Train.LOG')).toBe('log')
-    expect(fileExtension('archive.tar.gz')).toBe('gz')
-  })
-
-  it('拡張子が無い名前とドットで始まる名前は空文字にする', () => {
-    expect(fileExtension('etc/passwd')).toBe('')
-    expect(fileExtension('.gitignore')).toBe('')
-  })
-})
 
 describe('useExtensionToggle', () => {
   it('切り替えた値を拡張子ごとに覚え、同じ拡張子の別のファイルでも使う', () => {
@@ -29,6 +17,13 @@ describe('useExtensionToggle', () => {
     expect(sameExtension.result.current.on).toBe(true)
     const otherExtension = renderHook(() => useExtensionToggle({ storageKey: STORAGE_KEY, fileName: 'b/notes.txt' }))
     expect(otherExtension.result.current.on).toBe(false)
+  })
+
+  it('拡張子の大文字・小文字が違うだけのファイルでは、同じ値を使う', () => {
+    const upper = renderHook(() => useExtensionToggle({ storageKey: STORAGE_KEY, fileName: 'a/LONG.JSON' }))
+    act(() => upper.result.current.toggle())
+    const lower = renderHook(() => useExtensionToggle({ storageKey: STORAGE_KEY, fileName: 'b/other.json' }))
+    expect(lower.result.current.on).toBe(true)
   })
 
   it('別の拡張子のファイルに変わったら、そのファイルの拡張子で覚えた値に戻す', () => {

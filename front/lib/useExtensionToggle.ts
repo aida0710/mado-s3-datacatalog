@@ -1,11 +1,5 @@
 import { useState } from 'react'
-
-/** ファイル名の拡張子 (小文字)。拡張子が無ければ空文字。拡張子ごとの設定を覚えるキーにする。 */
-export function fileExtension(fileName: string): string {
-  const name = fileName.split('/').pop()?.toLowerCase() ?? ''
-  const dot = name.lastIndexOf('.')
-  return dot > 0 ? name.slice(dot + 1) : ''
-}
+import { fileExtension } from './fileExtension'
 
 function readChoices(storageKey: string): Record<string, boolean> {
   try {
@@ -42,7 +36,8 @@ export function useExtensionToggle({ storageKey, fileName }: { storageKey: strin
   on: boolean
   toggle: () => void
 } {
-  const extension = fileExtension(fileName)
+  // 「.JSON」と「.json」は同じ種類のファイルなので、小文字にそろえたものを覚えるキーにする。
+  const extension = fileExtension(fileName).toLowerCase()
   // このプレビューで切り替えた値。別の拡張子のファイルに変わったら、保存した値を読み直す。
   const [picked, setPicked] = useState<{ extension: string; on: boolean } | null>(null)
   const on = picked?.extension === extension ? picked.on : storedChoice(storageKey, extension)

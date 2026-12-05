@@ -1,8 +1,7 @@
 import { memo, useCallback, useMemo, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { narrowerThan } from '@mado/design-system/layout'
-import { useMediaQuery } from '@mado/design-system/react'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
+import { fileExtension } from '../../lib/fileExtension'
 import { fmtDateTime, fmtSize } from '../../lib/format'
 import { focusPreviewHeading, PREVIEW_DRAWER_ID } from '../../lib/previewFocus'
 import { isRowActivation } from '../../lib/rowClick'
@@ -16,10 +15,12 @@ import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
 // 一覧の表 (共通の部品の table)。1 行 40px 前後に詰め、名前の列にアイコン・名前・タグ、
-// 右にサイズ・更新日、右端に操作のメニュー。行のどこを押しても、ディレクトリは開き、
+// そのすぐ右に拡張子、右にサイズ・更新日、右端に操作のメニュー。行のどこを押しても、ディレクトリは開き、
 // ファイルはプレビューを開く (操作のメニューなど行の中のボタンは除く)。接続の権限で見せられるものが
 // 無いファイルは開かない。
-// 640px 未満は列を Name と操作だけにし、サイズ・更新日は名前の下の 1 行に回す。
+// 長い名前は 2 行までで省略するので、プレビューを開いて一覧が狭いときや 640px 未満では末尾 (拡張子) が
+// 切れる。拡張子の列はどの幅でも出し、どの種類のファイルかを見分けられるようにする。
+// 640px 未満は列を Name・拡張子・操作だけにし、サイズ・更新日は名前の下の 1 行に回す。
 //
 // キーボードでは表全体が 1 つの Tab の止まり先で、↑↓ Home End で行を移り、Enter で開く
 // (useTableRowNavigation)。Tab で止まるのは今の行と、その行の「⋯」だけ。
@@ -87,6 +88,7 @@ const DirectoryRow = memo(function DirectoryRow(props: DirectoryEntryProps) {
         <td>
           <EntryLabel kind="directory" tail={entry.tail} tags={entry.tags} href={entry.href} />
         </td>
+        <td className="entry-cell-extension" />
         {!compact && <td className="numeric mono entry-cell-empty">-</td>}
         {!compact && <td className="mono entry-cell-empty">-</td>}
         <td className="entry-cell-actions">
@@ -114,6 +116,7 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
   } = props
   const entry = useFileEntryActions(props)
   const size = fmtSize(file.size)
+  const extension = fileExtension(file.key)
   // 日付だけを ISO の文字列から切り出すと UTC の日付になり、日本時間の 0〜9 時の更新は前の日に見える。
   const modified = file.lastModified ? fmtDateTime(file.lastModified) : ''
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
@@ -145,6 +148,7 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
             </div>
           )}
         </td>
+        <td className="mono entry-cell-extension" title={extension || undefined}>{extension}</td>
         {!compact && <td className="numeric mono">{size}</td>}
         {!compact && <td className="mono">{modified}</td>}
         <td className="entry-cell-actions">
@@ -184,9 +188,6 @@ export function EntryTable({
 }: Props) {
   useLocale()
   const compact = useIsCompact()
-  // 900px 未満はプレビューが一覧の下に積まれ、開いたファイルが変わるたびにプレビューへ送られる
-  // (useStackedPreviewFocus)。↑↓ で開くファイルを追わせると一覧から引き離されるので、追うのは横に並ぶときだけ。
-  const stacked = useMediaQuery(narrowerThan('md'))
   const previewable = useMemo(() => new Set(previewableKeys), [previewableKeys])
   const rowIds = useMemo(() => [...dirs, ...files.map(f => f.key)], [dirs, files])
   const previewOpen = selectedKey != null
@@ -198,9 +199,9 @@ export function EntryTable({
     // ディレクトリや見せられないファイルの行では、開いているファイルをそのままにする。
     // 移るたびに履歴を積まない (積むと、一覧より前の画面へ戻るのに、戻るを移った回数だけ押すことになる)。
     const rowId = rowIds[index]
-    if (previewOpen && !stacked && rowId !== undefined && previewable.has(rowId)) onSelectFile?.(rowId, { replace: true })
+    if (previewOpen && rowId !== undefined && previewable.has(rowId)) onSelectFile?.(rowId, { replace: true })
     return true
-  }, [moveFocus, rowIds, previewOpen, stacked, previewable, onSelectFile])
+  }, [moveFocus, rowIds, previewOpen, previewable, onSelectFile])
   const shared = { prefix, connectionId, bucket, allTags, onTagsChange, tagsEnabled, compact, onRowFocus, onNavigationKey }
   return (
     <div className={compact ? 'table-scroll entry-table compact' : 'table-scroll entry-table'}>
@@ -208,6 +209,7 @@ export function EntryTable({
         <thead>
           <tr>
             <th scope="col">{translate('entryTable.name')}</th>
+            <th scope="col" className="entry-col-extension">{translate('entryTable.extension')}</th>
             {!compact && <th scope="col" className="numeric entry-col-size">{translate('entryTable.size')}</th>}
             {!compact && <th scope="col" className="entry-col-modified">{translate('entryTable.modified')}</th>}
             <th scope="col" className="entry-col-actions"><span className="sr-only">{translate('common.actions')}</span></th>

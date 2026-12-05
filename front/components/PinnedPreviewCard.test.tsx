@@ -153,6 +153,14 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
     expect(screen.getByText(/^先頭.+までを表示しています（全体200\.0 KiB）。$/)).toBeInTheDocument()
   })
 
+  // カードは幅 320px の 1 列なので、帯を 1 行に収めるよう文字を見せない (選択欄の名前としては残す)。
+  it('テキストのカードでは「表示形式」の文字を読み上げだけに残す', async () => {
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('# notes'))
+    render(<PinnedPreviewCard item={item({ key: 'notes.md' })} />)
+    expect(await screen.findByRole('combobox', { name: '表示形式' })).toBeInTheDocument()
+    expect(screen.getByText('表示形式')).toHaveClass('sr-only')
+  })
+
   it('tar 内の画像は、単体の画像と同じ作りで (圧縮を解いた本文を) 描く', async () => {
     render(<PinnedPreviewCard item={item({ key: 's.tar', entryPath: 'img/a.png', id: 'c|b|s.tar|img/a.png' })} />)
     expect(await screen.findByTestId('image-view')).toHaveTextContent('http://x/entry img/a.png')
