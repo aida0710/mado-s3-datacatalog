@@ -34,7 +34,7 @@ describe('ConnectionForm のふだん触らない節', () => {
     const pricing = section('転送の見積もり')
     expect(behavior.open).toBe(false)
     expect(pricing.open).toBe(false)
-    expect(within(behavior).getByText('配下の走査: 許可（1回1,000件） · 容量の集計: 許可 · 定期計測: オフ · 一覧キャッシュ: 86400秒'))
+    expect(within(behavior).getByText('配下の走査: 許可（1回1,000件） · 容量の集計: 許可 · 定期計測: オフ · 一覧キャッシュ: 86,400秒'))
       .toBeInTheDocument()
     expect(within(pricing).getByText('プロバイダ: 自動判定（社内 / その他（費用なし）） · 帯域・不安定さ・容量: 指定あり · 単価: カタログに従う'))
       .toBeInTheDocument()
@@ -68,6 +68,21 @@ describe('ConnectionForm のふだん触らない節', () => {
     await userEvent.selectOptions(within(behavior).getByRole('combobox', { name: '容量の計測周期' }), '6時間')
 
     expect(within(behavior).getByText(/定期計測: 6時間ごと/)).toBeInTheDocument()
+  })
+
+  it('一覧キャッシュの秒数は桁区切りで出し、数字だけでない入力の途中は入れたとおりに出す', async () => {
+    render(<ConnectionForm mode={{ kind: 'edit', current: connection, onSubmit: vi.fn() }} onClose={() => {}} />)
+    const behavior = section('この接続の動作')
+    behavior.open = true
+    const ttl = within(behavior).getByRole('spinbutton', { name: '一覧キャッシュの保持秒数' })
+
+    await userEvent.clear(ttl)
+    await userEvent.type(ttl, '1234567')
+    expect(within(behavior).getByText(/一覧キャッシュ: 1,234,567秒$/)).toBeInTheDocument()
+
+    await userEvent.clear(ttl)
+    await userEvent.type(ttl, '1.5')
+    expect(within(behavior).getByText(/一覧キャッシュ: 1\.5秒$/)).toBeInTheDocument()
   })
 
   it('閉じた節の中の欄に誤りがあると、節を開いてからその欄へ移る', async () => {
