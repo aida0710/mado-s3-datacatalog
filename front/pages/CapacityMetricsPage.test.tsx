@@ -179,6 +179,19 @@ describe('CapacityMetricsPage', () => {
     expect(screen.queryByText('バケットが見つかりません')).toBeNull()
   })
 
+  // 出している値が無いのに「計測済みの値です」と書くと、どこかに値があるように読める。
+  it('一覧を取れず計測済みの値も無ければ、計測済みの値を出しているとは書かない', async () => {
+    mount({
+      overview: {
+        bucketListError: 'could not connect to the endpoint (ECONNREFUSED)',
+        buckets: [{ bucket: 'unmeasured', lastSuccessAt: null, lastStatus: 'waiting', lastError: null, points: [], prefixes: [] }],
+      },
+    })
+    const failure = (await screen.findByText('ストレージからバケットの一覧を取得できませんでした。')).closest('.notice')!
+    expect(failure).toHaveTextContent('ECONNREFUSED')
+    expect(screen.queryByText(/表示しているのは計測済みの値です/)).toBeNull()
+  })
+
   it('容量メトリクスを引けなければ、API の文と接続設定へのリンクを出し、今すぐ計測は押せなくする', async () => {
     vi.spyOn(api, 'capacityOverview').mockRejectedValue(new Error('storage service error'))
     render(

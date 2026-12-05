@@ -233,6 +233,7 @@ export const englishMessages = {
   "capacityHistoryChart.retrievedAt": "Retrieved at",
   "capacityMetricsPage.allTime": "All time",
   "capacityMetricsPage.bucketCapacityMetrics": "Bucket capacity metrics",
+  "capacityMetricsPage.bucketListFailed": "Could not list the buckets from the storage.",
   "capacityMetricsPage.bucketListFailedShowingMeasuredValues": "Could not list the buckets from the storage. Showing the values measured so far.",
   "capacityMetricsPage.buckets": "Buckets measured: {value0} / {value1}",
   "capacityMetricsPage.bucketsQueued": "Queued buckets: {value0}.",

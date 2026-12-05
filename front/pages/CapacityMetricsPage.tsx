@@ -203,7 +203,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
           <ConnectionSettingsLink connectionId={connectionId} />
         </p>
       )}
-      {overview?.bucketListError && <BucketListFailure message={overview.bucketListError} />}
+      {overview?.bucketListError && <BucketListFailure message={overview.bucketListError} hasMeasuredValues={measuredCount > 0} />}
       {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
       {startedScan && (scanActive ? (
         <p className="notice">
@@ -246,13 +246,18 @@ function trackingScheduleText(tracking: CapacityTracking): string {
   return parts.join(' · ')
 }
 
-/** ストレージからバケットの一覧を取れなかったこと。出しているのは計測済みの値だと添え、理由は API の文をそのまま出す。 */
-function BucketListFailure({ message }: { message: string }) {
+/**
+ * ストレージからバケットの一覧を取れなかったこと。計測済みの値を出しているときはそう添え、理由は API の文をそのまま出す。
+ * 計測済みの値が 1 つも無ければ、出している値が無いので添えない。
+ */
+function BucketListFailure({ message, hasMeasuredValues }: { message: string; hasMeasuredValues: boolean }) {
   useLocale()
   return (
     <p className="notice error">
       <span>
-        {translate('capacityMetricsPage.bucketListFailedShowingMeasuredValues')}
+        {hasMeasuredValues
+          ? translate('capacityMetricsPage.bucketListFailedShowingMeasuredValues')
+          : translate('capacityMetricsPage.bucketListFailed')}
         <span className="notice-detail">{localizeMessage(message)}</span>
       </span>
     </p>
