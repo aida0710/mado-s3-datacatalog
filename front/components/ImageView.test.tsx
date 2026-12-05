@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@mado/design-system/http'
@@ -90,7 +90,8 @@ describe('ImageView', () => {
     const onMissing = vi.fn()
     const { unmount } = render(<ImageView src="/gone" name="gone.png" onMissing={onMissing} />)
     await screen.findByText('object not found')
-    expect(onMissing).toHaveBeenCalledOnce()
+    // 知らせるのは描画のあとの effect なので、文が出た直後にはまだ呼ばれていないことがある。
+    await waitFor(() => expect(onMissing).toHaveBeenCalledOnce())
     unmount()
 
     vi.mocked(fetchApiResponse).mockRejectedValueOnce(new ApiError({ status: 403, code: 'forbidden', message: 'forbidden' }))

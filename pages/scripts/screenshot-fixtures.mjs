@@ -111,6 +111,7 @@ function capacityOverview(days) {
     connectionId: 'demo', days, capacityBytes: 50 * 1024 ** 4,
     tracking: { enabled: true, intervalSeconds: 21600, nextRunAt: new Date(Date.now() + 21600000).toISOString(), lastAttemptAt: capturedAt, lastStatus: 'waiting', lastError: null, consecutiveFailures: 0 },
     scan: { jobs: [] },
+    bucketListError: null,
     buckets: bucketNames.map((bucket, bucketIndex) => ({
       bucket, lastSuccessAt: capturedAt, lastStatus: 'success', lastError: null,
       points: Array.from({ length: 56 }, (_, measurement) => ({ totalBytes: (2.8 + bucketIndex * 1.3 + measurement * 0.024 + Math.sin(measurement / 4) * 0.08) * 1024 ** 4, objectCount: 360000 + bucketIndex * 210000 + measurement * 4550, collectedAt: new Date(Date.now() - (55 - measurement) * 21600000).toISOString() })),
@@ -152,7 +153,8 @@ export async function fulfillSampleApi({ route, media, login = false, unhandled,
     createdAt: capturedAt, expiresAt: null, regeneratedAt: null, lastUsedAt: capturedAt, revision: 1,
   }] })
   if (path === '/api/internal/audit-events') return sendJson({ events: [], nextCursor: null })
-  if (path === '/api/internal/jobs/latest' || path === '/api/internal/jobs/1') return sendJson(scanJob)
+  if (path === '/api/internal/jobs/latest') return sendJson({ active: null, latestDone: scanJob, latestFailure: null })
+  if (path === '/api/internal/jobs/1') return sendJson(scanJob)
   if (suffix === '/buckets') return sendJson({ buckets: ['audio-datasets', 'training-data', 'results', 'archive-2026', 'team-shared'].map(name => ({ name, creationDate: '2026-09-20T00:00:00Z' })), cache: { fetchedAt: capturedAt, expiresAt: new Date(Date.now() + 86400000).toISOString(), hit: true } })
   if (suffix === '/favorites') return sendJson(['audio-datasets', 'team-shared'])
   if (suffix === '/tags') return sendJson(Object.fromEntries(url.searchParams.getAll('paths').map(name => [name, name.includes('audio') || name.endsWith('.wav') ? ['audio'] : ['ready']])))
