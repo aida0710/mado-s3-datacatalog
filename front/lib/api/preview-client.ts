@@ -3,9 +3,12 @@ import { TarPreview } from './types'
 import { SHORT_CACHE_TTL_MS, TTLCache } from './cache'
 import { buildUrl, cacheKey, fetchApiResponse, storagePath } from './http'
 import { loadTarPreviewStream, type TarPreviewCallbacks } from './tar-preview-stream'
+import { TarPreviewBroadcast } from './tar-preview-broadcast'
 export type { TarEntry, TarPreviewCallbacks } from './tar-preview-stream'
 
 const tarCache = new TTLCache<z.infer<typeof TarPreview>>(SHORT_CACHE_TTL_MS)
+// 読み込み中のページごとの進み具合の配り先。読み終わったら消す。
+const tarBroadcasts = new Map<string, TarPreviewBroadcast>()
 
 // preview 系の URL と、ブラウザ側で本文を扱う取得。画像 / 音声 / 動画は URL を
 // そのまま要素に渡し、テキストと tar だけ JS で読む。
@@ -82,20 +85,36 @@ export const previewClient = {
     // tar.gz / tar.xz は 1 ページめくるたびにアーカイブ全体を再 download/decode
     // しているので効果が大きい。コールバック (onMode/onEntry/onProgress) は
     // キャッシュヒット時には呼ばれない (= 進捗 UI が出ないが、瞬時に終わる)。
+    // 読み込み中の同じページを開いたときは、通信を 1 本にまとめたまま進み具合を配る (TarPreviewBroadcast)。
     const pageKey = cacheKey('tar', connectionId, bucket, key, offset ?? 0, limit ?? 0)
+    tarBroadcasts.get(pageKey)?.subscribe(callbacks)
+    // loader は読み込みを始めるときだけ、get の中で同期的に呼ばれる。読み込み中なら上で加わっている。
     return tarCache.get(pageKey, async () => {
-      return loadTarPreviewStream(buildUrl(storagePath(connectionId, '/preview/tar'), {
-        bucket,
-        key,
-        limit:  limit  != null ? String(limit)  : undefined,
-        offset: offset != null ? String(offset) : undefined,
-      }), callbacks)
+      const broadcast = new TarPreviewBroadcast()
+      broadcast.subscribe(callbacks)
+      tarBroadcasts.set(pageKey, broadcast)
+      try {
+        return await loadTarPreviewStream(buildUrl(storagePath(connectionId, '/preview/tar'), {
+          bucket,
+          key,
+          limit:  limit  != null ? String(limit)  : undefined,
+          offset: offset != null ? String(offset) : undefined,
+        }), broadcast.callbacks)
+      } finally {
+        // 読み込み中に作り直された (invalidate のあとの読み込み) なら、新しい方を消さない。
+        if (tarBroadcasts.get(pageKey) === broadcast) tarBroadcasts.delete(pageKey)
+      }
     })
   },
 
   // 1 アーカイブの全ページを破棄 (手動 refresh などから呼ぶ)。
   invalidateTarPreview: (connectionId: string, bucket: string, key: string): void => {
-    tarCache.invalidatePrefix(cacheKey('tar', connectionId, bucket, key))
+    const prefix = cacheKey('tar', connectionId, bucket, key)
+    tarCache.invalidatePrefix(prefix)
+    // 捨てた読み込みの進み具合を、このあと開き直した画面へ配らない。
+    for (const pageKey of tarBroadcasts.keys()) {
+      if (pageKey.startsWith(prefix)) tarBroadcasts.delete(pageKey)
+    }
   },
 
   lastFetched: {
