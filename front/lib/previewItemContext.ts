@@ -30,10 +30,13 @@ function parentFolder(path: string): string {
   return separator < 0 ? '' : path.slice(0, separator)
 }
 
+// tar のエントリ名の先頭の「./」(tar を . から作ると付く)。場所としては何も足さないので外す。
+const CURRENT_DIRECTORY_PREFIX = /^\.(\/|$)/
+
 // tar の中のエントリは「アーカイブ › エントリのフォルダ」までを場所にする。
 function folderOf({ key, entryPath }: PreviewItemTarget): string {
   if (entryPath == null) return parentFolder(key)
-  const entryFolder = parentFolder(entryPath)
+  const entryFolder = parentFolder(entryPath).replace(CURRENT_DIRECTORY_PREFIX, '')
   return entryFolder ? `${key} › ${entryFolder}` : key
 }
 
