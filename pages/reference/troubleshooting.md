@@ -14,7 +14,7 @@ Settingsの **About** でバージョンとコミットを確認できます。�
 
 接続のエンドポイント、リージョン、アクセスキー、path-style、ListObjectsの設定を確認します。接続先の認証情報には、バケット・オブジェクトの一覧を取得する権限が必要です。管理者は接続の編集画面の **接続を確認** で、つながるかを試せます。
 
-画面のエラーの文は、APIが返す英語の文のまま表示されます。文に `InvalidAccessKeyId`・`SignatureDoesNotMatch`・`AccessDenied` が含まれる場合（`code`は`storage_access_denied`）は、ストレージがキーを受け付けていません。接続設定のアクセスキーと、ストレージ側でそのキーに許可した権限を確認してください。`bucket not found`（`bucket_not_found`）の場合は、URLのバケット名が正しいか、バケットが削除されていないかを確認します。エンドポイントに届かない場合（`storage_unavailable`）は、時間をおいて再読み込みし、続くならエンドポイントとネットワークを確認します。
+画面のエラーの文は、APIが返す英語の文のまま表示されます。文に `InvalidAccessKeyId`・`SignatureDoesNotMatch`・`AccessDenied` が含まれる場合（`code` は `storage_access_denied`）は、ストレージがキーを受け付けていません。接続設定のアクセスキーと、ストレージ側でそのキーに許可した権限を確認してください。`bucket not found`（`bucket_not_found`）の場合は、URLのバケット名が正しいか、バケットが削除されていないかを確認します。エンドポイントに届かない場合（`storage_unavailable`）は、時間をおいて再読み込みし、続くならエンドポイントとネットワークを確認します。
 
 S3互換実装で一覧応答が遅い場合は、走査の1ページ件数を1,000件から500件や250件へ減らしてください。loopbackやlink-localを指すエンドポイントは、接続先の制限によって拒否されます。
 
