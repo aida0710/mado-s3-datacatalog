@@ -146,7 +146,7 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
           </>
         )}
         {kind !== 'image' && kind !== 'audio' && kind !== 'video' && (
-          <EntryText url={headUrl} name={entry.name} totalBytes={entry.size} actions={actions} />
+          <EntryText url={headUrl} name={entry.name} actions={actions} />
         )}
       </div>
     </Dialog>
@@ -162,17 +162,16 @@ function EntryToolbar({ children }: { children: ReactNode }) {
   )
 }
 
-function EntryText({ url, name, totalBytes, actions }: {
+function EntryText({ url, name, actions }: {
   url: string
   name: string
-  totalBytes?: number
   actions: ReactNode
 }) {
   useLocale()
   const sniffed = useSniffedText(url)
 
   if (sniffed.status === 'text') {
-    return <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={totalBytes} actions={actions} />
+    return <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} actions={actions} />
   }
   // 読み込み中・バイナリ・取得の失敗でも、ピン留めとダウンロードは使えるよう帯は出す。
   // ただしエントリが無いときは、留めても落としても「無い」だけなので出さない。

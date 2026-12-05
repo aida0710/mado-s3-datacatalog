@@ -27,7 +27,7 @@ vi.mock('../lib/api/client', () => ({
     // 「生データ URL のコピーに origin が付いていない」バグを見逃す。
     tarEntryUrl: vi.fn(() => '/api/internal/storage/c/preview/tar-entry?bucket=b&key=a.tar&entry=x'),
     // モーダル本文はスニッフ経由で取得される。
-    readHead: vi.fn(async () => new TextEncoder().encode('entry body')),
+    readHead: vi.fn(async () => previewHeadOf('entry body')),
   },
 }))
 vi.mock('@mado/design-system/clipboard', () => ({
@@ -36,6 +36,7 @@ vi.mock('@mado/design-system/clipboard', () => ({
 
 import { copyText } from '@mado/design-system/clipboard'
 import { api } from '../lib/api/client'
+import { previewHeadOf } from '../tests/previewHead'
 
 afterEach(() => {
   vi.clearAllMocks()

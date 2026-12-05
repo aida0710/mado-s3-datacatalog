@@ -7,6 +7,7 @@ import { copyText } from '@mado/design-system/clipboard'
 import { ConnectionContext } from '../lib/connectionContext'
 import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
 import type { Capabilities } from '../lib/api/types'
+import { previewHeadOf } from '../tests/previewHead'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -19,7 +20,7 @@ vi.mock('../lib/api/client', () => ({
     tarEntryUrl: vi.fn(() => 'http://x/entry'),
     imageUrl: vi.fn(() => 'http://x/image'),
     videoUrl: vi.fn(() => 'http://x/video'),
-    readHead: vi.fn(async () => new Uint8Array(0)),
+    readHead: vi.fn(async () => previewHeadOf(new Uint8Array(0))),
   },
 }))
 
@@ -56,11 +57,10 @@ function item(overrides: Partial<PinnedItem> = {}): PinnedItem {
   }
 }
 
-const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s)
 
 describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   it('テキストファイルはテキストプレビューで描く', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('hello text'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('hello text'))
     render(<PinnedPreviewCard item={item({ key: 'notes/readme.txt' })} />)
     expect(await screen.findByText('hello text')).toBeInTheDocument()
     // ヘッダはパス末尾を表示し、フルパスは title に持つ
@@ -91,7 +91,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('tar 内のテキストは軽量な tarEntryText で描く', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('entry text body'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('entry text body'))
     render(<PinnedPreviewCard item={item({
       key: 'shard.tar', entryPath: 'meta.json', id: 'c|b|shard.tar|meta.json',
     })} />)
@@ -101,7 +101,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('NUL を含むファイルは「プレビュー非対応」になる (拡張子ではなく中身で判定)', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(new Uint8Array([0x93, 0x4e, 0x00]))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf(new Uint8Array([0x93, 0x4e, 0x00])))
     render(<PinnedPreviewCard item={item({ key: 'weird.xyz' })} />)
     expect(await screen.findByText(/プレビュー非対応/)).toBeInTheDocument()
   })
@@ -113,20 +113,20 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   }
 
   it('拡張子が未知でも中身がテキストなら開ける', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('FROM alpine'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('FROM alpine'))
     const { container } = render(<PinnedPreviewCard item={item({ key: 'Dockerfile' })} />)
     expect(await shownText(container)).toBe('FROM alpine')
   })
 
   it('Dockerfile は名前から形式を決めて色を付ける', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('FROM alpine'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('FROM alpine'))
     const { container } = render(<PinnedPreviewCard item={item({ key: 'Dockerfile' })} />)
     await shownText(container)
     expect(container.querySelector('pre.code-view .hljs-keyword')?.textContent).toBe('FROM')
   })
 
   it('単体テキストファイルのピンは固定高さの枠の pre で表示される', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('plain body'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('plain body'))
     render(<PinnedPreviewCard item={{ id: 'i1', connectionId: 'c', bucket: 'b', key: 'x.txt' }} />)
     const pre = (await screen.findByText('plain body')).closest('pre')
     expect(pre).toHaveClass('code-view')
@@ -134,7 +134,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('tar エントリのテキストも固定高さの枠の pre で表示される', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('hello'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('hello'))
     render(<PinnedPreviewCard item={{ id: 'i2', connectionId: 'c', bucket: 'b', key: 's.tar', entryPath: 'u.txt' }} />)
     const pre = (await screen.findByText('hello')).closest('pre')
     expect(pre).toHaveClass('code-view')
@@ -142,11 +142,11 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   // ドロワーと同じ作りにして、先頭だけを読んだことと行数をカードでも分かるようにする。
-  it('テキストのカードにも行数を出し、先頭だけ読んだときは断る', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('a\n'.repeat(32768)))
+  it('テキストのカードにも行数を出し、先頭だけ読んだときは全体の大きさと一緒に断る', async () => {
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('a\n'.repeat(32768), { truncated: true, totalBytes: 200 * 1024 }))
     render(<PinnedPreviewCard item={item({ key: 'big.log' })} />)
     expect(await screen.findByText('32768行')).toBeInTheDocument()
-    expect(screen.getByText(/^先頭.+までを表示しています。$/)).toBeInTheDocument()
+    expect(screen.getByText(/^先頭.+までを表示しています（全体200\.0 KiB）。$/)).toBeInTheDocument()
   })
 
   it('tar 内の画像は、単体の画像と同じ作りで (圧縮を解いた本文を) 描く', async () => {
@@ -156,7 +156,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('単体 .json のピンは minify されていてもプリティプリントされる', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{"a":1,"b":2}'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{"a":1,"b":2}'))
     const { container } = render(
       <PinnedPreviewCard item={{ id: 'j1', connectionId: 'c', bucket: 'b', key: 'x.json' }} />,
     )
@@ -164,7 +164,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('tar エントリの .json もプリティプリントされる', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{"x":true}'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{"x":true}'))
     const { container } = render(
       <PinnedPreviewCard item={{ id: 'j2', connectionId: 'c', bucket: 'b', key: 's.tar', entryPath: 'meta.json' }} />,
     )
@@ -172,7 +172,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('不正な JSON の .json はそのまま表示される (整形は try/catch でフォールバック)', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{oops not json'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{oops not json'))
     const { container } = render(
       <PinnedPreviewCard item={{ id: 'j3', connectionId: 'c', bucket: 'b', key: 'bad.json' }} />,
     )
@@ -180,7 +180,7 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
   })
 
   it('.jsonl は1行1値なので整形せずそのまま表示される', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{"a":1}\n{"b":2}'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{"a":1}\n{"b":2}'))
     const { container } = render(
       <PinnedPreviewCard item={{ id: 'j4', connectionId: 'c', bucket: 'b', key: 'data.jsonl' }} />,
     )
@@ -217,7 +217,7 @@ describe('PinnedPreviewCard - 接続の権限', () => {
 
 describe('PinnedPreviewCard - head モード', () => {
   it('tar エントリのテキスト取得は maxBytes 付き URL を使う (100MB を解凍させない)', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(new TextEncoder().encode('body'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('body'))
     render(<PinnedPreviewCard item={item({ key: 's.tar', entryPath: 'x.bin', id: 'c|b|s.tar|x.bin' })} />)
     await screen.findByText('body')
     const calls = vi.mocked(api.tarEntryUrl).mock.calls

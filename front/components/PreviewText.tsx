@@ -27,7 +27,7 @@ export function PreviewText({ connectionId, bucket, k, onMissing }: Props) {
   if (sniffed.status === 'binary') return <UnsupportedPreview />
   return (
     <div className="preview-stack">
-      <TextPreviewBody name={k} text={sniffed.text} truncated={sniffed.truncated} />
+      <TextPreviewBody name={k} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} />
     </div>
   )
 }

@@ -10,7 +10,7 @@ vi.mock('../lib/api/client', () => ({
   api: {
     // 本物と同じく **相対パス** を返す (絶対 URL を返すとコピー値のバグを見逃す)。
     tarEntryUrl: vi.fn(() => '/api/internal/storage/c/preview/tar-entry?bucket=b&key=a.tar&entry=x'),
-    readHead: vi.fn(async () => new Uint8Array(0)),
+    readHead: vi.fn(async () => previewHeadOf(new Uint8Array(0))),
   },
 }))
 vi.mock('@mado/design-system/clipboard', () => ({
@@ -33,8 +33,8 @@ vi.mock('./PreviewAudio', () => ({
 
 import { api } from '../lib/api/client'
 import { copyText } from '@mado/design-system/clipboard'
+import { previewHeadOf } from '../tests/previewHead'
 
-const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s)
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -54,7 +54,7 @@ function renderEntry(name: string) {
 
 describe('TarEntryModal - 全文コピー', () => {
   it('.json エントリは整形した全文をコピーする', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{"a":1}'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{"a":1}'))
     renderEntry('x.json')
     // テキスト読み込み後にコピーボタンが現れる
     const button = await screen.findByRole('button', { name: '内容をコピー' })
@@ -63,7 +63,7 @@ describe('TarEntryModal - 全文コピー', () => {
   })
 
   it('.jsonl エントリは整形せずそのままコピーする', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{"a":1}\n{"b":2}'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{"a":1}\n{"b":2}'))
     renderEntry('x.jsonl')
     const button = await screen.findByRole('button', { name: '内容をコピー' })
     await userEvent.click(button)
@@ -73,7 +73,7 @@ describe('TarEntryModal - 全文コピー', () => {
 
 describe('TarEntryModal - 表示形式', () => {
   it('帯に行数と表示形式を出し、整形した .json に色を付ける', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('{"a":1}'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('{"a":1}'))
     renderEntry('meta/x.json')
     expect(await screen.findByLabelText('表示形式')).toHaveValue('auto')
     expect(screen.getByRole('option', { name: '自動（JSON）' })).toBeInTheDocument()
@@ -85,13 +85,13 @@ describe('TarEntryModal - 表示形式', () => {
 
 describe('TarEntryModal - スニッフ', () => {
   it('拡張子が未知でも中身がテキストなら開ける', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('root:x:0:0'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('root:x:0:0'))
     renderEntry('etc/passwd')
     expect(await screen.findByText(/root:x:0:0/)).toBeInTheDocument()
   })
 
   it('NUL を含むエントリは「プレビュー非対応」', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(new Uint8Array([0x93, 0x4e, 0x00]))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf(new Uint8Array([0x93, 0x4e, 0x00])))
     renderEntry('feat.npy')
     expect(await screen.findByText(/プレビュー非対応/)).toBeInTheDocument()
   })
@@ -132,7 +132,7 @@ describe('TarEntryModal - URL コピー', () => {
 
 describe('TarEntryModal - head モード', () => {
   it('本文の取得だけ maxBytes 付き URL を使い、DL / 生データ URL は本体を全部指す', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('hello'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('hello'))
     renderEntry('notes.txt')
     await screen.findByText('hello')
 
@@ -217,7 +217,7 @@ describe('TarEntryModal - 同期プレイヤー', () => {
   })
 
   it('音声でないエントリには同期プレイヤーのボタンを出さない', async () => {
-    vi.mocked(api.readHead).mockResolvedValue(utf8('hello'))
+    vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('hello'))
     renderEntry('notes.txt')
     await screen.findByText('hello')
     expect(screen.queryByRole('button', { name: '同期プレイヤーに追加' })).not.toBeInTheDocument()

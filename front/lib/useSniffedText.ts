@@ -7,8 +7,8 @@ import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 
 export type SniffedText =
   | { status: 'loading' }
-  // truncated: 読める上限 (TEXT_HEAD_BYTES) まで読んだ。続きがあるかもしれないので、全体を見たと思わせない。
-  | { status: 'text'; text: string; truncated: boolean }
+  // truncated: 先頭だけを読んだ (続きがある)。全体を見たと思わせない。totalBytes は全体の大きさ (API が返したとき)。
+  | { status: 'text'; text: string; truncated: boolean; totalBytes: number | null }
   | { status: 'binary' }
   // notFound: 対象が無い (404)。ピン留めやダウンロードのような、対象がある前提の操作を出さないために使う。
   | { status: 'error'; message: string; notFound: boolean }
@@ -29,16 +29,15 @@ export function useSniffedText(url: string): SniffedText {
   useEffect(() => {
     let cancelled = false
     api.readHead(url, TEXT_HEAD_BYTES)
-      .then(head => {
+      .then(({ bytes, truncated, totalBytes }) => {
         if (cancelled) return
         // fatal なしの不可逆デコード。64KB 境界で割れたマルチバイト文字は
         // U+FFFD 1 個で済み、非 UTF-8 のテキストも従来どおり文字化けして表示される。
         setResult({
           url,
-          value: looksBinary(head)
+          value: looksBinary(bytes)
             ? { status: 'binary' }
-            // サーバーも同じ上限で切って返すので、上限ちょうど届いたら続きは読んでいない。
-            : { status: 'text', text: new TextDecoder().decode(head), truncated: head.length >= TEXT_HEAD_BYTES },
+            : { status: 'text', text: new TextDecoder().decode(bytes), truncated, totalBytes },
         })
       })
       .catch((e: unknown) => {

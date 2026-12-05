@@ -4,6 +4,7 @@ import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
 import { PinnedPreviewsProvider, usePinnedPreviews } from '../lib/pinnedPreviews'
 import { UNDO_WINDOW_MS } from '../lib/useUndoableClear'
 import { BottomDock } from './BottomDock'
+import { previewHeadOf } from '../tests/previewHead'
 
 // x.bin / y.bin のカードは中身をスニッフするようになったので、NUL を返して
 // バイナリ (=「プレビュー非対応」) に落とす。
@@ -13,7 +14,7 @@ vi.mock('../lib/api/client', () => ({
   api: {
     downloadUrl: vi.fn(() => 'http://x/dl'),
     textPreviewUrl: vi.fn(() => 'http://x/text'),
-    readHead: vi.fn(async () => new Uint8Array([0x00])),
+    readHead: vi.fn(async () => previewHeadOf(new Uint8Array([0x00]))),
     audioUrl: vi.fn(() => 'http://x/audio'),
     mediaAnalyze: vi.fn(async () => { throw new Error('unavailable') }),
   },
