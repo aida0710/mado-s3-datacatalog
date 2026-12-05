@@ -21,7 +21,7 @@ vi.mock('../lib/api/client', () => ({
     // CacheBanner は fetchedAt が null なら時刻を出さないので、テストでは固定で null を返す。
     lastFetched: { list: vi.fn(() => null) },
     // 配下の集計の要約 (CacheBanner の trailing)。未走査を既定にする。
-    latestScan: vi.fn(() => Promise.resolve(null)),
+    latestScan: vi.fn(() => Promise.resolve({ active: null, latestDone: null, latestFailure: null })),
   },
 }))
 

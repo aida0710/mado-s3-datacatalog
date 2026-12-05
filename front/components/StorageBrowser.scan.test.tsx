@@ -100,7 +100,7 @@ describe('一覧の帯の配下の集計', () => {
   })
 
   it('初めての走査が失敗したら、帯に失敗を出し、押すと理由の出るダイアログを開く', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({ id: 9, status: 'error', result: null, error: 'the scan stopped before counting any object' })
     const user = userEvent.setup()
@@ -148,7 +148,7 @@ describe('一覧の帯の配下の集計', () => {
 
 describe('走査を許可しない接続', () => {
   it('未走査なら、帯に「配下を集計する」を出さない', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     const { container } = renderBrowser({ scanEnabled: false })
     await screen.findByText('a.wav')
     await waitFor(() => expect(api.latestScan).toHaveBeenCalled())
@@ -172,7 +172,7 @@ describe('走査を許可しない接続', () => {
 
 describe('走査の権限 (jobs:operate) が無い人', () => {
   it('未走査なら、帯に「配下を集計する」を出さない', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     const { container } = renderBrowser({ role: 'viewer' })
     await screen.findByText('a.wav')
     await waitFor(() => expect(api.latestScan).toHaveBeenCalled())

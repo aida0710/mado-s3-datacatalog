@@ -20,7 +20,7 @@ vi.mock('../lib/api/client', () => ({
     settings: vi.fn(() => Promise.resolve({})),
     listConnections: vi.fn(() => Promise.resolve([])),
     lastFetched: { list: vi.fn(() => null) },
-    latestScan: vi.fn(() => Promise.resolve(null)),
+    latestScan: vi.fn(() => Promise.resolve({ active: null, latestDone: null, latestFailure: null })),
   },
 }))
 // 見出し・README・プレビューはこのテストの対象外。見出しは補足 (容量メトリクスへの導線) だけを描く。

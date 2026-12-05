@@ -131,7 +131,7 @@ describe('useDirectoryScan', () => {
   })
 
   it('走査を始められなかったら、走査中を下ろして理由を持つ', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockRejectedValue(new Error('scan is disabled for this connection'))
     const { result } = renderHook(() => useDirectoryScan('c1', 'b1', 'p/'))
     await waitFor(() => expect(result.current.loaded).toBe(true))

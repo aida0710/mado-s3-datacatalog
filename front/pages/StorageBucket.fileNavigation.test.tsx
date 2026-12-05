@@ -21,7 +21,7 @@ vi.mock('../lib/api/client', () => ({
     settings: vi.fn(() => Promise.resolve({})),
     listConnections: vi.fn(() => Promise.resolve([])),
     lastFetched: { list: vi.fn(() => null) },
-    latestScan: vi.fn(() => Promise.resolve(null)),
+    latestScan: vi.fn(() => Promise.resolve({ active: null, latestDone: null, latestFailure: null })),
   },
 }))
 vi.mock('../components/Breadcrumb', () => ({ Breadcrumb: () => null }))
