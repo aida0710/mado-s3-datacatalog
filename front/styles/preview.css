@@ -167,10 +167,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* 帯の切り替え (折り返す・Markdown をプレビュー)。押している間は --accent の枠と淡い塗りで示す。 */
-.preview-toolbar .button[aria-pressed='true'] {
-  border-color: var(--accent);
+/* 帯の切り替え (折り返す・Markdown をプレビュー) はアイコンだけのボタン。押している間は --accent の文字色と
+   淡い塗りで示す (アイコンの形だけでは、押しているかを見分けられないため)。 */
+.preview-toolbar .icon-button[aria-pressed='true'] {
   background: var(--accent-tint);
+  color: var(--accent);
 }
 /* Markdown のプレビュー。テキストと同じ高さまでにして、中をスクロールする。 */
 .preview-markdown {
