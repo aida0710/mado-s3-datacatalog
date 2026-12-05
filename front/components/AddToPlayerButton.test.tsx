@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AddToPlayerButton } from './AddToPlayerButton'
 import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
@@ -18,7 +19,24 @@ describe('AddToPlayerButton', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '同期プレイヤーに追加' }))
     expect(screen.getByTestId('tracks')).toHaveTextContent('original.wav')
-    expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('キーボードで押したあとも、「追加済み」のボタンにフォーカスが残り、もう一度押しても積まない', async () => {
+    const user = userEvent.setup()
+    render(
+      <PlayerDeckProvider>
+        <AddToPlayerButton target={{ connectionId: 'c', bucket: 'b', key: 'samples/original.wav' }} />
+        <TrackNames />
+      </PlayerDeckProvider>,
+    )
+    screen.getByRole('button', { name: '同期プレイヤーに追加' }).focus()
+    await user.keyboard('{Enter}')
+    const added = screen.getByRole('button', { name: '同期プレイヤーに追加済み' })
+    expect(added).toHaveFocus()
+    expect(added).not.toBeDisabled()
+    await user.keyboard('{Enter}')
+    expect(screen.getByTestId('tracks')).toHaveTextContent(/^original\.wav$/)
   })
 
   it('同じファイルでも tar の中のエントリは別のトラックとして扱う', () => {
@@ -31,6 +49,6 @@ describe('AddToPlayerButton', () => {
     )
     fireEvent.click(screen.getAllByRole('button', { name: '同期プレイヤーに追加' })[0]!)
     expect(screen.getByTestId('tracks')).toHaveTextContent('u1.wav')
-    expect(screen.getByRole('button', { name: '同期プレイヤーに追加' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '同期プレイヤーに追加' })).not.toHaveAttribute('aria-disabled')
   })
 })

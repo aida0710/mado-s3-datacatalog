@@ -180,16 +180,20 @@ describe('TarEntryModal - 📌 ピン留め', () => {
     expect(screen.getByTestId('count').textContent).toBe('1')
   })
 
-  it('留めたあとは「ピン留め済み」になり、もう一度は押せない', () => {
+  it('留めたあとは「ピン留め済み」になり、フォーカスを残したまま、もう一度は押せない', () => {
     render(
       <PinnedPreviewsProvider>
         <TarEntryModal connectionId="c" bucket="b" archiveKey="a.tar" entry={{ name: 'file.bin', size: 7, type: '' }} onClose={() => {}} />
         <PinsSpy />
       </PinnedPreviewsProvider>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'ピン留め' }))
+    const pin = screen.getByRole('button', { name: 'ピン留め' })
+    pin.focus()
+    fireEvent.click(pin)
     const pinned = screen.getByRole('button', { name: 'ピン留め済み' })
-    expect(pinned).toBeDisabled()
+    expect(pinned).toHaveAttribute('aria-disabled', 'true')
+    expect(pinned).toHaveFocus()
+    fireEvent.click(pinned)
     // ドロワーの帯と同じ「済み」の印。押せないボタンの薄い見た目にしない (preview.css)。
     expect(pinned).toHaveAttribute('data-added', 'true')
     expect(screen.getByTestId('count').textContent).toBe('1')
@@ -215,7 +219,7 @@ describe('TarEntryModal - 同期プレイヤー', () => {
     renderAudioEntry()
     fireEvent.click(screen.getByRole('button', { name: '同期プレイヤーに追加' }))
     expect(screen.getByTestId('tracks').textContent).toBe('a.tar:./take-01.wav')
-    expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('積んだトラックは、ドロワーの帯と同じ「済み」の印 (data-added) になる', () => {

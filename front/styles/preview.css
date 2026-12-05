@@ -114,8 +114,8 @@
 .pinned-card-header a.icon-button {
   color: var(--text);
 }
-/* ピン留め済み・同期プレイヤーに追加済みは押せないが、薄くせず --accent の色で「積んである」と示す。 */
-.icon-button[data-added='true']:disabled {
+/* ピン留め済み・同期プレイヤーに追加済みは押せない (aria-disabled) が、薄くせず --accent の色で「積んである」と示す。 */
+.icon-button[data-added='true'] {
   opacity: 1;
   color: var(--accent);
 }

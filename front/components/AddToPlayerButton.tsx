@@ -1,4 +1,5 @@
 import { ListChecks, ListPlus } from 'lucide-react'
+import { focusableDisabledProps } from '../lib/focusableDisabled'
 import { basename } from '../lib/format'
 import { usePlayerDeck } from '../lib/playerDeck'
 import { previewItemId, type PreviewItemTarget } from '../lib/previewItemId'
@@ -8,6 +9,7 @@ import { translate } from '../i18n/translate'
 /**
  * 音声を同期プレイヤーへ積むボタン。プレビューの帯に置き、聞いてすぐ比べに回せるようにする。
  * 積んだ後はピン留めのボタンと同じく、押せない「済み」の表示にする (外すのはプレイヤーの行で行う)。
+ * 押せなくなってもフォーカスは残す。シートはフォーカスを中に閉じ込めるので、body へ落ちると Tab で戻れない。
  */
 export function AddToPlayerButton({ target }: { target: PreviewItemTarget }) {
   useLocale()
@@ -18,8 +20,7 @@ export function AddToPlayerButton({ target }: { target: PreviewItemTarget }) {
     <button
       type="button"
       className="icon-button"
-      onClick={() => addTrack({ ...target, label: basename(target.entryPath ?? target.key) })}
-      disabled={added}
+      {...focusableDisabledProps({ disabled: added, onClick: () => addTrack({ ...target, label: basename(target.entryPath ?? target.key) }) })}
       data-added={added ? 'true' : undefined}
       aria-label={label}
       title={label}

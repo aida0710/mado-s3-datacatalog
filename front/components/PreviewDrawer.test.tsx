@@ -80,13 +80,16 @@ describe('PreviewDrawer - ピン留めボタン', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('📌 で今のファイルをピン留めし、留めた後は押せなくなる', () => {
+  it('📌 で今のファイルをピン留めし、留めた後は押せなくなるが、フォーカスは残る', () => {
     render(<Wrapper k="file.xyz" />)
     const pinBtn = screen.getByRole('button', { name: 'ピン留め' })
-    expect(pinBtn).toBeEnabled()
+    expect(pinBtn).not.toHaveAttribute('aria-disabled')
+    pinBtn.focus()
     fireEvent.click(pinBtn)
-    // 積んだら同じ k に対しては無効化される (Context 更新で再レンダ)。
-    expect(screen.getByRole('button', { name: 'ピン留め済み' })).toBeDisabled()
+    // 積んだら同じ k に対しては押せなくなる (Context 更新で再レンダ)。同じボタンのままなのでフォーカスも残る。
+    const pinned = screen.getByRole('button', { name: 'ピン留め済み' })
+    expect(pinned).toHaveAttribute('aria-disabled', 'true')
+    expect(pinned).toHaveFocus()
   })
 
   it('✕ で閉じると onClose を呼ぶ', () => {

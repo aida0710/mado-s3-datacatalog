@@ -1,8 +1,7 @@
 import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { ChevronDown, ChevronUp, Download, Pin, RotateCcw, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
-import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { focusPreviewedRow, PREVIEW_DRAWER_ID, PREVIEW_HEADING_ID } from '../lib/previewFocus'
 import { previewItemId } from '../lib/previewItemId'
@@ -16,6 +15,7 @@ import { PreviewVideo } from './PreviewVideo'
 import { PreviewArchive } from './PreviewArchive'
 import { PreviewDisabledNotice } from './PreviewDisabledNotice'
 import { AddToPlayerButton } from './AddToPlayerButton'
+import { PinButton } from './PinButton'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -63,7 +63,6 @@ export function PreviewDrawer({
   entry, onEntryChange, fileNavigation,
 }: Props) {
   useLocale()
-  const { pins, addPin } = usePinnedPreviews()
   const caps = useCapabilities(connectionId)
   // 中身のプレビューが「対象が無い」と知らせてきたファイル。ファイルを切り替えたら自然に外れるよう、
   // 真偽ではなく対象を覚える。無いファイルにはピン留めもダウンロードも出さない。
@@ -90,10 +89,6 @@ export function PreviewDrawer({
   const access = previewAccess({ key: k }, caps)
   const viewable = hasViewablePreview(access)
   const filename = k.split('/').pop() ?? 'file'
-  // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内のエントリは TarEntryModal 側の
-  // ピン留めが担当する) ので entryPath なしの ID で比較する。
-  const alreadyPinned = pins.some(p => p.id === objectId)
-  const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
   return (
     // シートと後ろの幕をまとめる要素。この外を inert にする (usePreviewSheet)。箱は作らない (display: contents)。
     <div className="drawer-layer" ref={layerRef}>
@@ -139,20 +134,9 @@ export function PreviewDrawer({
             {kind === 'audio' && access.content && !missing && (
               <AddToPlayerButton target={{ connectionId, bucket, key: k }} />
             )}
-            {/* 一覧の行のメニューと同じく、見せられるものが無いファイルは留めない。tar はカードに中身の一覧が出る。 */}
-            {viewable && !missing && (
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => addPin({ connectionId, bucket, key: k })}
-                disabled={alreadyPinned}
-                data-added={alreadyPinned ? 'true' : undefined}
-                aria-label={pinLabel}
-                title={pinLabel}
-              >
-                <Pin size={16} fill={alreadyPinned ? 'currentColor' : 'none'} aria-hidden="true" />
-              </button>
-            )}
+            {/* 一覧の行のメニューと同じく、見せられるものが無いファイルは留めない。tar はカードに中身の一覧が出る。
+                留めるのは今開いている k だけなので entryPath なしで渡す (tar の中のエントリは TarEntryModal が留める)。 */}
+            {viewable && !missing && <PinButton target={{ connectionId, bucket, key: k }} />}
             {caps.download && !missing && (
               <a
                 className="icon-button"
