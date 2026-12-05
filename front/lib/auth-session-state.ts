@@ -1,3 +1,4 @@
+import type { CheckedSession } from './api/auth-client'
 import type { AuthUser } from './auth-context'
 
 /**
@@ -12,6 +13,8 @@ export interface AuthSessionState {
   screenUser: AuthUser | null
   /** ログイン中に session が切れたか。ログイン画面で理由を伝える。 */
   sessionExpired: boolean
+  /** User を無効にされて session が止まったときの API の文。ログイン画面で、切れた理由としてそのまま出す。 */
+  accountDisabledMessage: string | null
   /** 利用者がサインアウトした直後か。ログイン画面で、サインアウトできたことを伝える。 */
   signedOut: boolean
   /**
@@ -23,12 +26,12 @@ export interface AuthSessionState {
 }
 
 export type AuthSessionEvent =
-  /** /api/auth/me で今の session の User を確かめた。null は session が無いこと。 */
-  | { type: 'checked'; user: AuthUser | null }
+  /** /api/auth/me で今の session を確かめた。user が null なら session が無い。 */
+  | ({ type: 'checked' } & CheckedSession)
   | { type: 'loggedOut'; idpLogoutUnavailable?: boolean }
 
 export const SIGNED_OUT: AuthSessionState = {
-  user: null, screenUser: null, sessionExpired: false, signedOut: false, idpLogoutIncomplete: false,
+  user: null, screenUser: null, sessionExpired: false, accountDisabledMessage: null, signedOut: false, idpLogoutIncomplete: false,
 }
 
 export function nextAuthSession(state: AuthSessionState, event: AuthSessionEvent): AuthSessionState {
@@ -41,12 +44,18 @@ export function nextAuthSession(state: AuthSessionState, event: AuthSessionEvent
       user: null,
       screenUser: state.screenUser,
       sessionExpired: state.sessionExpired || state.user !== null,
+      accountDisabledMessage: event.accountDisabledMessage,
       signedOut: state.signedOut,
       idpLogoutIncomplete: state.idpLogoutIncomplete,
     }
   }
   return {
-    user, screenUser: screenUserAfterCheck(state.screenUser, user), sessionExpired: false, signedOut: false, idpLogoutIncomplete: false,
+    user,
+    screenUser: screenUserAfterCheck(state.screenUser, user),
+    sessionExpired: false,
+    accountDisabledMessage: null,
+    signedOut: false,
+    idpLogoutIncomplete: false,
   }
 }
 
