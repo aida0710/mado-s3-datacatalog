@@ -3,6 +3,7 @@ import { TarPreview } from './types'
 import { SHORT_CACHE_TTL_MS, TTLCache } from './cache'
 import { buildUrl, cacheKey, fetchApiResponse, storagePath } from './http'
 import { loadTarPreviewStream, type TarPreviewCallbacks } from './tar-preview-stream'
+import { joinTarPageLoad, startTarPageLoad } from './tar-page-loads'
 export type { TarEntry, TarPreviewCallbacks } from './tar-preview-stream'
 
 const tarCache = new TTLCache<z.infer<typeof TarPreview>>(SHORT_CACHE_TTL_MS)
@@ -111,15 +112,23 @@ export const previewClient = {
     // tar.gz / tar.xz は 1 ページめくるたびにアーカイブ全体を再 download/decode
     // しているので効果が大きい。コールバック (onMode/onEntry/onProgress) は
     // キャッシュヒット時には呼ばれない (= 進捗 UI が出ないが、瞬時に終わる)。
+    // 読み込み中のページを開いたときは、その読み込みの進み具合を受け取る (tar-page-loads)。
     const pageKey = cacheKey('tar', connectionId, bucket, key, offset ?? 0, limit ?? 0)
-    return tarCache.get(pageKey, async () => {
-      return loadTarPreviewStream(buildUrl(storagePath(connectionId, '/preview/tar'), {
-        bucket,
-        key,
-        limit:  limit  != null ? String(limit)  : undefined,
-        offset: offset != null ? String(offset) : undefined,
-      }), callbacks)
+    let startedLoad = false
+    const page = tarCache.get(pageKey, () => {
+      startedLoad = true
+      return startTarPageLoad(pageKey, callbacks, sharedCallbacks =>
+        loadTarPreviewStream(buildUrl(storagePath(connectionId, '/preview/tar'), {
+          bucket,
+          key,
+          limit:  limit  != null ? String(limit)  : undefined,
+          offset: offset != null ? String(offset) : undefined,
+        }), sharedCallbacks))
     })
+    // キャッシュは読み込みを始めるとき loader をその場で (await より前に) 呼ぶので、ここで startedLoad は決まっている。
+    // 自分で始めていなければ、読み込み中の Promise を受け取ったか、読み込み済みの値を受け取った。
+    if (!startedLoad) joinTarPageLoad(pageKey, callbacks)
+    return page
   },
 
   // 1 アーカイブの全ページを破棄 (手動 refresh などから呼ぶ)。
