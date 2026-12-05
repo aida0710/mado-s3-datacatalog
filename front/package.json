@@ -53,8 +53,8 @@
   },
   "overrides": {
     "monaco-editor": {
-      "dompurify": "^3.4.16"
+      "dompurify": "^3.5.1"
     },
-    "dompurify": "^3.4.18"
+    "dompurify": "^3.5.1"
   }
 }
