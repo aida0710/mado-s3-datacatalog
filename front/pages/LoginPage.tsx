@@ -100,7 +100,8 @@ export function LoginPage({
                 {translate('loginPage.youHaveSignedOutOfMadoButCould', { value0: oidcLabel })}
               </p>
             )}
-            {overlay && <p>{translate('loginPage.signInWithTheSameAccountToReturn')}</p>}
+            {/* 無効にされた User は同じアカウントでは入れないので、入り直せば戻れるとは書かない。 */}
+            {overlay && !accountDisabledMessage && <p>{translate('loginPage.signInWithTheSameAccountToReturn')}</p>}
           </div>
         )}
 

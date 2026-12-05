@@ -169,7 +169,7 @@ describe('AuthGate — API の 401', () => {
     expect(screen.getByText('ログイン後の画面').closest('[inert]')).not.toBeNull()
   })
 
-  it('使っている間に User を無効にされたら、ログイン画面に「切れた」ではなく無効にされたことを API の文で出す', async () => {
+  it('使っている間に User を無効にされたら、ログイン画面に「切れた」「入り直せば戻る」ではなく無効にされたことを API の文で出す', async () => {
     const disabledMessage = 'this account is disabled. Ask an administrator to enable it'
     let accountDisabled = false
     stubServer({
@@ -187,6 +187,7 @@ describe('AuthGate — API の 401', () => {
 
     expect(await screen.findByText(disabledMessage, {}, { timeout: SESSION_CHECK_TIMEOUT_MS })).toBeInTheDocument()
     expect(screen.queryByText('セッションが切れました。もう一度ログインしてください。')).not.toBeInTheDocument()
+    expect(screen.queryByText('同じアカウントでログインすると、開いていた画面に戻ります。')).not.toBeInTheDocument()
   })
 
   it('画面が出た直後に API が 401 を返しても取りこぼさず、ログイン画面を重ねる', async () => {
