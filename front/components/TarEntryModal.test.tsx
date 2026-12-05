@@ -115,13 +115,13 @@ describe('TarEntryModal - URL コピー', () => {
         onClose={() => {}}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'URL をコピー' }))
+    await userEvent.click(screen.getByRole('button', { name: 'URLをコピー' }))
     await userEvent.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
     expect(copyText).toHaveBeenCalledWith(
       `${window.location.origin}/storage/c/b/rec/?preview=rec%2Fa.tar&entry=audio%2Fu1.bin`,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'URL をコピー' }))
+    await userEvent.click(screen.getByRole('button', { name: 'URLをコピー' }))
     await userEvent.click(screen.getByRole('menuitem', { name: /生データ URL をコピー/ }))
     // 相対パスのままコピーするとホストが分からず、受け取った側が開けない。
     expect(copyText).toHaveBeenLastCalledWith(
@@ -234,7 +234,7 @@ describe('TarEntryModal - 無いエントリ', () => {
     renderEntry('./missing.txt')
     expect(await screen.findByText('entry not found: ./missing.txt')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ピン留め' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'URL をコピー' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'URLをコピー' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /ダウンロード/ })).not.toBeInTheDocument()
   })
 

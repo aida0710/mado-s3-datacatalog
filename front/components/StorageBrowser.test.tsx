@@ -292,7 +292,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     // page 2 で nextCursor=STUCK が再来 → cursor が進まない → 「次」disable
     expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
     // 案内文も出る
-    expect(screen.getByText(/cursor を進めずに同じトークン/)).toBeInTheDocument()
+    expect(screen.getByText(/カーソルを進めずに同じトークン/)).toBeInTheDocument()
   })
 
   it('ディレクトリ行のコピーメニューに Web URL と S3 URL がある', async () => {

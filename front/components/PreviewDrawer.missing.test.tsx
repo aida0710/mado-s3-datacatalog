@@ -33,12 +33,12 @@ describe('PreviewDrawer - 対象が無いファイル', () => {
   ])('%sのプレビューが対象無しと知らせてきたら、ピン留めとダウンロードを出さない', (_kind, name) => {
     render(<PreviewDrawer connectionId="c" bucket="b" k={`a/${name}`} onClose={() => {}} />)
     expect(screen.getByLabelText('ピン留め')).toBeInTheDocument()
-    expect(screen.getByLabelText(`${name} をダウンロード`)).toBeInTheDocument()
+    expect(screen.getByLabelText(`${name}をダウンロード`)).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('report-missing'))
 
     expect(screen.queryByLabelText('ピン留め')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(`${name} をダウンロード`)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(`${name}をダウンロード`)).not.toBeInTheDocument()
     expect(screen.getByLabelText('プレビューを閉じる')).toBeInTheDocument()
   })
 
@@ -47,6 +47,6 @@ describe('PreviewDrawer - 対象が無いファイル', () => {
     fireEvent.click(screen.getByText('report-missing'))
     rerender(<PreviewDrawer connectionId="c" bucket="b" k="a/other.wav" onClose={() => {}} />)
     expect(screen.getByLabelText('ピン留め')).toBeInTheDocument()
-    expect(screen.getByLabelText('other.wav をダウンロード')).toBeInTheDocument()
+    expect(screen.getByLabelText('other.wavをダウンロード')).toBeInTheDocument()
   })
 })

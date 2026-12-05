@@ -26,13 +26,13 @@ function renderDrawer(caps: Partial<Capabilities>, k = 'a/b.txt') {
 describe('PreviewDrawer の権限による出し分け', () => {
   it('既定 (全許可) では DL ボタンとプレビュー本体が出る', () => {
     renderDrawer({})
-    expect(screen.getByLabelText('b.txt をダウンロード')).toBeInTheDocument()
+    expect(screen.getByLabelText('b.txtをダウンロード')).toBeInTheDocument()
     expect(screen.getByText('text-preview')).toBeInTheDocument()
   })
 
   it('ダウンロードが無効なら DL ボタンだけ消える (プレビューは残る)', () => {
     renderDrawer({ download: false })
-    expect(screen.queryByLabelText('b.txt をダウンロード')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('b.txtをダウンロード')).not.toBeInTheDocument()
     expect(screen.getByText('text-preview')).toBeInTheDocument()
   })
 
@@ -104,6 +104,6 @@ describe('PreviewDrawer の権限による出し分け', () => {
       .mockResolvedValue([])
     render(<PreviewDrawer connectionId="c1" bucket="bkt" k="a/b.txt" onClose={() => {}} />)
     await waitFor(() =>
-      expect(screen.getByLabelText('b.txt をダウンロード')).toBeInTheDocument())
+      expect(screen.getByLabelText('b.txtをダウンロード')).toBeInTheDocument())
   })
 })
