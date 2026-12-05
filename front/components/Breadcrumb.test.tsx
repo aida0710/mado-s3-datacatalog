@@ -65,4 +65,14 @@ describe('Breadcrumb - 現在地コピーメニュー', () => {
     expect(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
       .toHaveAttribute('title', `${window.location.origin}/storage/c1/example-bucket/`)
   })
+
+  // URL はパーセント符号にしてあるので、行のメニューと同じく、見せる値だけ日本語の名前に戻す。
+  it('日本語のディレクトリでは、Web URL を日本語の名前のまま見せる', async () => {
+    const user = userEvent.setup()
+    renderBreadcrumb('収録/')
+    await user.click(screen.getByRole('button', { name: COPY }))
+
+    expect(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
+      .toHaveAttribute('title', `${window.location.origin}/storage/c1/example-bucket/収録/`)
+  })
 })
