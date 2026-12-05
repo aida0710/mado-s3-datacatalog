@@ -425,7 +425,7 @@ function BucketTableRow({
                 <td className="bucket-col-actions">
                     <CopyMenu
                         items={items}
-                        ariaLabel={translate('copyMenu.actionsFor', { value0: bucket.name })}
+                        ariaLabel={translate('copyMenu.actionsFor', {value0: bucket.name})}
                         tabIndex={tabIndex}
                     />
                 </td>
