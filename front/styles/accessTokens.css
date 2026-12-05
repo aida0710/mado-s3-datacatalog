@@ -11,7 +11,7 @@
 .access-token-row h3 { margin: 0 0 6px; font-size: var(--font-size-md); }
 .access-token-row p { margin: 4px 0; font-size: var(--font-size-sm); }
 .access-token-identity, .access-token-grants { min-width: 0; }
-.access-token-identity code { font-size: var(--font-size-xs); }
+.access-token-identity code { font-size: var(--font-size-sm); }
 .access-token-controls { display: flex; align-items: flex-start; gap: 12px; }
 .access-token-scope-list { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-size-sm); }
 .access-token-actions { position: relative; }
@@ -33,7 +33,7 @@
 .internal-permissions__row label, .token-connections__option { display: flex; align-items: center; gap: 8px; }
 .internal-permissions__row input, .token-connections__option input { width: auto; flex: 0 0 auto; }
 .token-connections__option { padding: 8px; overflow-wrap: anywhere; }
-.token-connections__option small { display: block; font-size: var(--font-size-xs); }
+.token-connections__option small { display: block; font-size: var(--font-size-sm); }
 .token-connections__list {
   /* 接続の一覧が長くても、フォームのボタンを手の届かない所へ押し出さないようにする。 */
   --connection-list-height: 200px;
