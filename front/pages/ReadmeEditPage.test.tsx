@@ -126,6 +126,13 @@ describe('ReadmeEditPage — 権限', () => {
     expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([input]) => String(input).split('?')[0])).not.toContain(README_PATH)
   })
+
+  it('編集できないときも、README のあるディレクトリの一覧へ戻るボタンを出す', () => {
+    stubServer([() => json(200, readmeBody('既存の本文'))])
+    renderReadmeEditPage('/storage/c/edit-readme/b/docs/', 'viewer')
+
+    expect(screen.getByRole('link', { name: '一覧へ戻る' })).toHaveAttribute('href', '/storage/c/b/docs/')
+  })
 })
 
 describe('ReadmeEditPage — 履歴のバージョンを読み込む', () => {

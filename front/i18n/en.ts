@@ -676,6 +676,7 @@ export const englishMessages = {
   "previewVideo.couldNotFetchVideo": "Could not fetch video:",
   "previewVideo.fetchingVideo": "Fetching video…",
   "previewVideo.videoPreviewOf": "Video preview of {value0}",
+  "readmeEditPage.backToList": "Back to list",
   "readmeEditPage.loadedTheVersionSavedBy": "Loaded the version saved by {value0} on {value1}. The README doesn't change until you save.",
   "readmeEditPage.noBucketSpecified": "No bucket specified",
   "readmeEditPage.readmeContentMarkdown": "README content (Markdown)",

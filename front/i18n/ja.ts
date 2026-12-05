@@ -674,6 +674,7 @@ export const japaneseMessages = {
   "previewVideo.couldNotFetchVideo": "動画を取得できません:",
   "previewVideo.fetchingVideo": "動画を取得中…",
   "previewVideo.videoPreviewOf": "{value0} の動画プレビュー",
+  "readmeEditPage.backToList": "一覧へ戻る",
   "readmeEditPage.loadedTheVersionSavedBy": "{value0}が{value1}に保存したバージョンを読み込みました。保存するまでREADMEは変わりません。",
   "readmeEditPage.noBucketSpecified": "バケットがありません",
   "readmeEditPage.readmeContentMarkdown": "README 本文 (Markdown)",
