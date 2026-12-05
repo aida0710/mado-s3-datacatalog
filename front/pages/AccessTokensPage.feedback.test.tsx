@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { INTERNAL_API_PERMISSIONS } from '../../api/shared/access-token-permissions'
@@ -68,8 +68,11 @@ describe('Access Tokens の一覧と操作の結果', () => {
     expect(within(list).getByRole('checkbox', { name: /Research storage/ })).toBeChecked()
     expect(within(list).getByRole('checkbox', { name: /Archive storage/ })).not.toBeChecked()
     const selected = within(dialog).getByRole('group', { name: '選択中' })
-    await user.click(within(selected).getByRole('button', { name: 'Research storageの選択を外す' }))
+    // キーボードで札を外すと、押した札が消えてもフォーカスは body に落とさず、すぐ後ろの検索欄へ移す。
+    within(selected).getByRole('button', { name: 'Research storageの選択を外す' }).focus()
+    await user.keyboard('{Enter}')
     expect(within(dialog).queryByRole('group', { name: '選択中' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('searchbox', { name: '接続を検索' })).toHaveFocus()
     expect(within(list).queryByRole('checkbox', { name: /Research storage/ })).not.toBeInTheDocument()
   })
 
@@ -107,6 +110,38 @@ describe('Access Tokens の一覧と操作の結果', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('日時の欄で Esc を押すと、close request にさせずに1回だけ確かめ、断れば開いたままにする', async () => {
+    const user = userEvent.setup()
+    mockRequests(() => response({ tokens: [] }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<AccessTokensPage />)
+    await user.click(await screen.findByRole('button', { name: 'アクセストークンを作成' }))
+    const dialog = screen.getByRole('dialog')
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: '有効期限' }), 'calendar')
+
+    // keydown を止めないと、Chromium は止められない2回目の cancel を送り、ネイティブの dialog だけが閉じる。
+    const escape = createEvent.keyDown(within(dialog).getByLabelText('有効期限の日時'), { key: 'Escape' })
+    fireEvent(within(dialog).getByLabelText('有効期限の日時'), escape)
+    expect(escape.defaultPrevented).toBe(true)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('ブラウザがダイアログを閉じたら画面でも閉じ、もう一度作成を押すと開き直せる', async () => {
+    const user = userEvent.setup()
+    mockRequests(() => response({ tokens: [] }))
+    render(<AccessTokensPage />)
+    await user.click(await screen.findByRole('button', { name: 'アクセストークンを作成' }))
+    // ブラウザが閉じたときと同じく、open を外してから close を送る (jsdom の close() は知らせを送らない)。
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog')
+    dialog.close()
+    fireEvent(dialog, new Event('close'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'アクセストークンを作成' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
   it('無効にしたら知らせて元に戻せるようにし、削除したら知らせる', async () => {
     const user = userEvent.setup()
     let current: AccessToken | null = { ...token, permissions: ['capacity:read'], connections: ['*'] }
@@ -131,6 +166,6 @@ describe('Access Tokens の一覧と操作の結果', () => {
     await openActions('ML Tracking')
     await user.click(screen.getByRole('button', { name: '削除' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除' }))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('ML Trackingを削除しました。'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('「ML Tracking」を削除しました。'))
   })
 })

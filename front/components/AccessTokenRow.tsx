@@ -4,17 +4,11 @@ import { fmtDateTime } from '../lib/format'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 import { summarizeInternalPermissions } from '../i18n/translateInternalPermission'
+import { tokenConnectionLabels } from '../i18n/tokenConnectionLabels'
 import type { AccessToken } from '../types/accessTokens'
 
 const statusLabels = { active: 'accessTokens.active', disabled: 'accessTokens.disabled', expired: 'accessTokens.expired' } as const
 const statusClasses = { active: 'status-success', disabled: 'status-neutral', expired: 'status-attention' }
-
-/** 許可する接続を名前で並べる。名前の表を読めないあいだは ID を出す。 */
-function connectionLabels(connections: readonly string[], connectionNames: ReadonlyMap<string, string> | null): string {
-  if (connections.includes('*')) return translate('accessTokens.allConnections')
-  if (!connectionNames) return connections.join(', ')
-  return connections.map(id => connectionNames.get(id) ?? translate('accessTokens.connectionNotFound', { value0: id })).join(', ')
-}
 
 export function AccessTokenRow({ token, connectionNames, busy, onEdit, onRegenerate, onDelete, onToggle }: {
   token: AccessToken
@@ -45,7 +39,7 @@ export function AccessTokenRow({ token, connectionNames, busy, onEdit, onRegener
         <div className="access-token-scope-list">
           {summarizeInternalPermissions(token.permissions).map(summary => <span className="chip" key={summary}>{summary}</span>)}
         </div>
-        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {connectionLabels(token.connections, connectionNames)}</p>}
+        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {tokenConnectionLabels(token.connections.map(id => ({ id })), connectionNames)}</p>}
         <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTime(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
         <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTime(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
       </div>

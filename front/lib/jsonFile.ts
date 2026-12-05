@@ -56,10 +56,14 @@ export interface ImportPreview {
   skipped: string[]
   /** 置き換えで、ファイルに無いので消すもの。 */
   removed: string[]
-  /** ファイルの中身が足りず取り込めないもの。「名前: 理由」の形。 */
+}
+export type ImportPreviews = Record<ImportMode, ImportPreview> & {
+  /**
+   * ファイルの中身が足りず取り込めないもの。「名前: 理由」の形。ファイルの中身だけで決まり、取り込み方法に
+   * よらないので、方法ごとには持たない (ダイアログでも 1 か所にだけ出す)。
+   */
   rejected: string[]
 }
-export type ImportPreviews = Record<ImportMode, ImportPreview>
 
 /** 取り込みの結果。件数のまとめか、取り込めなかった理由。 */
 export type ImportResult =

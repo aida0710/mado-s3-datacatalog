@@ -1,7 +1,8 @@
 import { INTERNAL_API_PERMISSIONS, type InternalApiPermission } from '../../api/shared/access-token-permissions'
 import type { AuditCategory } from '../../api/shared/audit-categories'
 import { fmtDateTime } from '../lib/format'
-import { translateInternalPermission } from './translateInternalPermission'
+import { summarizeInternalPermissions } from './translateInternalPermission'
+import { tokenConnectionLabels, type TokenConnection } from './tokenConnectionLabels'
 import { roleName } from './userRoleOptions'
 import { translate } from './translate'
 
@@ -61,7 +62,7 @@ export const ACTION_LABELS: Record<string, string> = {
 
 // 操作の種類の選択肢。操作をする画面の区分の名前で出す。
 export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
-  get users() { return `${translate('section.users')}・${translate('section.account')}` },
+  get users() { return translate('adminPage.auditCategoryUsersAndAccount', { value0: translate('section.users'), value1: translate('section.account') }) },
   get accessTokens() { return translate('section.accessTokens') },
   get connections() { return translate('section.connections') },
   get tags() { return translate('tokenPermissions.group.tags') },
@@ -93,16 +94,38 @@ function formatPlainValue(value: unknown): string {
   return String(value)
 }
 
+/** 監査の詳細の値を書くのに使う、記録の外の情報。 */
+export interface AuditValueContext {
+  resourceType: string | null
+  /** 接続の ID から名前を引く表。読めないあいだは null で、ID のまま出す。 */
+  connectionNames: ReadonlyMap<string, string> | null
+}
+
+function isStringArray(values: unknown[]): values is string[] {
+  return values.every(value => typeof value === 'string')
+}
+
+// API はトークンの許可する接続を「名前 (ID)」で残す (api/lib/access-token-audit.ts)。名前を引けなかった値と、
+// 名前を残す前の記録は ID だけ。ID は空白と括弧を含まないので、末尾の「 (ID)」で見分ける。
+const RECORDED_CONNECTION = /^(?<name>.+) \((?<id>[^()\s]+)\)$/s
+
+function recordedConnection(value: string): TokenConnection {
+  const groups = RECORDED_CONNECTION.exec(value)?.groups
+  return groups?.id ? { id: groups.id, recordedName: groups.name } : { id: value }
+}
+
 /** 変わった値を、その項目を編集する画面と同じ表記で出す。知らない項目は値をそのまま出す。 */
-export function formatAuditChangeValue(input: { resourceType: string | null; field: string; value: unknown }): string {
+export function formatAuditChangeValue(input: AuditValueContext & { field: string; value: unknown }): string {
   const { resourceType, field, value } = input
   if (value === null || value === undefined || value === '') return '—'
   const values: unknown[] = Array.isArray(value) ? value : [value]
+  // トークンの一覧と同じく、機能ごとに「Tags: 読み取り・編集」とまとめ、作成ダイアログの機能の順に並べる。
   if (field === 'permissions' && values.every(isInternalApiPermission)) {
-    return values.map(permission => translateInternalPermission(permission)).join(', ')
+    return summarizeInternalPermissions(values).join(', ')
   }
   if (field === 'roles') return values.map(role => roleName(String(role))).join(', ')
-  if (field === 'connections' && values.includes('*')) return translate('accessTokens.allConnections')
+  // トークンの一覧と同じく今の接続の名前で出す。消した接続は、記録に残っている名前 (無ければ ID) に「見つかりません」を添える。
+  if (field === 'connections' && isStringArray(values)) return tokenConnectionLabels(values.map(recordedConnection), input.connectionNames)
   if (field === 'expiresAt' && typeof value === 'string') return fmtDateTime(value)
   if (field === 'status' && typeof value === 'string') return statusLabel(resourceType, value) ?? value
   return formatPlainValue(value)
@@ -115,8 +138,9 @@ const HIDDEN_DETAIL_KEYS = new Set([
 ])
 
 /** 変わった値（changes）が無い記録で、詳細に並べる項目と値。 */
-export function otherAuditDetails(input: { resourceType: string | null; details: Record<string, unknown> | null }): Array<[string, string]> {
-  return Object.entries(input.details ?? {})
+export function otherAuditDetails(input: AuditValueContext & { details: Record<string, unknown> | null }): Array<[string, string]> {
+  const { details, ...context } = input
+  return Object.entries(details ?? {})
     .filter(([key]) => !HIDDEN_DETAIL_KEYS.has(key))
-    .map(([key, value]) => [key, formatAuditChangeValue({ resourceType: input.resourceType, field: key, value })])
+    .map(([key, value]) => [key, formatAuditChangeValue({ ...context, field: key, value })])
 }

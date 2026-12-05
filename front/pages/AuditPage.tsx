@@ -9,6 +9,7 @@ import { EMPTY_AUDIT_FILTERS, hasAuditFilters, toAuditQuery } from '../lib/audit
 import { fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import { isFromRowControl } from '../lib/rowClick'
 import { useAuditEvents, type AuditEventRow } from '../lib/useAuditEvents'
+import { useConnectionNames } from '../lib/useConnectionNames'
 import { useOpenRows } from '../lib/useOpenRows'
 import { ACTION_LABELS, formatAuditChangeValue, otherAuditDetails } from '../i18n/auditLabels'
 import { localizeMessage } from '../i18n/localizeMessage'
@@ -26,14 +27,24 @@ function auditDetailsView(details: AuditEventRow['details']): z.infer<typeof Aud
   return parsed.success ? parsed.data : {}
 }
 
+/** 変わった値に許可する接続があるか。接続の名前の表は、その詳細を開いたときにだけ読む。 */
+function changesConnections(event: AuditEventRow): boolean {
+  return auditDetailsView(event.details).changes?.some(change => change.field === 'connections') ?? false
+}
+
 /** 対象の名前。名前を残していない古い記録は ID を出す。 */
 function auditTargetLabel(event: AuditEventRow): string {
   return auditDetailsView(event.details).target?.displayName ?? event.resource_id ?? '—'
 }
 
-function AuditEventDetails({ event, isNarrow }: { event: AuditEventRow; isNarrow: boolean }) {
+function AuditEventDetails({ event, isNarrow, connectionNames }: {
+  event: AuditEventRow
+  isNarrow: boolean
+  connectionNames: ReadonlyMap<string, string> | null
+}) {
   const changes = auditDetailsView(event.details).changes ?? []
-  const otherDetails = changes.length === 0 ? otherAuditDetails({ resourceType: event.resource_type, details: event.details }) : []
+  const context = { resourceType: event.resource_type, connectionNames }
+  const otherDetails = changes.length === 0 ? otherAuditDetails({ ...context, details: event.details }) : []
   return (
     <>
       <dl className="audit-detail">
@@ -47,9 +58,9 @@ function AuditEventDetails({ event, isNarrow }: { event: AuditEventRow; isNarrow
           <div key={`${change.field}-${index}`}>
             <dt>{change.label ?? change.field}</dt>
             <dd className="audit-change">
-              <del>{formatAuditChangeValue({ resourceType: event.resource_type, field: change.field, value: change.before })}</del>
+              <del>{formatAuditChangeValue({ ...context, field: change.field, value: change.before })}</del>
               <span aria-hidden="true">→</span>
-              <ins>{formatAuditChangeValue({ resourceType: event.resource_type, field: change.field, value: change.after })}</ins>
+              <ins>{formatAuditChangeValue({ ...context, field: change.field, value: change.after })}</ins>
             </dd>
           </div>
         ))}
@@ -70,6 +81,7 @@ export default function AuditPage() {
   const query = useMemo(() => toAuditQuery(filters), [filters])
   const { events, nextCursor, loading, loadingMore, error, reload, loadMore } = useAuditEvents(query)
   const [openIds, toggleRow] = useOpenRows<string>()
+  const connectionNames = useConnectionNames(events.some(event => openIds.has(event.id) && changesConnections(event)))
   // 狭い画面では時刻と操作だけを列にし、対象の名前は操作の下に出す。操作者は開いた詳細に出す。
   const isNarrow = useMediaQuery(narrowerThan('md'))
   const columnCount = isNarrow ? 3 : 5
@@ -112,7 +124,7 @@ export default function AuditPage() {
                     className={isOpen ? 'clickable-row selected' : 'clickable-row'}
                     onClick={clickEvent => { if (!isFromRowControl(clickEvent)) toggleRow(event.id) }}
                   >
-                    <td>
+                    <td className={isNarrow ? undefined : 'audit-time'}>
                       {/* ほかの画面と同じ分までの形で出す。同じ分に並ぶ記録の前後は、秒まで title で見られる。 */}
                       <time dateTime={event.occurred_at} title={fmtDateTimeWithSeconds(event.occurred_at)}>{fmtDateTime(event.occurred_at)}</time>
                     </td>
@@ -132,7 +144,7 @@ export default function AuditPage() {
                   </tr>,
                   isOpen && (
                     <tr key={`${event.id}-details`} id={detailId} className="responsive-table-details">
-                      <td colSpan={columnCount}><AuditEventDetails event={event} isNarrow={isNarrow} /></td>
+                      <td colSpan={columnCount}><AuditEventDetails event={event} isNarrow={isNarrow} connectionNames={connectionNames} /></td>
                     </tr>
                   ),
                 ]

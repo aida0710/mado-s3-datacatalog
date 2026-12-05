@@ -3,12 +3,14 @@ import { authClient } from '../lib/api/auth-client'
 import { useAuth } from '../lib/auth-context'
 import { fieldInputProps } from './formFieldAttributes'
 import { FormField } from './FormField'
+import { FormResultMessage, type FormResult } from './FormResultMessage'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 /**
  * パスワードの変更。誤りはプロフィールの保存とは分けて、この中 (確認の欄の下と、変更のボタンの下) に出す。
+ * ボタンの下の誤りは、ボタンが画面の下端にあると画面の外になるので、そこまで送ってフォーカスを移す。
  * 長さと空欄はブラウザの検証に任せる (理由をその欄に出してくれる)。
  */
 export function AccountPasswordForm() {
@@ -18,7 +20,7 @@ export function AccountPasswordForm() {
   const confirmationId = `${idPrefix}-confirmation`
   const [busy, setBusy] = useState(false)
   const [confirmationMismatch, setConfirmationMismatch] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<FormResult | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const changePassword = async (event: FormEvent<HTMLFormElement>) => {
@@ -42,7 +44,7 @@ export function AccountPasswordForm() {
       await auth.reload()
       setNotice(translate('signatureSettings.passwordChanged'))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : translate('common.couldNotChangePassword'))
+      setError({ kind: 'error', message: cause instanceof Error ? cause.message : translate('common.couldNotChangePassword') })
     } finally {
       setBusy(false)
     }
@@ -75,7 +77,7 @@ export function AccountPasswordForm() {
           <button type="submit" className="button primary" disabled={busy}>{busy ? translate('signatureSettings.changing') : translate('common.change')}</button>
           {notice && <span className="form-submit-row__status" role="status">{localizeMessage(notice)}</span>}
         </div>
-        {error && <p className="notice error" role="alert">{localizeMessage(error)}</p>}
+        <FormResultMessage result={error} />
       </form>
     </details>
   )

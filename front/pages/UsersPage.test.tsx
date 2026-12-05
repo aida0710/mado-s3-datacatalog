@@ -118,7 +118,7 @@ describe('UsersPage', () => {
     const form = await openRow('相田')
     await userEvent.click(within(form).getByRole('button', { name: 'パスワードを再発行' }))
     const dialog = screen.getByRole('dialog', { name: 'パスワードを再発行' })
-    expect(dialog).toHaveTextContent('相田のパスワードを再発行します。今のパスワードはすぐに使えなくなり、一時パスワードを一度だけ表示します。')
+    expect(dialog).toHaveTextContent('「相田」のパスワードを再発行します。今のパスワードはすぐに使えなくなり、一時パスワードを一度だけ表示します。')
     expect(fetchMock).not.toHaveBeenCalledWith(`/api/internal/users/${AIDA_ID}/reset-password`, expect.anything())
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'パスワードを再発行' }))
@@ -142,7 +142,7 @@ describe('UsersPage', () => {
     await waitFor(() => expect(requestBody(fetchMock, `/api/internal/users/${ADMIN_ID}`, 'PATCH')).toBeDefined())
     expect(requestBody(fetchMock, `/api/internal/users/${ADMIN_ID}`, 'PATCH')).not.toHaveProperty('status')
     expect(fetchMock).not.toHaveBeenCalledWith(`/api/internal/users/${ADMIN_ID}/roles`, expect.anything())
-    expect(await within(form).findByRole('status')).toHaveTextContent('Adminを更新しました。')
+    expect(await within(form).findByRole('status')).toHaveTextContent('「Admin」を更新しました。')
   })
 
   it('一覧の状態と権限を、絞り込み・選択肢と同じ表記で出し、編集欄でも選んだ権限の説明を出す', async () => {

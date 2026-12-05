@@ -77,16 +77,15 @@ function toPreview(plan: TagsImportPlan): ImportPreview {
     added: plan.create.map(tag => tag.name),
     skipped: plan.skipped,
     removed: plan.remove.map(tag => tag.name),
-    rejected: plan.rejected,
   }
 }
 
 /** 取り込み方法のダイアログに出す、方法ごとの行き先。 */
 export function previewTagsImport(entries: unknown[], existing: Tag[]): ImportPreviews {
-  return {
-    append: toPreview(planTagsImport({ entries, existing, mode: 'append' })),
-    replace: toPreview(planTagsImport({ entries, existing, mode: 'replace' })),
-  }
+  const append = planTagsImport({ entries, existing, mode: 'append' })
+  const replace = planTagsImport({ entries, existing, mode: 'replace' })
+  // 置き換えで消すのはファイルに名前の無いタグだけで、ファイルの項目の扱いはどちらの方法でも同じ。
+  return { append: toPreview(append), replace: toPreview(replace), rejected: append.rejected }
 }
 
 /** 計画どおりに消して作る。1 件ずつ API を呼び、失敗しても残りを続けて、件数をまとめる。 */

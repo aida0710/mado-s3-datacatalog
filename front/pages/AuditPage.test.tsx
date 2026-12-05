@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
+import { connectionFixture } from '../tests/connectionFixture'
 import AuditPage from './AuditPage'
 
 afterEach(() => vi.restoreAllMocks())
@@ -25,6 +26,13 @@ const tokenUpdate = auditEvent({
     ],
   },
 })
+const tokenConnectionsUpdate = auditEvent({
+  id: '4', action: 'access_token.update', resource_type: 'access_token', resource_id: 'b8c1f1d2-0000-4000-8000-000000000004',
+  details: {
+    target: { displayName: 'Capacity export' },
+    changes: [{ field: 'connections', label: '許可する接続', before: ['research'], after: ['research', 'removed-id'] }],
+  },
+})
 const settingUpdate = auditEvent({
   id: '2', action: 'setting.update', resource_type: 'setting', resource_id: 'tags_enabled',
   details: { method: 'PUT', status: 200, state: 'completed', target: { displayName: 'Tags' },
@@ -35,10 +43,15 @@ const connectionCreate = auditEvent({
   details: { method: 'POST', status: 200, state: 'completed' },
 })
 
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+}
+
+const connections = [{ ...connectionFixture('research'), name: 'Research storage' }]
+
 function mockAuditApi(events: unknown[]) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(
-    JSON.stringify({ events, nextCursor: null }), { status: 200, headers: { 'Content-Type': 'application/json' } },
-  ))
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async url =>
+    String(url).endsWith('/connections') ? jsonResponse(connections) : jsonResponse({ events, nextCursor: null }))
 }
 
 function requestedQuery(fetchMock: ReturnType<typeof mockAuditApi>, call: number) {
@@ -119,16 +132,34 @@ describe('AuditPage', () => {
     expect(screen.getByText('成功した変更だけを記録して表示しています。ログイン、閲覧、断られた操作は含みません。')).toBeInTheDocument()
   })
 
-  it('トークンの変更は、権限と状態を画面と同じ表記で前と後に並べる', async () => {
+  it('トークンの変更は、権限を機能ごとにまとめ、状態と一緒に画面と同じ表記で前と後に並べる', async () => {
     setScreenWidth('wide')
     mockAuditApi([tokenUpdate])
     render(<AuditPage />)
     await userEvent.click(await screen.findByText('アクセストークンを変更'))
     const details = screen.getByText('許可する操作').closest('dl')!
     expect(within(details).getByText('Capacity: 読み取り')).toBeInTheDocument()
-    expect(within(details).getByText('Capacity: 読み取り, Tags: 読み取り')).toBeInTheDocument()
+    expect(within(details).getByText('Tags: 読み取り, Capacity: 読み取り')).toBeInTheDocument()
     expect(within(details).getByText('有効')).toBeInTheDocument()
     expect(within(details).getByText('無効')).toBeInTheDocument()
+  })
+
+  it('許可する接続の変更は、詳細を開いたときに今の接続の一覧を読み、名前で並べる', async () => {
+    setScreenWidth('wide')
+    const fetchMock = mockAuditApi([tokenConnectionsUpdate])
+    render(<AuditPage />)
+    await userEvent.click(await screen.findByText('アクセストークンを変更'))
+    const details = screen.getByText('許可する接続').closest('dl')!
+    expect(await within(details).findByText('Research storage, removed-id（見つかりません）')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/connections'))).toHaveLength(1)
+  })
+
+  it('接続の変更が無い記録だけなら、接続の一覧は読まない', async () => {
+    setScreenWidth('wide')
+    const fetchMock = mockAuditApi([tokenUpdate])
+    render(<AuditPage />)
+    await userEvent.click(await screen.findByText('アクセストークンを変更'))
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/connections'))).toHaveLength(0)
   })
 
   it('記録の状態（method・status など）は詳細に並べず、名前の無い記録は詳細が無いと出す', async () => {
