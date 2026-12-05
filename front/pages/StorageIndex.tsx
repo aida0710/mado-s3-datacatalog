@@ -339,7 +339,7 @@ function BucketSection({title, note, viewOnly = false, buckets, renderRow}: {
                     <tr>
                         {/* ピンが何を表すか (使用中) を見出しに出す。 */}
                         <th scope="col" className="bucket-col-use">{translate('storageIndex.inUse')}</th>
-                        <th scope="col">{translate('common.bucket')}</th>
+                        <th scope="col">{translate('columnHeader.bucket')}</th>
                         <th scope="col" className="bucket-col-date">{translate('storageIndex.createdAt')}</th>
                         <th scope="col" className="bucket-col-actions"><span className="sr-only">{translate('common.actions')}</span></th>
                     </tr>

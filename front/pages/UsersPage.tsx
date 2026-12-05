@@ -98,11 +98,11 @@ export default function UsersPage() {
               <table className="responsive-table admin-users-table">
                 <thead>
                   <tr>
-                    <th scope="col">{translate('common.displayName')}</th>
-                    {!isNarrow && <th scope="col">{translate('common.emailAddress')}</th>}
-                    {!isNarrow && <th scope="col">{translate('adminPage.permissions')}</th>}
-                    {!isNarrow && <th scope="col">{translate('adminPage.authentication')}</th>}
-                    <th scope="col">{translate('common.status')}</th>
+                    <th scope="col">{translate('columnHeader.displayName')}</th>
+                    {!isNarrow && <th scope="col">{translate('columnHeader.emailAddress')}</th>}
+                    {!isNarrow && <th scope="col">{translate('columnHeader.permissions')}</th>}
+                    {!isNarrow && <th scope="col">{translate('columnHeader.authentication')}</th>}
+                    <th scope="col">{translate('columnHeader.status')}</th>
                     <th scope="col" className="responsive-table-toggle"><span className="sr-only">{translate('common.showDetails')}</span></th>
                   </tr>
                 </thead>

@@ -274,7 +274,7 @@ describe('AdminPage', () => {
 
     expect(await screen.findByRole('button', { name: '更新' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '監査ログ' })).not.toBeInTheDocument()
-    expect(screen.getByText('時刻')).toBeInTheDocument()
+    expect(screen.getByText('Time')).toBeInTheDocument()
     expect(screen.getByText('ユーザーを変更')).toBeInTheDocument()
     expect(screen.getByText('成功した変更だけを記録して表示しています。ログイン、閲覧、断られた操作は含みません。')).toBeInTheDocument()
     await userEvent.click(screen.getByText('ユーザーを変更'))

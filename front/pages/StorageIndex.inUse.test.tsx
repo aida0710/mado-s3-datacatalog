@@ -55,11 +55,11 @@ describe('バケット一覧の使用中', () => {
     expect(screen.queryByText(/ピン留めは全員で共有されます/)).toBeNull()
   })
 
-  it('列見出しの「使用中」を画面に出す', async () => {
+  it('列見出しの「In use」を画面に出す', async () => {
     renderIndex([])
     await screen.findByRole('link', { name: 'bucket-a' })
 
-    const header = screen.getByRole('columnheader', { name: '使用中' })
+    const header = screen.getByRole('columnheader', { name: 'In use' })
     expect(header.querySelector('.sr-only')).toBeNull()
   })
 

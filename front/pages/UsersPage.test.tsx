@@ -155,7 +155,7 @@ describe('UsersPage', () => {
     mockUsersApi([admin, aida])
     renderUsersPage()
     const row = (await screen.findByText('相田')).closest('tr')!
-    expect(within(row).getByText('Disabled')).toHaveClass('status-badge')
+    expect(within(row).getByText('無効')).toHaveClass('status-badge')
     expect(within(row).getByText('Viewer')).toBeInTheDocument()
 
     const form = await openRow('相田')

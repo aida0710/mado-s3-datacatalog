@@ -178,7 +178,7 @@ export default function ConnectionsPage() {
   const columns: Column[] = [
     {
       key: 'name',
-      header: translate('common.name'),
+      header: translate('columnHeader.name'),
       primary: true,
       render: connection => (
         <>
