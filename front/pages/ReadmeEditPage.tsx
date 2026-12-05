@@ -157,14 +157,17 @@ export default function ReadmeEditPage({ connectionId }: Props) {
       }
       onSaved={goBack}
       onCancel={goBack}
-      leftPane={
+      leftPane={({ showEditor }) => (
         <InsertableFileList
           connectionId={connectionId}
           bucket={bucket}
           prefix={prefix}
-          onInsert={handleInsert}
+          onInsert={entry => {
+            showEditor()
+            handleInsert(entry)
+          }}
         />
-      }
+      )}
     >
       {({ body, setBody }) => (
         <MonacoMarkdownEditor

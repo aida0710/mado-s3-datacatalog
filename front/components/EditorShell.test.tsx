@@ -19,7 +19,7 @@ function shellWith(props: {
   onSave?: (body: string) => Promise<void>
   onSaved?: () => void
   onCancel?: () => void
-  leftPane?: ReactNode
+  leftPane?: (api: { showEditor: () => void }) => ReactNode
 }) {
   const {
     initialBody = '',
@@ -27,7 +27,7 @@ function shellWith(props: {
     onSave = async () => {},
     onSaved = () => {},
     onCancel = () => {},
-    leftPane = <div data-testid="left-pane">sidebar</div>,
+    leftPane = () => <div data-testid="left-pane">sidebar</div>,
   } = props
 
   const router = createMemoryRouter([
@@ -277,5 +277,66 @@ describe('EditorShell — layout', () => {
     // もう一度押すと閉じる
     await user.click(screen.getByRole('button', { name: /閉じる/ }))
     expect(sidebar.getAttribute('data-mobile-open')).toBe('false')
+  })
+})
+
+describe('EditorShell — プレビュー', () => {
+  it('「プレビュー」を押すと保存前の本文を Markdown で描き、「編集」で同じエディタに戻る', async () => {
+    const user = userEvent.setup()
+    render(shellWith({ initialBody: '# 見出し' }))
+
+    const editor = screen.getByRole('textbox', { name: 'Markdown body' })
+    await user.type(editor, '\n\n- 追記')
+    expect(screen.getByRole('button', { name: '編集' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'プレビュー' }))
+
+    expect(screen.getByRole('button', { name: 'プレビュー' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: '見出し' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('追記')
+    // エディタは作り直さずに隠す (取り消しの履歴とカーソルを残すため)。
+    expect(editor).not.toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '編集' }))
+
+    expect(screen.getByRole('textbox', { name: 'Markdown body' })).toBe(editor)
+    expect(editor).toBeVisible()
+    expect(editor).toHaveValue('# 見出し\n\n- 追記')
+    expect(screen.queryByRole('heading', { name: '見出し' })).toBeNull()
+  })
+
+  it('プレビューの中のリンクを押しても、編集ページから移らない', async () => {
+    const user = userEvent.setup()
+    render(shellWith({ initialBody: '[spec.md](./spec.md)' }))
+    await user.click(screen.getByRole('button', { name: 'プレビュー' }))
+
+    const link = screen.getByRole('link', { name: 'spec.md' })
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    link.dispatchEvent(click)
+
+    expect(click.defaultPrevented).toBe(true)
+  })
+
+  it('編集とプレビューのボタンは、名前の付いたグループにまとめる', () => {
+    render(shellWith({ initialBody: '' }))
+    const group = screen.getByRole('group', { name: '表示' })
+    expect(within(group).getAllByRole('button').map(button => button.textContent)).toEqual(['編集', 'プレビュー'])
+  })
+
+  it('左のサイドバーから showEditor を呼ぶと、プレビュー中でもエディタに戻る', async () => {
+    const user = userEvent.setup()
+    render(shellWith({
+      initialBody: 'hello',
+      leftPane: ({ showEditor }) => <button type="button" onClick={showEditor}>リンクを挿入</button>,
+    }))
+
+    const editor = screen.getByRole('textbox', { name: 'Markdown body' })
+    await user.click(screen.getByRole('button', { name: 'プレビュー' }))
+    expect(editor).not.toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'リンクを挿入' }))
+
+    expect(screen.getByRole('button', { name: '編集' })).toHaveAttribute('aria-pressed', 'true')
+    expect(editor).toBeVisible()
   })
 })
