@@ -4,6 +4,7 @@ import { Check, ChevronDown, Settings } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
+import { useHasPermission } from '../lib/useHasPermission'
 import { storageDirectoryHref } from '../lib/route'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -14,6 +15,8 @@ import { translate } from '../i18n/translate'
  *
  * バケットの中で切り替えたときは、切り替え先に同じ名前のバケットがあれば同じ場所を開き、
  * 無ければ切り替え先のバケット一覧を開く。同じ場所の続き (?preview= など) は持っていかない。
+ *
+ * 「接続を管理…」は、接続を管理できる人にだけ出す。管理できない人が押しても、接続を変えられる画面は無い。
  */
 export function ConnectionSwitcher() {
   useLocale()
@@ -31,6 +34,7 @@ export function ConnectionSwitcher() {
   const switchSessionRef = useRef(0)
   const ref = useRef<HTMLDivElement | null>(null)
   const headingId = useId()
+  const canManageConnections = useHasPermission('connections:manage')
 
   const closeMenu = useCallback(() => {
     switchSessionRef.current++
@@ -146,14 +150,16 @@ export function ConnectionSwitcher() {
               <div className="connection-switcher-note">{translate('connectionSwitcher.noOtherConnections')}</div>
             )}
           </div>
-          <Link
-            role="menuitem"
-            className="menu-item connection-switcher-manage"
-            to="/settings"
-            onClick={closeMenu}
-          >
-            <Settings size={14} aria-hidden="true" />
-            {translate('connectionSwitcher.manageConnections')}</Link>
+          {canManageConnections && (
+            <Link
+              role="menuitem"
+              className="menu-item connection-switcher-manage"
+              to="/settings"
+              onClick={closeMenu}
+            >
+              <Settings size={14} aria-hidden="true" />
+              {translate('connectionSwitcher.manageConnections')}</Link>
+          )}
         </div>
       )}
     </div>

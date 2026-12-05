@@ -6,6 +6,8 @@ import { api } from '../lib/api/client'
 import { CONNECTION_SETTINGS_FIXTURE, PRICING_FIXTURE, STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
 import { ALL_CAPABILITIES_ON, type Connection, type ListBuckets } from '../lib/api/types'
 import { ConnectionContext } from '../lib/connectionContext'
+import { SignedInAs } from '../tests/SignedInAs'
+import type { BuiltInRole } from '../tests/authAsRole'
 import { ConnectionSwitcher } from './ConnectionSwitcher'
 
 afterEach(() => vi.restoreAllMocks())
@@ -50,18 +52,20 @@ function CurrentLocation() {
   return <output aria-label="current location">{location.pathname}</output>
 }
 
-function renderSwitcher(startPath: string) {
+function renderSwitcher(startPath: string, role: BuiltInRole = 'admin') {
   vi.spyOn(api, 'listConnections').mockResolvedValue([archive, research])
   const page = <><ConnectionSwitcher /><CurrentLocation /></>
   return render(
-    <MemoryRouter initialEntries={[startPath]}>
-      <ConnectionContext.Provider value={research}>
-        <Routes>
-          <Route path="/storage/:connectionId/:bucket/*" element={page} />
-          <Route path="/storage/:connectionId/" element={page} />
-        </Routes>
-      </ConnectionContext.Provider>
-    </MemoryRouter>,
+    <SignedInAs role={role}>
+      <MemoryRouter initialEntries={[startPath]}>
+        <ConnectionContext.Provider value={research}>
+          <Routes>
+            <Route path="/storage/:connectionId/:bucket/*" element={page} />
+            <Route path="/storage/:connectionId/" element={page} />
+          </Routes>
+        </ConnectionContext.Provider>
+      </MemoryRouter>
+    </SignedInAs>,
   )
 }
 
@@ -90,6 +94,14 @@ describe('ConnectionSwitcher', () => {
     const list = screen.getByRole('group', { name: 'Connections' })
     expect(list).toContainElement(screen.getByRole('menuitemradio', { name: /Archive storage/ }))
     expect(list).not.toContainElement(screen.getByRole('menuitem', { name: '接続を管理…' }))
+  })
+
+  it.each<BuiltInRole>(['viewer', 'curator', 'operator'])('接続を管理できない %s には「接続を管理…」を出さない', async role => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/', role)
+    await openMenu(user)
+
+    expect(screen.queryByRole('menuitem', { name: '接続を管理…' })).not.toBeInTheDocument()
   })
 
   it('バケットの中で切り替えると、切り替え先に同じバケットがあれば同じ場所を開く', async () => {
