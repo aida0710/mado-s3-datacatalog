@@ -20,6 +20,7 @@ import {useCanEditTagAssignments} from '../lib/useCanEditTagAssignments'
 import {ViewOnlyNote} from '../components/PermissionNotice'
 import {translateInternalPermission} from '../i18n/translateInternalPermission'
 import {CopyMenu, type MenuItem} from '../components/CopyMenu'
+import {urlCopyItem} from '../components/urlCopyItem'
 import {absoluteUrl} from '../lib/route'
 import {fmtDateTime} from '../lib/format'
 import type {ListBuckets, Tag} from '../lib/api/types'
@@ -376,7 +377,7 @@ function BucketTableRow({
         ...(showsTagPicker
             ? [{kind: 'action' as const, label: translate('tagPicker.assignTags'), onSelect: () => setPickerOpen(true)}]
             : []),
-        {kind: 'copy', label: translate('common.copyWebUrl'), value: absoluteUrl(bucketHref)},
+        urlCopyItem({label: translate('common.copyWebUrl'), url: absoluteUrl(bucketHref)}),
         {kind: 'copy', label: translate('common.copyS3Url'), value: `s3://${bucket.name}/`},
     ], [bucketHref, bucket.name, showsTagPicker])
     const inUseTitle = !canToggleInUse

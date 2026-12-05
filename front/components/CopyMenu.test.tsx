@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CopyMenu, type MenuItem } from './CopyMenu'
+import { urlCopyItem } from './urlCopyItem'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -271,6 +272,29 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
     await user.click(trigger)
     expect(screen.getByRole('menu')).toBeInTheDocument()
     expect(trigger).toHaveFocus()
+  })
+})
+
+describe('CopyMenu - コピーする値の見せ方', () => {
+  const WEB_URL = 'http://x/storage/c/b/samples/?preview=samples%2F%E5%8F%8E%E9%8C%B2%E3%83%A1%E3%83%A2.txt'
+
+  it('URL の項目は、メニューにはパーセント符号を戻して見せ、コピーは符号のままの URL を載せる', async () => {
+    const user = userEvent.setup()
+    const { copyText } = await import('@mado/design-system/clipboard')
+    render(<CopyMenu items={[urlCopyItem({ label: 'Web URL をコピー', url: WEB_URL })]} />)
+    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    const item = screen.getByRole('menuitem', { name: /Web URL をコピー/ })
+    expect(item).toHaveTextContent('http://x/storage/c/b/samples/?preview=samples/収録メモ.txt')
+    expect(item).toHaveAttribute('title', 'http://x/storage/c/b/samples/?preview=samples/収録メモ.txt')
+    await user.click(item)
+    expect(copyText).toHaveBeenLastCalledWith(WEB_URL)
+  })
+
+  it('S3 URL は、キーに % を含んでもそのまま見せる', async () => {
+    const user = userEvent.setup()
+    render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/100%25.txt' }]} />)
+    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toHaveTextContent('s3://b/100%25.txt')
   })
 })
 

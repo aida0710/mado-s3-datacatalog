@@ -11,6 +11,7 @@ import { previewItemId, type PreviewItemTarget } from '../lib/previewItemId'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { useSniffedText } from '../lib/useSniffedText'
 import { CopyMenu, type MenuItem } from './CopyMenu'
+import { urlCopyItem } from './urlCopyItem'
 import { ImageView } from './ImageView'
 import { PreviewAudio } from './PreviewAudio'
 import { PreviewVideo } from './PreviewVideo'
@@ -56,12 +57,11 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
   // どちらもクリップボードに載せるので絶対 URL にする (相対のままだと受け取った
   // 側でホストが分からない)。
   const copyItems: MenuItem[] = [
-    {
-      kind: 'copy',
+    urlCopyItem({
       label: translate('common.copyWebUrl'),
-      value: absoluteUrl(tarEntryWebUrl({ connectionId, bucket, tarKey: archiveKey, entryPath: entry.name })),
-    },
-    { kind: 'copy', label: translate('common.copyRawDataUrl'), value: absoluteUrl(url) },
+      url: absoluteUrl(tarEntryWebUrl({ connectionId, bucket, tarKey: archiveKey, entryPath: entry.name })),
+    }),
+    urlCopyItem({ label: translate('common.copyRawDataUrl'), url: absoluteUrl(url) }),
   ]
   // エントリの操作。本文の種別によらず、本文の上の帯の右端に並べる。
   const actions = (

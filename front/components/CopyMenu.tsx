@@ -12,7 +12,11 @@ import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 export type MenuItem =
-  | { kind: 'copy'; label: string; value: string }
+  | {
+      kind: 'copy'; label: string; value: string
+      /** メニューに見せる値。省略すると value をそのまま見せる (URL は urlCopyItem で読める形にする)。 */
+      display?: string
+    }
   | { kind: 'download'; label: string; href: string; filename: string }
   | { kind: 'action'; label: string; onSelect: () => void }
 
@@ -296,12 +300,12 @@ export const CopyMenu = memo(function CopyMenu({
                 className="menu-item copy-menu-item"
                 // 親行 (FileRow) の onClick=preview 抑止のため stopPropagation。
                 onClick={e => { e.stopPropagation(); void onCopy(it.value) }}
-                title={it.value}
+                title={it.display ?? it.value}
               >
                 {it.label}
                 {/* 入りきらない値は先頭を省いて末尾 (ファイル名) を残す。CSS で右から詰めるので、
                     中身は左から右の向きのまま描くよう向きを分けておく。 */}
-                <span className="copy-menu-value"><span dir="ltr">{it.value}</span></span>
+                <span className="copy-menu-value"><span dir="ltr">{it.display ?? it.value}</span></span>
               </button>
             )
           })}

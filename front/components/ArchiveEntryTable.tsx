@@ -10,6 +10,7 @@ import { usePlayerDeck } from '../lib/playerDeck'
 import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
 import { isOwnRowKey, useTableRowNavigation, type RowNavigationProps } from '../lib/useTableRowNavigation'
 import { CopyMenu, type MenuItem } from './CopyMenu'
+import { urlCopyItem } from './urlCopyItem'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -114,16 +115,14 @@ function FileRow({
     // 人に送る用 (このエントリを開いた状態で復元される) と、
     // curl / VLC / <audio src> にそのまま食わせる生データ用。
     // どちらもクリップボードに載せるので絶対 URL にする。
-    {
-      kind: 'copy',
+    urlCopyItem({
       label: translate('common.copyWebUrl'),
-      value: absoluteUrl(tarEntryWebUrl({ connectionId, bucket, tarKey: archiveKey, entryPath: entry.name })),
-    },
-    {
-      kind: 'copy',
+      url: absoluteUrl(tarEntryWebUrl({ connectionId, bucket, tarKey: archiveKey, entryPath: entry.name })),
+    }),
+    urlCopyItem({
       label: translate('common.copyRawDataUrl'),
-      value: absoluteUrl(api.tarEntryUrl({ connectionId, bucket, key: archiveKey, entry: entry.name })),
-    },
+      url: absoluteUrl(api.tarEntryUrl({ connectionId, bucket, key: archiveKey, entry: entry.name })),
+    }),
   ]
   return (
     <tr
