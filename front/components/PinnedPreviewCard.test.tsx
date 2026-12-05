@@ -7,6 +7,7 @@ import { copyText } from '@mado/design-system/clipboard'
 import { ConnectionContext } from '../lib/connectionContext'
 import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
 import type { Capabilities } from '../lib/api/types'
+import { invalidateCapabilitiesCache } from '../lib/useCapabilities'
 import { previewHeadOf } from '../tests/previewHead'
 
 vi.mock('@mado/design-system/clipboard', () => ({
@@ -21,6 +22,9 @@ vi.mock('../lib/api/client', () => ({
     imageUrl: vi.fn(() => 'http://x/image'),
     videoUrl: vi.fn(() => 'http://x/video'),
     readHead: vi.fn(async () => previewHeadOf(new Uint8Array(0))),
+    // ドックのカードは ConnectionContext の外に居て、接続の許可を一覧から読む。既定では読めない
+    // (全許可として描く) ことにし、許可を見るテストだけ一覧を返す。
+    listConnections: vi.fn(async () => { throw new Error('接続の一覧は返さない') }),
   },
 }))
 
@@ -68,26 +72,26 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
     expect(title).toHaveTextContent('readme.txt')
   })
 
-  it('音声ファイルは PreviewAudio で描く', () => {
+  it('音声ファイルは PreviewAudio で描く', async () => {
     render(<PinnedPreviewCard item={item({ key: 'ch1.wav' })} />)
-    expect(screen.getByTestId('preview-audio')).toHaveTextContent('audio:ch1.wav')
+    expect(await screen.findByTestId('preview-audio')).toHaveTextContent('audio:ch1.wav')
   })
 
-  it('tar 内の音声は entryPath 付きの PreviewAudio で描く', () => {
+  it('tar 内の音声は entryPath 付きの PreviewAudio で描く', async () => {
     render(<PinnedPreviewCard item={item({ key: 'shard.tar', entryPath: 'u1.wav', id: 'c|b|shard.tar|u1.wav' })} />)
-    expect(screen.getByTestId('preview-audio')).toHaveTextContent('audio:shard.tar>u1.wav')
+    expect(await screen.findByTestId('preview-audio')).toHaveTextContent('audio:shard.tar>u1.wav')
   })
 
-  it('MP4 は PreviewVideo で描く', () => {
+  it('MP4 は PreviewVideo で描く', async () => {
     render(<PinnedPreviewCard item={item({ key: 'clip.mp4' })} />)
-    expect(screen.getByTestId('preview-video')).toHaveTextContent('video:clip.mp4')
+    expect(await screen.findByTestId('preview-video')).toHaveTextContent('video:clip.mp4')
   })
 
-  it('tar 内の MP4 は entryPath 付きの PreviewVideo で描く', () => {
+  it('tar 内の MP4 は entryPath 付きの PreviewVideo で描く', async () => {
     render(<PinnedPreviewCard item={item({
       key: 'shard.tar', entryPath: 'clip.mp4', id: 'c|b|shard.tar|clip.mp4',
     })} />)
-    expect(screen.getByTestId('preview-video')).toHaveTextContent('video:shard.tar>clip.mp4')
+    expect(await screen.findByTestId('preview-video')).toHaveTextContent('video:shard.tar>clip.mp4')
   })
 
   it('tar 内のテキストは軽量な tarEntryText で描く', async () => {
@@ -212,6 +216,31 @@ describe('PinnedPreviewCard - 接続の権限', () => {
   it('tar の中のエントリは archive の権限で出し分ける', () => {
     renderWithCapabilities({ archive: false }, item({ key: 's.tar', entryPath: 'meta.json', id: 'c|b|s.tar|meta.json' }))
     expect(screen.getByText(/圧縮ファイルを開く機能が無効です/)).toBeInTheDocument()
+  })
+})
+
+describe('PinnedPreviewCard - ドックでの接続の許可', () => {
+  afterEach(() => invalidateCapabilitiesCache())
+
+  it('接続の許可を読み終えるまでは中身を取りに行かず、読んだら許可どおりに出し分ける', async () => {
+    vi.mocked(api.listConnections).mockResolvedValueOnce([
+      connectionWithCapabilities('c', { preview: false, audioInfo: false }),
+    ])
+    render(<PinnedPreviewCard item={item({ key: 'ch1.wav' })} />)
+    expect(screen.getByText('読み込み中…')).toBeInTheDocument()
+    expect(screen.queryByTestId('preview-audio')).toBeNull()
+    expect(screen.queryByRole('link', { name: /ダウンロード/ })).toBeNull()
+    expect(await screen.findByText(/この接続ではファイルのプレビューが無効です/)).toBeInTheDocument()
+    expect(screen.queryByTestId('preview-audio')).toBeNull()
+  })
+
+  it('一度読んだ接続の許可は、次のカードの最初の描画から使う', async () => {
+    vi.mocked(api.listConnections).mockResolvedValueOnce([connectionWithCapabilities('c', {})])
+    const { unmount } = render(<PinnedPreviewCard item={item({ key: 'ch1.wav' })} />)
+    await screen.findByTestId('preview-audio')
+    unmount()
+    render(<PinnedPreviewCard item={item({ key: 'ch2.wav', id: 'c|b|ch2.wav|' })} />)
+    expect(screen.getByTestId('preview-audio')).toHaveTextContent('audio:ch2.wav')
   })
 })
 
