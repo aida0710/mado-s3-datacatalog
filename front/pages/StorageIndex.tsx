@@ -2,13 +2,14 @@ import {useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mouse
 import {createPortal, flushSync} from 'react-dom'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {Gauge, Tags} from 'lucide-react'
+import {ErrorNotice} from '@mado/design-system/react'
 import {api} from '../lib/api/client'
 import {ConnectionSwitcher} from '../components/ConnectionSwitcher'
 import {ReadmeSearchPanel} from '../components/ReadmeSearchPanel'
 import {S3PathPanel} from '../components/S3PathPanel'
 import {CacheBanner} from '../components/storage/CacheBanner'
 import {StorageLocationUnavailable} from '../components/storage/StorageLocationUnavailable'
-import {isLocationUnavailable, toListingFailure, type ListingFailure} from '../components/storage/listingFailure'
+import {isLocationUnavailable, isRetryable, toListingFailure, type ListingFailure} from '../components/storage/listingFailure'
 import {TagBadge} from '../components/TagBadge'
 import {TagPicker} from '../components/TagPicker'
 import {TagSearchView} from '../components/TagSearchView'
@@ -59,6 +60,10 @@ export default function StorageIndex({connectionId}: Props) {
     const buckets = bucketList?.buckets ?? EMPTY_BUCKETS
     const favorites = loadedConnectionId === connectionId ? loadedFavorites : EMPTY_FAVORITES
     const failure = loadError?.connectionId === connectionId ? loadError.failure : null
+    // 一覧を 1 度も読めずに失敗したとき (キーが通らない・S3 に届かないなど)。README の検索・S3 パス・
+    // 容量・タグ検索も同じ理由で失敗するか、開いた先で同じエラーになるので出さず、エラーを 1 か所に
+    // まとめる (ディレクトリの一覧と同じ)。使用中の切り替えや再読み込みの失敗では、読めた一覧を残す。
+    const failedWithoutBuckets = failure !== null && bucketList === null
     // 接続切替直後は effect で同期 setState せず、取得済み identity との差から
     // loading を導出する。旧接続の一覧も新しい接続へ一瞬表示されない。
     const loading = refreshingBuckets || loadedConnectionId !== connectionId
@@ -231,28 +236,39 @@ export default function StorageIndex({connectionId}: Props) {
                 </div>
             </header>
 
-            {/* 探す手段 (README 全文検索・S3 パスで移動)。広い画面では横に並べる。 */}
-            <div className="storage-index-finders">
-                <ReadmeSearchPanel connectionId={connectionId}/>
-                <S3PathPanel connectionId={connectionId}/>
-            </div>
-            {/* タグ検索は別ビューへのリンクにする。畳んだパネルとして
-                ここに積むと、README 検索・S3 パス貼付と合わせて一覧の前が混み合う。 */}
-            <nav className="storage-index-links">
-                <Link to="?view=capacity">
-                    <Gauge size={14} aria-hidden="true"/>
-                    {translate('storageIndex.viewBucketCapacityMetrics')}</Link>
-                {tagsEnabled && (
-                    <Link to="?view=tags">
-                        <Tags size={14} aria-hidden="true"/>
-                        {translate('storageIndex.searchTags')}</Link>
-                )}
-            </nav>
+            {!failedWithoutBuckets && (
+                <>
+                    {/* 探す手段 (README 全文検索・S3 パスで移動)。広い画面では横に並べる。 */}
+                    <div className="storage-index-finders">
+                        <ReadmeSearchPanel connectionId={connectionId}/>
+                        <S3PathPanel connectionId={connectionId}/>
+                    </div>
+                    {/* タグ検索は別ビューへのリンクにする。畳んだパネルとして
+                        ここに積むと、README 検索・S3 パス貼付と合わせて一覧の前が混み合う。 */}
+                    <nav className="storage-index-links">
+                        <Link to="?view=capacity">
+                            <Gauge size={14} aria-hidden="true"/>
+                            {translate('storageIndex.viewBucketCapacityMetrics')}</Link>
+                        {tagsEnabled && (
+                            <Link to="?view=tags">
+                                <Tags size={14} aria-hidden="true"/>
+                                {translate('storageIndex.searchTags')}</Link>
+                        )}
+                    </nav>
+                </>
+            )}
 
-            {/* キーが通らない・接続先が許されないときは、再読み込みでは直らないので、直す場所 (接続設定) を添える。 */}
+            {/* キーが通らない・接続先が許されないときは、再読み込みでは直らないので、直す場所 (接続設定) を添える。
+                S3 に届かないなど送り直せば直りうる失敗で一覧が無いときは、再試行を置く。 */}
             {failure && (isLocationUnavailable(failure)
                 ? <StorageLocationUnavailable connectionId={connectionId} failure={failure}/>
-                : <p className="notice error">{localizeMessage(failure.message)}</p>)}
+                : (
+                    <ErrorNotice
+                        message={localizeMessage(failure.message)}
+                        retry={failedWithoutBuckets && isRetryable(failure) ? forceRefresh : undefined}
+                        retryLabel={translate('common.retry')}
+                    />
+                ))}
             {loading && buckets.length === 0 && (
                 <p className="state-message">{translate('common.loading')}</p>
             )}
