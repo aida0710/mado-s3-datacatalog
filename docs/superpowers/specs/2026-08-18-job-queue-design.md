@@ -176,7 +176,7 @@ export const handlers: Record<string, JobHandler> = {
 | --- | --- |
 | `GET /jobs/:id` | status / progress / result / error |
 | `POST /jobs/:id/cancel` | キャンセル |
-| `GET /jobs/latest?kind=&dedupKey=` | 最後に成功したジョブ (結果の閲覧) |
+| `GET /jobs/latest?kind=&dedupKey=` | 実行中のジョブ (`active`)、最後に成功したジョブ (`latestDone`、結果の閲覧)、その後に失敗したジョブ (`latestFailure`)。見せられるジョブが無ければ 3 つとも `null` (404 にしない) |
 
 **ジョブの投入は種別ごとのエンドポイントで行う。** 汎用の `POST /jobs` は作らない。任意の `kind` と `payload` を外から投げられる口は、権限の観点でも入力検証の観点でも面倒が多く、種別ごとに専用の口を持つ方が素直なため (走査なら `POST /storage/:connId/scan`)。
 
