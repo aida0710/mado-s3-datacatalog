@@ -2,6 +2,7 @@ import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type P
 import { ChevronDown, ChevronUp, Download, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
+import { focusableDisabledProps } from '../lib/focusableDisabled'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { focusPreviewedRow, PREVIEW_DRAWER_ID, PREVIEW_HEADING_ID } from '../lib/previewFocus'
 import { previewItemId } from '../lib/previewItemId'
@@ -210,7 +211,10 @@ export function PreviewDrawer({
   )
 }
 
-/** 一覧の前後の見せられるファイルへ移るボタン。音声は再生ボタンを押すまで鳴らない (↑↓ と同じ)。 */
+/**
+ * 一覧の前後の見せられるファイルへ移るボタン。音声は再生ボタンを押すまで鳴らない (↑↓ と同じ)。
+ * 端のファイルに着いて押せなくなっても、フォーカスは残す (続けて逆向きへ戻れるように)。
+ */
 function FileNavigationButtons({ navigation }: { navigation: PreviewFileNavigation }) {
   useLocale()
   const { onPrevious, onNext } = navigation
@@ -219,8 +223,7 @@ function FileNavigationButtons({ navigation }: { navigation: PreviewFileNavigati
       <button
         type="button"
         className="icon-button"
-        onClick={onPrevious}
-        disabled={!onPrevious}
+        {...focusableDisabledProps({ disabled: !onPrevious, onClick: onPrevious })}
         aria-label={translate('previewDrawer.previousFile')}
         title={translate('previewDrawer.previousFile')}
       >
@@ -229,8 +232,7 @@ function FileNavigationButtons({ navigation }: { navigation: PreviewFileNavigati
       <button
         type="button"
         className="icon-button"
-        onClick={onNext}
-        disabled={!onNext}
+        {...focusableDisabledProps({ disabled: !onNext, onClick: onNext })}
         aria-label={translate('previewDrawer.nextFile')}
         title={translate('previewDrawer.nextFile')}
       >

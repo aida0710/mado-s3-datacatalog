@@ -252,21 +252,35 @@ describe('PreviewArchive - ページ送り', () => {
     vi.mocked(api.tarPreview).mockResolvedValueOnce(page({ names: ['a.txt', 'b.txt', 'c.txt'], hasMore: false }))
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
     expect(await screen.findByText('1-3 / 全3件')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('続きがあるページでは次へを押せ、全体の件数の代わりに続きがあることを出す', async () => {
     vi.mocked(api.tarPreview).mockResolvedValueOnce(page({ names: ['a.txt', 'b.txt'], hasMore: true }))
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
     expect(await screen.findByText('1-2 / ページ1（続きあり）')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '次のページへ' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '次のページへ' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('次へを押すと読み込みのあいだ一覧が消えるが、読み終えたら次へのボタンにフォーカスを戻す', async () => {
+    vi.mocked(api.tarPreview)
+      .mockResolvedValueOnce(page({ names: ['a.txt', 'b.txt'], hasMore: true }))
+      .mockResolvedValueOnce(page({ names: ['c.txt'], hasMore: false, offset: 50 }))
+    render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
+    await screen.findByText('1-2 / ページ1（続きあり）')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    expect(await screen.findByText('51-51 / 全51件')).toBeInTheDocument()
+    const next = screen.getByRole('button', { name: '次のページへ' })
+    expect(next).toHaveFocus()
+    expect(next).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('バイト上限で止まったページは、続きがあっても次へを押せない', async () => {
     vi.mocked(api.tarPreview).mockResolvedValueOnce(page({ names: ['a.txt'], hasMore: true, truncated: true }))
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.xz" />)
     expect(await screen.findByText('1-1 / ページ1（続きあり）')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
   })
 })
 
