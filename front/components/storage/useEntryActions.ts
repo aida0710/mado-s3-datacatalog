@@ -44,7 +44,7 @@ function assignedTags({ allTags, tagIds, tagsEnabled }: EntryTagProps): Tag[] {
   return tagsEnabled ? allTags.filter(t => tagIds.includes(t.id)) : []
 }
 
-/** 行のメニューのボタンの名前。どの行も「アクション」だけだと、読み上げでどのエントリの操作か分からない。 */
+/** 行のメニューのボタンの名前。どの行も「操作」だけだと、読み上げでどのエントリの操作か分からない。 */
 function menuLabelOf(tail: string): string {
   return translate('copyMenu.actionsFor', { value0: tail })
 }

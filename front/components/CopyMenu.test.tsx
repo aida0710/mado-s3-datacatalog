@@ -29,7 +29,7 @@ describe('CopyMenu - ダウンロード項目の揃え', () => {
       { kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' },
     ]
     render(<CopyMenu items={items} />)
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: '操作' }))
     const dl = screen.getByRole('menuitem', { name: 'このファイルをダウンロード' })
     const copy = screen.getByRole('menuitem', { name: /S3 URL をコピー/ })
     expect(dl).toHaveClass('menu-item')
@@ -49,7 +49,7 @@ describe('CopyMenu - キーボードで閉じる', () => {
   it('Escape で閉じ、トリガーにフォーカスが残る', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     await user.click(trigger)
     expect(screen.getByRole('menu')).toBeInTheDocument()
     // click 後もトリガーがフォーカスを保持している。そのまま Escape で閉じる。
@@ -68,7 +68,7 @@ describe('CopyMenu - 開く向き (トップレイヤー + fixed)', () => {
   it('メニューは popover としてトップレイヤーに開き、DOM の上ではトリガーのそばに置く', async () => {
     const user = userEvent.setup()
     const { container } = render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(80, 100))
     await user.click(trigger)
     const menu = screen.getByRole('menu')
@@ -81,7 +81,7 @@ describe('CopyMenu - 開く向き (トップレイヤー + fixed)', () => {
   it('トリガーの下に余裕があれば下に開く', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(80, 100))
     await user.click(trigger)
     const menu = screen.getByRole('menu')
@@ -92,7 +92,7 @@ describe('CopyMenu - 開く向き (トップレイヤー + fixed)', () => {
   it('トリガーが画面下端に近ければ上に開く', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     // jsdom の既定 window.innerHeight=768。下端付近に置くと下に収まらない。
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(740, 760))
     await user.click(trigger)
@@ -122,7 +122,7 @@ describe('CopyMenu - 横方向の画面内収め', () => {
   it('トリガーが右端から遠ければ左端を画面内に収める', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     // rect() のトリガは left=0/right=20 — 画面左端。素朴に右端をそろえると左端が -260px になる。
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(80, 100))
     await user.click(trigger)
@@ -135,7 +135,7 @@ describe('CopyMenu - 横方向の画面内収め', () => {
     const user = userEvent.setup()
     setViewportWidth(260)
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(80, 100))
     await user.click(trigger)
     const menu = screen.getByRole('menu')
@@ -149,7 +149,7 @@ describe('CopyMenu - 横方向の画面内収め', () => {
     const user = userEvent.setup()
     setViewportWidth(1600)
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(rect(80, 100))
     await user.click(trigger)
     const menu = screen.getByRole('menu')
@@ -169,7 +169,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('Enter で開くと最初の項目へ移り、↓ ↑ Home End で項目を移る', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    screen.getByRole('button', { name: 'アクション' }).focus()
+    screen.getByRole('button', { name: '操作' }).focus()
     await user.keyboard('{Enter}')
     const menuItems = screen.getAllByRole('menuitem')
     expect(menuItems[0]).toHaveFocus()
@@ -189,7 +189,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('閉じたトリガーで ↓ を押すと最初の項目、↑ を押すと最後の項目を選んで開く', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     trigger.focus()
     await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: 'ピン留め' })).toHaveFocus()
@@ -204,7 +204,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
     const earlierListener = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
     document.addEventListener('keydown', earlierListener)
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     trigger.focus()
     await user.keyboard('{Enter}')
     await user.keyboard('{Escape}')
@@ -217,7 +217,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('Tab でメニューを閉じ、次の要素へ進む', async () => {
     const user = userEvent.setup()
     render(<><CopyMenu items={items} /><button type="button">次のボタン</button></>)
-    screen.getByRole('button', { name: 'アクション' }).focus()
+    screen.getByRole('button', { name: '操作' }).focus()
     await user.keyboard('{Enter}')
     await user.tab()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
@@ -227,7 +227,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('後ろに止まり先が無くても、Tab でメニューを閉じる', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    screen.getByRole('button', { name: 'アクション' }).focus()
+    screen.getByRole('button', { name: '操作' }).focus()
     await user.keyboard('{Enter}')
     await user.tab()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('Shift+Tab でメニューを閉じ、トリガーの前の要素へ戻る', async () => {
     const user = userEvent.setup()
     render(<><button type="button">前のボタン</button><CopyMenu items={items} /></>)
-    screen.getByRole('button', { name: 'アクション' }).focus()
+    screen.getByRole('button', { name: '操作' }).focus()
     await user.keyboard('{Enter}')
     await user.tab({ shift: true })
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
@@ -246,7 +246,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('マウスで開いてトリガーにフォーカスがあるときも、Tab でメニューを閉じる', async () => {
     const user = userEvent.setup()
     render(<><CopyMenu items={items} /><button type="button">次のボタン</button></>)
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: '操作' }))
     await user.tab()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '次のボタン' })).toHaveFocus()
@@ -256,7 +256,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     render(<CopyMenu items={[{ kind: 'action', label: 'ピン留め', onSelect }]} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     trigger.focus()
     await user.keyboard('{Enter}')
     await user.keyboard('{Enter}')
@@ -268,7 +268,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
   it('マウスで開いたときはトリガーにフォーカスを残す', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={items} />)
-    const trigger = screen.getByRole('button', { name: 'アクション' })
+    const trigger = screen.getByRole('button', { name: '操作' })
     await user.click(trigger)
     expect(screen.getByRole('menu')).toBeInTheDocument()
     expect(trigger).toHaveFocus()
@@ -282,7 +282,7 @@ describe('CopyMenu - コピーする値の見せ方', () => {
     const user = userEvent.setup()
     const { copyText } = await import('@mado/design-system/clipboard')
     render(<CopyMenu items={[urlCopyItem({ label: 'Web URL をコピー', url: WEB_URL })]} />)
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: '操作' }))
     const item = screen.getByRole('menuitem', { name: /Web URL をコピー/ })
     expect(item).toHaveTextContent('http://x/storage/c/b/samples/?preview=samples/収録メモ.txt')
     expect(item).toHaveAttribute('title', 'http://x/storage/c/b/samples/?preview=samples/収録メモ.txt')
@@ -293,7 +293,7 @@ describe('CopyMenu - コピーする値の見せ方', () => {
   it('S3 URL は、キーに % を含んでもそのまま見せる', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/100%25.txt' }]} />)
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: '操作' }))
     expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toHaveTextContent('s3://b/100%25.txt')
   })
 })
@@ -302,7 +302,7 @@ describe('CopyMenu - コピーしたあとの吹き出し', () => {
   it('コピーが済んだら、項目の名前ではなく「コピーしました」と出す', async () => {
     const user = userEvent.setup()
     render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' }]} />)
-    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.click(screen.getByRole('button', { name: '操作' }))
     await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
     expect(await screen.findByRole('status')).toHaveTextContent('コピーしました')
   })

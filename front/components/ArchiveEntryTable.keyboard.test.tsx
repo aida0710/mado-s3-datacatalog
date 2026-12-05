@@ -29,8 +29,8 @@ describe('tar の中身の表のキーボード操作', () => {
     setup()
     expect(rowOf('first.txt')).toHaveAttribute('tabindex', '0')
     expect(rowOf('second.txt')).toHaveAttribute('tabindex', '-1')
-    expect(screen.getByRole('button', { name: 'first.txtのアクション' })).toHaveAttribute('tabindex', '0')
-    expect(screen.getByRole('button', { name: 'second.txtのアクション' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('button', { name: 'first.txtの操作' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: 'second.txtの操作' })).toHaveAttribute('tabindex', '-1')
   })
 
   it('↓ でディレクトリの行を通って次のファイルへ移り、Enter で開く (ディレクトリの行では開かない)', () => {

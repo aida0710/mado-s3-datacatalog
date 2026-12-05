@@ -31,14 +31,14 @@ describe('EntryTable デッキ追加', () => {
   it('音声ファイルの ⋯ メニューに「同期プレイヤーに追加」が出て、選ぶとデッキに積まれる', () => {
     setup([{ key: 'ch1.wav', size: 10 }])
     // 行のメニューのボタンの名前には、どのエントリの操作かが分かるようエントリ名が入る。
-    fireEvent.click(screen.getByRole('button', { name: 'ch1.wavのアクション' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ch1.wavの操作' }))
     fireEvent.click(screen.getByText('同期プレイヤーに追加'))
     expect(screen.getByTestId('count').textContent).toBe('1')
   })
 
   it('非音声ファイルには出ない', () => {
     setup([{ key: 'a.txt', size: 10 }])
-    fireEvent.click(screen.getByRole('button', { name: 'a.txtのアクション' }))
+    fireEvent.click(screen.getByRole('button', { name: 'a.txtの操作' }))
     expect(screen.queryByText('同期プレイヤーに追加')).not.toBeInTheDocument()
   })
 })

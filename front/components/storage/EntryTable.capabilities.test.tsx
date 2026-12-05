@@ -50,7 +50,7 @@ function rowOf(name: string): HTMLElement {
 }
 
 function menuLabels(entryName: string): string[] {
-  fireEvent.click(screen.getByRole('button', { name: `${entryName}のアクション` }))
+  fireEvent.click(screen.getByRole('button', { name: `${entryName}の操作` }))
   return screen.getAllByRole('menuitem').map(item => item.firstChild?.textContent ?? '')
 }
 

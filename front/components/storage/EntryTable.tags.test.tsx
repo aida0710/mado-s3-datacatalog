@@ -58,7 +58,7 @@ describe('EntryTable タグ', () => {
         </SignedInAs>
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'notes.txtのアクション' }))
+    fireEvent.click(screen.getByRole('button', { name: 'notes.txtの操作' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'タグを付ける' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '重要' }))
     await Promise.resolve()

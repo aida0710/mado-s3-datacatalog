@@ -52,12 +52,12 @@ async function openMenuFor(entryName: string) {
   const nameCell = await screen.findByText(entryName)
   const row = nameCell.closest('tr')
   if (!row) throw new Error(`row not found for ${entryName}`)
-  const trigger = within(row).getByRole('button', { name: `${entryName}のアクション` })
+  const trigger = within(row).getByRole('button', { name: `${entryName}の操作` })
   await userEvent.click(trigger)
   return row
 }
 
-describe('PreviewArchive - 行の ⋯ アクションメニュー', () => {
+describe('PreviewArchive - 行の ⋯ 操作のメニュー', () => {
   it('音声エントリ (mp3) には同期プレイヤーに追加・ピン留め・ダウンロードが揃う', async () => {
     render(
       <PinnedPreviewsProvider>
@@ -149,7 +149,7 @@ describe('PreviewArchive - 行の ⋯ アクションメニュー', () => {
     const nameCell = await screen.findByText('notes.json')
     const row = nameCell.closest('tr')
     if (!row) throw new Error('row not found')
-    const trigger = within(row).getByRole('button', { name: 'notes.jsonのアクション' })
+    const trigger = within(row).getByRole('button', { name: 'notes.jsonの操作' })
     trigger.focus()
     // 行 (<tr>) の onKeyDown は Enter で setOpenedEntry する。⋯ の keydown が
     // 伝播すると誤ってモーダルが開くので、伝播しないこと (dialog 非出現) を検証。
@@ -314,7 +314,7 @@ describe('PreviewArchive - ディレクトリの行', () => {
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" onEntryChange={onEntryChange} />)
     const directoryRow = (await screen.findByText('./')).closest('tr')!
     expect(directoryRow).not.toHaveAttribute('role', 'button')
-    expect(within(directoryRow).queryByRole('button', { name: /のアクション$/ })).not.toBeInTheDocument()
+    expect(within(directoryRow).queryByRole('button', { name: /の操作$/ })).not.toBeInTheDocument()
     await userEvent.click(directoryRow)
     expect(onEntryChange).not.toHaveBeenCalled()
   })

@@ -124,7 +124,7 @@ describe('PreviewDrawer - Escape と閉じるボタン (900px 以上)', () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<ListAndDrawer onClose={onClose} />)
-    screen.getByRole('button', { name: 'アクション' }).focus()
+    screen.getByRole('button', { name: '操作' }).focus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('menu')).toBeInTheDocument()
     await user.keyboard('{Escape}')

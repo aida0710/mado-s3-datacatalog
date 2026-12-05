@@ -71,7 +71,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
 
     expect(screen.getByRole('menuitem', { name: 'タグを付ける' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ })).toBeInTheDocument()
@@ -81,7 +81,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
   it('タグを変える権限が無い人には、メニューに「タグを付ける」を出さない', async () => {
     const user = userEvent.setup()
     mountWithOneBucket({ role: 'viewer' })
-    await user.click(await screen.findByRole('button', { name: 'bkt-1のアクション' }))
+    await user.click(await screen.findByRole('button', { name: 'bkt-1の操作' }))
     expect(screen.queryByRole('menuitem', { name: 'タグを付ける' })).toBeNull()
     expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
   })
@@ -91,7 +91,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
     await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
 
     // Breadcrumb は prefix='' のとき `s3://<bucket>/` を出す。バケット一覧も同形に揃える。
@@ -103,7 +103,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
     await user.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
 
     expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/storage/c1/bkt-1/`)
@@ -114,7 +114,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    await user.click(screen.getByRole('button', { name: 'bkt-1のアクション' }))
+    await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
     await user.click(screen.getByRole('menuitem', { name: 'タグを付ける' }))
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
@@ -137,7 +137,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket()
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
-    // 行に生えるアクションは ⋯ ひとつだけ (旧 aria-label='タグを編集' の裸ボタンは無い)。
+    // 行に生える操作のボタンは ⋯ ひとつだけ (旧 aria-label='タグを編集' の裸ボタンは無い)。
     expect(screen.queryByRole('button', { name: 'タグを編集' })).not.toBeInTheDocument()
   })
 })
