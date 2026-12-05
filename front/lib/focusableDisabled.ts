@@ -1,6 +1,8 @@
+import type { MouseEventHandler } from 'react'
+
 interface FocusableDisabledProps {
   'aria-disabled'?: true
-  onClick?: () => void
+  onClick?: MouseEventHandler<HTMLButtonElement>
 }
 
 /**
@@ -9,6 +11,6 @@ interface FocusableDisabledProps {
  * 操作できなくなる。aria-disabled なら Tab の止まり先に残り、読み上げは押せないことを伝える。押しても何もしない。
  * 見た目は styles/common.css の [aria-disabled='true'] の規則で、disabled のボタンとそろえる。
  */
-export function focusableDisabledProps({ disabled, onClick }: { disabled: boolean; onClick?: () => void }): FocusableDisabledProps {
+export function focusableDisabledProps({ disabled, onClick }: { disabled: boolean; onClick?: MouseEventHandler<HTMLButtonElement> }): FocusableDisabledProps {
   return disabled ? { 'aria-disabled': true } : { onClick }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { z } from 'zod'
@@ -134,8 +134,9 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
   const [order, setOrder] = useState<ArchiveEntryOrder>('archive')
   const [state, dispatch] = useReducer(reducer, undefined, makeInitial)
   const { data, offset, pageSize, error, loading, progress } = state
-  // 押したページ送りのボタン。読み込みのあいだは一覧ごと進み具合の表示に替わり、フォーカスが body へ落ちるので、
-  // 読み終えたら同じボタンへ戻す (Enter を続けて押してページを送れるように)。表示件数や再読み込みで読み直すときは戻さない。
+  // キーボードで押したページ送りのボタン。読み込みのあいだは一覧ごと進み具合の表示に替わり、フォーカスが body へ
+  // 落ちるので、読み終えたら同じボタンへ戻す (Enter を続けて押してページを送れるように)。マウスで押したときは戻さない
+  // (戻すとボタンが見える所まで、新しいページの下端へ送られる)。表示件数や再読み込みで読み直すときも戻さない。
   const [steppedPage, setSteppedPage] = useState<'previous' | 'next' | null>(null)
   const previousPageButton = useRef<HTMLButtonElement>(null)
   const nextPageButton = useRef<HTMLButtonElement>(null)
@@ -144,8 +145,9 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
     if (!data || steppedPage === null || document.activeElement !== document.body) return
     ;(steppedPage === 'next' ? nextPageButton : previousPageButton).current?.focus()
   }, [data, steppedPage])
-  const stepPage = (step: 'previous' | 'next'): void => {
-    setSteppedPage(step)
+  const stepPage = (step: 'previous' | 'next', event: MouseEvent<HTMLButtonElement>): void => {
+    // Enter・Space で押したときの click は detail が 0 (押した回数を数えない)。
+    setSteppedPage(event.detail === 0 ? step : null)
     dispatch({ type: step === 'next' ? 'pageNext' : 'pagePrev' })
   }
 
@@ -315,7 +317,7 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
               ref={previousPageButton}
               type="button"
               className="icon-button"
-              {...focusableDisabledProps({ disabled: offset === 0, onClick: () => stepPage('previous') })}
+              {...focusableDisabledProps({ disabled: offset === 0, onClick: event => stepPage('previous', event) })}
               aria-label={translate('common.previousPage')}
               title={translate('common.previousPage')}
             >
@@ -325,7 +327,7 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
               ref={nextPageButton}
               type="button"
               className="icon-button"
-              {...focusableDisabledProps({ disabled: !data.hasMore || data.truncated, onClick: () => stepPage('next') })}
+              {...focusableDisabledProps({ disabled: !data.hasMore || data.truncated, onClick: event => stepPage('next', event) })}
               aria-label={translate('common.nextPage')}
               title={translate('common.nextPage')}
             >
