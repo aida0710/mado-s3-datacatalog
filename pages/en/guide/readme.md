@@ -14,7 +14,9 @@ Open the directory in Storage and click **Edit README**, the pencil button to th
 
 <Screenshot src="/screenshots/en/readme-edit.png" alt="README editing screen with the file list and the Markdown editor side by side" caption="You can edit Markdown while inserting files from the list on the left into the body." />
 
-Click the name of a file or directory in the list on the left of the editor to insert a link into the body. You can narrow the list with **Filter by name (prefix match)**. If you try to leave the page before saving, mado asks whether to discard your unsaved changes.
+Click the name of a file or directory in the list on the left of the editor to insert a link into the body. You can narrow the list with **Filter by name (prefix match)**.
+
+Click **Preview** above the editor to see the unsaved body as it will look in the README panel. Click **Edit** to go back to typing. If you click a name in the list on the left while the preview is shown, the editor returns and the link is inserted. If you try to leave the page before saving, mado asks whether to discard your unsaved changes.
 
 The README body is written back to S3. This requires a writable connection, a connection setting that allows **Edit READMEs**, and permission to edit READMEs (Curator or Admin). Without them, the edit and create buttons are not shown.
 

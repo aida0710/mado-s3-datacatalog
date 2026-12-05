@@ -30,7 +30,7 @@ To switch connections, use the **Connection** selector to the right of the page 
 
 The buttons you see depend on your permissions and the connection settings. Buttons for operations you cannot use are not shown. You can check your permissions under **Permissions** in **Settings → Account**.
 
-<Screenshot src="/screenshots/en/storage-buckets.png" alt="Storage screen showing the buckets in use and the other buckets" caption="Check the buckets you use often so you can open them from the top of the list." />
+<Screenshot src="/screenshots/en/storage-buckets.png" alt="Storage screen showing the buckets in use and the other buckets" caption="Pin the buckets you use often in the In use column so you can open them from the top of the list." />
 
 <Screenshot src="/screenshots/en/text-preview.png" alt="metadata.json opened to the right of the file list" caption="You can read JSON and text files in place and copy their contents." />
 

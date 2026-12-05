@@ -14,7 +14,7 @@ In Storage, open the bucket list and click **View bucket capacity metrics** belo
 
 Below the title, the totals of capacity and object count for all buckets are shown. For a connection whose capacity is set in the connection settings, the limit and usage percentage are added, and the value turns to a warning color when it exceeds the limit. The scheduled measurement line shows the interval and the times of the next and last runs. If scheduled measurement keeps failing, the number of consecutive failures and the reason are shown.
 
-The immediate subdirectories table in each bucket's card shows the top 5 by capacity. **Show … more** shows the rest, up to the top 50 that the measurement keeps. Anything not in the table is grouped into the last row (such as **Other directories and root files**), so the shares add up to 100%. From a directory's row, **Show history** shows that directory's trend.
+The immediate subdirectories table in each bucket's card shows the top 5 by capacity. **Show … more** shows the rest, up to the top 50 that the measurement keeps. Anything not in the table is grouped into the last row (such as **Other directories and root files**), so the **Share** column adds up to 100%. From a directory's row, **Show history** shows that directory's trend.
 
 **Refresh view** reloads the saved measurement results. To count S3 capacity again, use **Measure all buckets now**. This button is shown only to users who can manage connections. The measurement interval and whether measurement runs are managed in the [connection settings](../setup/connections.md).
 
