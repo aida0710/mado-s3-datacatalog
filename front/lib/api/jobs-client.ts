@@ -10,7 +10,7 @@ export const jobsClient = {
 
   getJob: (id: number) => requestApi(`${API_BASE}/jobs/${id}`, Job),
 
-  /** 最後に成功した走査結果。無ければ null。 */
+  /** 実行中の走査か、最後に終わった走査 (成功か失敗)。無ければ null。 */
   latestScan: async (connectionId: string, bucket: string, prefix: string) => {
     const dedupKey = `${connectionId}\n${bucket}\n${prefix}`
     try {

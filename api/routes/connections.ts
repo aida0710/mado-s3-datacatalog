@@ -252,7 +252,12 @@ const SELECT_CONN =
           ), '[]'::jsonb) AS allowed_users
      FROM storage_connections c`
 
-function toMasked(row: ConnectionRow, includeAllowedUsers = true) {
+/**
+ * 接続を応答の形にする。showsManagementDetails が false (接続を管理できない人) のときは、
+ * 許可したユーザーの一覧とアクセスキーの伏せ字を返さない。どちらも管理のための情報で、
+ * 伏せ字でもキーの先頭と末尾が見えるため。
+ */
+function toMasked(row: ConnectionRow, showsManagementDetails = true) {
   // 見積もりプロファイルは「設定 + 推定 + 既定」を畳んだ実効値を返す。
   // 何が明示設定で何が既定かは providerExplicit と各 override の null で分かる。
   const profile = settingsToProfile(row, row.settings)
@@ -263,13 +268,13 @@ function toMasked(row: ConnectionRow, includeAllowedUsers = true) {
     name: row.name,
     endpoint: row.endpoint,
     region: row.region,
-    accessKeyIdMasked: row.access_key_id_masked,
+    accessKeyIdMasked: showsManagementDetails ? row.access_key_id_masked : null,
     forcePathStyle: row.force_path_style,
     listObjectsVersion: row.list_objects_version,
     isDefault: row.is_default,
     visibility: {
       mode: row.visibility_mode,
-      allowedUsers: includeAllowedUsers ? row.allowed_users : [],
+      allowedUsers: showsManagementDetails ? row.allowed_users : [],
     },
     capabilities: settingsToCapabilities(row.settings),
     scanEnabled: settingsToScanEnabled(row.settings),
@@ -325,14 +330,14 @@ function isDuplicateNameError(e: unknown): boolean {
 export function mountConnectionsRoutes(app: Hono, deps: ConnectionsDeps): void {
   app.get('/connections', async c => {
     const visible = await visibleConnectionIds(deps.pools.ro, c)
-    const includeAllowedUsers = managesConnections(c)
+    const showsManagementDetails = managesConnections(c)
     // 大文字・小文字を分けずに並べる (分けると、小文字で始まる名前が大文字の後ろにまとまって探しにくい)。
     const r = await deps.pools.ro.query<ConnectionRow>(
       `${SELECT_CONN} ORDER BY lower(c.name), c.name`,
     )
     return c.json(r.rows
       .filter(row => visible === null || visible.has(row.id))
-      .map(row => toMasked(row, includeAllowedUsers)))
+      .map(row => toMasked(row, showsManagementDetails)))
   })
 
   app.get('/connections/access-users', async c => {

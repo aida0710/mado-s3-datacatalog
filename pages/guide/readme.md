@@ -14,7 +14,7 @@ Storageで対象のディレクトリを開き、READMEの見出しの右にあ�
 
 <Screenshot src="/screenshots/readme-edit.png" alt="ファイル一覧とMarkdownエディタを並べたREADME編集画面" caption="左側のファイルを本文へ挿入しながら、Markdownを編集できます。" />
 
-READMEの本文はS3に書き戻します。そのため、書き込み可能な接続と、**README の編集** が許可された設定が必要です。
+READMEの本文はS3に書き戻します。そのため、書き込み可能な接続と、**READMEの編集** が許可された設定が必要です。
 
 ## 履歴から変更を確認する
 

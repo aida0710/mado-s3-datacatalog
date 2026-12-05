@@ -62,7 +62,8 @@ export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
     if (!kind || !dedupKey) return c.json(apiError('invalid_request', 'kind and dedupKey are required'), 400)
     // 実行中があればそれを返す。リロードした UI が走査中のジョブへ
     // 再接続できるようにするため (完了済みだけだと見失う)。
-    const job = await deps.store.activeOrLatest(kind, dedupKey)
+    // 最後が失敗なら失敗を返し、開き直した画面にも理由を出せるようにする。
+    const job = await deps.store.activeOrLatestOutcome(kind, dedupKey)
     if (!job || !await canReadJob(c, job, deps)) return c.json(apiError('not_found', 'not found'), 404)
     return c.json(job)
   })

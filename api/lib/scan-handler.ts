@@ -95,7 +95,7 @@ export function createScanHandler(deps: ScanHandlerDeps): JobHandler {
         for (const o of contents) {
           if (o.Key) acc.add({ key: o.Key, size: o.Size ?? 0 })
         }
-        ctx.setProgress({ kind: 'count', done: acc.count(), label: '件を走査' })
+        ctx.setProgress({ kind: 'count', done: acc.count(), label: 'objects scanned' })
 
         if (!next) break
         cursor = next

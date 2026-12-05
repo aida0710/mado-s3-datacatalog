@@ -226,8 +226,8 @@ describe('fetchCatalog', () => {
   it('進捗を通知する', async () => {
     const seen: string[] = []
     await fetchCatalog({ fetchImpl: fakeFetch(), now: NOW, onProgress: m => seen.push(m) })
-    expect(seen[0]).toContain('料金表')
-    expect(seen).toContain('ap-northeast-1 の単価を取得中')
+    expect(seen[0]).toBe('fetching the S3 price list')
+    expect(seen).toContain('fetching ap-northeast-1 prices')
   })
 
   it('Wasabi の定額を載せる', async () => {

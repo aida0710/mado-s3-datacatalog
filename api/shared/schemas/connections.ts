@@ -90,6 +90,7 @@ export const ConnectionAccessUsers = z.object({ users: z.array(ConnectionAccessU
 
 export const ConnectionVisibility = z.object({
   mode: z.enum(['public', 'whitelist']),
+  /** 許可したユーザー。接続を管理できない人には空の配列。 */
   allowedUsers: z.array(ConnectionAccessUser),
 })
 export type ConnectionVisibility = z.infer<typeof ConnectionVisibility>
@@ -99,7 +100,8 @@ export const Connection = z.object({
   name: z.string(),
   endpoint: z.string(),
   region: z.string(),
-  accessKeyIdMasked: z.string(),
+  /** アクセスキーIDの伏せ字 (先頭と末尾だけ)。接続を管理できない人には null。 */
+  accessKeyIdMasked: z.string().nullable(),
   forcePathStyle: z.boolean(),
   listObjectsVersion: ListObjectsVersion,
   capabilities: Capabilities,

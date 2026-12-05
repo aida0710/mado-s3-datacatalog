@@ -22,13 +22,19 @@ export function getSessionPrincipal(c: Context): SessionPrincipal | null {
   return got?.kind === 'user' ? got : null
 }
 
+/**
+ * 権限が足りないときの 403 の本文。画面は API の文をそのまま出すので、文にも足りない権限を書き、
+ * 何を頼めばよいかが分かるようにする。プログラム向けには同じ値を permission の項目に置く。
+ */
+export function forbiddenBody(permission: string) {
+  return { ...apiError('forbidden', `forbidden: requires ${permission}`), permission }
+}
+
 export function requirePermission(permission: string): MiddlewareHandler {
   return async (c, next) => {
     const principal = getRequestPrincipal(c)
     if (!principal) return c.json(apiError('authentication_required', 'unauthorized'), 401)
-    if (!hasPermission(principal, permission)) {
-      return c.json({ ...apiError('forbidden', 'forbidden'), permission }, 403)
-    }
+    if (!hasPermission(principal, permission)) return c.json(forbiddenBody(permission), 403)
     await next()
   }
 }

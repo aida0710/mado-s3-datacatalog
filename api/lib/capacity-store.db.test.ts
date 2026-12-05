@@ -190,7 +190,7 @@ describe('createCapacityStore', () => {
        VALUES ('storage.scan', 'capacity-active', $1, 'running', $2, now(), now())
        RETURNING id`,
       [JSON.stringify({ connectionId: CONNECTION_ID, bucket: 'archive', prefix: '' }),
-        JSON.stringify({ kind: 'count', done: 1234, label: '件を走査' })],
+        JSON.stringify({ kind: 'count', done: 1234, label: 'objects scanned' })],
     )
 
     await store.attachJob(CONNECTION_ID, 'archive', job.rows[0].id)

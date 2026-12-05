@@ -73,7 +73,7 @@ interface MaskedConnection {
   name: string
   endpoint: string
   region: string
-  accessKeyIdMasked: string
+  accessKeyIdMasked: string | null
   forcePathStyle: boolean
   listObjectsVersion: 'v1' | 'v2'
   isDefault: boolean
@@ -153,7 +153,7 @@ describe('GET /connections', () => {
     expect(dump).not.toContain('AKIAEXAMPLE12345')
   })
 
-  it('通常接続は全員、ホワイトリスト接続は許可ユーザーと管理者だけに返す', async () => {
+  it('通常接続は全員、ホワイトリスト接続は許可ユーザーと管理者だけに返し、管理のための項目は管理者にだけ返す', async () => {
     const publicConn = await createOne({ name: 'public' })
     const privateConn = await createOne({
       name: 'private',
@@ -163,6 +163,8 @@ describe('GET /connections', () => {
     const allowed = await (await appFor(ALLOWED_USER_ID).request('/connections')).json() as MaskedConnection[]
     expect(allowed.map(row => row.id).sort()).toEqual([privateConn.id, publicConn.id].sort())
     expect(allowed.find(row => row.id === privateConn.id)?.visibility.allowedUsers).toEqual([])
+    // 管理できない人には、アクセスキーの伏せ字 (先頭と末尾) も見せない。
+    expect(allowed.map(row => row.accessKeyIdMasked)).toEqual([null, null])
 
     const other = await (await appFor(OTHER_USER_ID).request('/connections')).json() as MaskedConnection[]
     expect(other.map(row => row.id)).toEqual([publicConn.id])
@@ -172,6 +174,7 @@ describe('GET /connections', () => {
     expect(manager.map(row => row.id).sort()).toEqual([privateConn.id, publicConn.id].sort())
     expect(manager.find(row => row.id === privateConn.id)?.visibility.allowedUsers)
       .toMatchObject([{ id: ALLOWED_USER_ID }])
+    expect(manager.find(row => row.id === privateConn.id)?.accessKeyIdMasked).toBe(privateConn.accessKeyIdMasked)
   })
 
   it('非許可ユーザーのURL直打ちは存在を隠して404にする', async () => {

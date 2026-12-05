@@ -56,7 +56,7 @@ describe('ConnectionEditorPage', () => {
     renderEditor()
     await userEvent.type(screen.getByRole('textbox', { name: '名前' }), 'draft')
     await userEvent.type(screen.getByRole('textbox', { name: 'エンドポイント' }), 'https://s3.example.com')
-    await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキー ID' }), 'AKIAEXAMPLE12345')
+    await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキーID' }), 'AKIAEXAMPLE12345')
     await userEvent.type(screen.getByLabelText(/^シークレットアクセスキー/), 'secret-value')
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
 

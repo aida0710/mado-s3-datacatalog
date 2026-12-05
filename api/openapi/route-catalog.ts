@@ -351,7 +351,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
 
   // ── jobs ──
   {
-    method: 'get', path: '/api/internal/jobs/latest', tag: 'jobs', summary: '実行中か最後のジョブ (画面を開き直したときにつなぎ直すため)',
+    method: 'get', path: '/api/internal/jobs/latest', tag: 'jobs', summary: '実行中か、最後に終わった成功か失敗のジョブ (画面を開き直したときにつなぎ直し、失敗の理由も出すため)',
     access: { kind: 'internal' },
     query: z.object({ kind: z.string().min(1).describe('ジョブの種類 (storage.scan など)'), dedupKey: z.string().min(1) }),
     responses: { 200: Job }, errors: routeError(404, 'not_found'),

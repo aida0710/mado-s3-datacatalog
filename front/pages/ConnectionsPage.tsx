@@ -201,9 +201,11 @@ export default function ConnectionsPage() {
       primary: false,
       className: 'mono muted',
       // 項目の途中 (list-v2 のハイフンなど) では折り返さず、項目の間で折り返す。
-      // アクセスキーは伏せ字でも、鍵を扱う人 (管理する人) にだけ出す。
+      // アクセスキーの伏せ字は、API が鍵を扱う人 (管理する人) にだけ返す。
       render: connection => [
-        canManage ? translate('connectionsPage.maskedAccessKey', { value0: connection.accessKeyIdMasked }) : null,
+        connection.accessKeyIdMasked !== null
+          ? translate('connectionsPage.maskedAccessKey', { value0: connection.accessKeyIdMasked })
+          : null,
         connection.forcePathStyle ? 'path-style' : null,
         `list-${connection.listObjectsVersion}`,
       ].filter(item => item !== null).map((item, index) => (

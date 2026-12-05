@@ -169,10 +169,10 @@ td.row-actions .row-actions__buttons {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
-/* 必須の欄のラベルに添える印。 */
+/* 必須の欄のラベルに添える印。説明の文と同じく、11px (xs) には下げない。 */
 .field-required {
   margin-left: 6px;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 /* 欄の真下に出す誤り。どの欄を直せばよいかを、欄の枠の色と文で示す。 */
 .field-error {
@@ -438,7 +438,8 @@ td.row-actions .row-actions__buttons {
   gap: 4px 14px;
   margin: 0 0 16px;
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  /* 欄名と値は、本文より 1 段小さい 12px まで。11px (xs) は 1440px の画面でも読みにくい。 */
+  font-size: var(--font-size-sm);
 }
 .admin-user-meta > div {
   display: contents;
@@ -455,7 +456,7 @@ td.row-actions .row-actions__buttons {
 /* 自分の行で変えられない項目の説明など、編集欄の中の一文。 */
 .admin-user-form__note {
   margin: 0 0 12px;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .admin-user-form__actions + .admin-user-form__note {
   margin: 8px 0 0;

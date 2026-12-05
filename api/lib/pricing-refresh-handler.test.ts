@@ -89,8 +89,8 @@ describe('createPricingRefreshHandler', () => {
     const spy = vi.spyOn(
       await import('./pricing-fetch.js'), 'fetchCatalog',
     ).mockImplementation(async opts => {
-      opts?.onProgress?.('料金表を取得中')
-      opts?.onProgress?.('ap-northeast-1 の単価を取得中')
+      opts?.onProgress?.('fetching the S3 price list')
+      opts?.onProgress?.('fetching ap-northeast-1 prices')
       return CATALOG
     })
 
@@ -98,7 +98,7 @@ describe('createPricingRefreshHandler', () => {
       const c = ctx()
       await handler(c)
       expect(c.progress[0]).toEqual({
-        kind: 'ratio', done: 0, total: 3, label: '料金表を取得中',
+        kind: 'ratio', done: 0, total: 3, label: 'fetching the S3 price list',
       })
       expect(c.progress[1]).toMatchObject({ kind: 'ratio', done: 1, total: 3 })
     } finally {

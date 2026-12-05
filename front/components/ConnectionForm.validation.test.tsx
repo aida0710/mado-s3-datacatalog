@@ -32,7 +32,7 @@ describe('ConnectionForm の入力の誤り', () => {
     expect(name).toHaveAccessibleDescription('名前を入力してください')
     expect(screen.getByRole('textbox', { name: 'エンドポイント' })).toHaveAccessibleDescription('エンドポイントを入力してください')
     expect(screen.getByRole('textbox', { name: 'リージョン' })).toHaveAccessibleDescription('リージョンを入力してください')
-    expect(screen.getByRole('textbox', { name: 'アクセスキー ID' })).toHaveAccessibleDescription('アクセスキー ID を入力してください')
+    expect(screen.getByRole('textbox', { name: 'アクセスキーID' })).toHaveAccessibleDescription('アクセスキーIDを入力してください')
     expect(screen.getByLabelText(/^シークレットアクセスキー/)).toHaveAccessibleDescription('シークレットアクセスキーを入力してください')
     expect(name).toHaveFocus()
     expect(onSubmit).not.toHaveBeenCalled()
@@ -41,7 +41,7 @@ describe('ConnectionForm の入力の誤り', () => {
   it('必須の欄のラベルに印を付ける。編集では鍵は必須でない', () => {
     render(<ConnectionForm mode={{ kind: 'edit', current: connection, onSubmit: vi.fn() }} onClose={() => {}} />)
     expect(screen.getByRole('textbox', { name: '名前' })).toHaveAttribute('aria-required', 'true')
-    expect(screen.getByRole('textbox', { name: 'アクセスキー ID' })).not.toHaveAttribute('aria-required')
+    expect(screen.getByRole('textbox', { name: 'アクセスキーID' })).not.toHaveAttribute('aria-required')
   })
 
   it('直し始めた欄の誤りは消す', async () => {

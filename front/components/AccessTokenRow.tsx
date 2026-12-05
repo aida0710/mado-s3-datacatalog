@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { MoreHorizontal } from 'lucide-react'
-import { fmtDateTimeWithSeconds } from '../lib/format'
+import { fmtDateTime } from '../lib/format'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 import { summarizeInternalPermissions } from '../i18n/translateInternalPermission'
@@ -46,8 +46,8 @@ export function AccessTokenRow({ token, connectionNames, busy, onEdit, onRegener
           {summarizeInternalPermissions(token.permissions).map(summary => <span className="chip" key={summary}>{summary}</span>)}
         </div>
         {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {connectionLabels(token.connections, connectionNames)}</p>}
-        <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTimeWithSeconds(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
-        <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTimeWithSeconds(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
+        <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTime(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
+        <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTime(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
       </div>
       <div className="access-token-controls">
         <span className={`status-badge ${statusClasses[token.status]}`}>{translate(statusLabels[token.status])}</span>

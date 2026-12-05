@@ -324,7 +324,7 @@ export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<Pric
     }
   }
 
-  progress('料金表を取得中')
+  progress('fetching the S3 price list')
   const s3 = await getJson<MeteredMap>(S3_METERED)
 
   const dtIndex = await getJson<{ regions: Record<string, { currentVersionUrl?: string }> }>(
@@ -333,7 +333,7 @@ export async function fetchCatalog(opts: FetchCatalogOptions = {}): Promise<Pric
 
   const regions: Record<string, AwsRegionPricing> = {}
   for (const { code, label } of FETCH_REGIONS) {
-    progress(`${code} の単価を取得中`)
+    progress(`fetching ${code} prices`)
     const rows = s3.regions[label]
     if (!rows) throw new Error(`the AWS price list has no region ${JSON.stringify(label)}`)
 

@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 afterEach(() => matchMedia.mockRestore())
 
-// 接続を管理できないユーザーには、API が許可したユーザーの一覧を返さない (allowedUsers は空)。
+// 管理者が受け取る接続。管理できないユーザーには、API が許可したユーザーの一覧とアクセスキーの伏せ字を返さない。
 const whitelisted: Connection = {
   id: 'example', name: 'example-storage', endpoint: 'https://s3.example.com', region: 'auto',
   accessKeyIdMasked: 'AKIA…TEST', forcePathStyle: false, listObjectsVersion: 'v2',
@@ -37,7 +37,7 @@ const whitelisted: Connection = {
 }
 
 function renderAs(role: BuiltInRole) {
-  vi.mocked(api.listConnections).mockResolvedValue([whitelisted])
+  vi.mocked(api.listConnections).mockResolvedValue([role === 'admin' ? whitelisted : { ...whitelisted, accessKeyIdMasked: null }])
   render(<SignedInAs role={role}><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
 }
 
@@ -73,6 +73,7 @@ describe('ConnectionsPage の権限', () => {
     expect(within(row).getByRole('link', { name: '編集' })).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: 'デフォルトにする' })).toBeInTheDocument()
     expect(within(row).getByRole('button', { name: '削除' })).toBeInTheDocument()
+    expect(within(row).getByText('キー: AKIA…TEST')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /追加/ })).toBeInTheDocument()
     expect(screen.getByLabelText('接続をインポート')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /エクスポート/ })).toBeInTheDocument()

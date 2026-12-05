@@ -28,7 +28,7 @@ const AUTH_FAILED = {
 async function fillNewConnection() {
   await userEvent.type(screen.getByRole('textbox', { name: '名前' }), 'new')
   await userEvent.type(screen.getByRole('textbox', { name: 'エンドポイント' }), 'https://s3.example.com')
-  await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキー ID' }), 'AKIAEXAMPLE12345')
+  await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキーID' }), 'AKIAEXAMPLE12345')
   await userEvent.type(screen.getByLabelText(/^シークレットアクセスキー/), 'secret-value')
 }
 

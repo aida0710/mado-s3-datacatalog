@@ -1,5 +1,5 @@
 import type { InternalApiPermission } from '../shared/access-token-permissions.js'
-import { userHasPermission } from './user-permissions.js'
+import { userHasPermission } from '../shared/user-permissions.js'
 export { SERVICE_KEY_SCOPES } from '../shared/access-token-permissions.js'
 export type { ServiceKeyScope } from '../shared/access-token-permissions.js'
 

@@ -6,7 +6,7 @@ import { RefreshCw } from 'lucide-react'
 import { AuditFilterForm } from '../components/AuditFilterForm'
 import { RowDetailsToggle } from '../components/RowDetailsToggle'
 import { EMPTY_AUDIT_FILTERS, hasAuditFilters, toAuditQuery } from '../lib/auditFilters'
-import { fmtDateTimeWithSeconds } from '../lib/format'
+import { fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import { isFromRowControl } from '../lib/rowClick'
 import { useAuditEvents, type AuditEventRow } from '../lib/useAuditEvents'
 import { useOpenRows } from '../lib/useOpenRows'
@@ -113,7 +113,8 @@ export default function AuditPage() {
                     onClick={clickEvent => { if (!isFromRowControl(clickEvent)) toggleRow(event.id) }}
                   >
                     <td>
-                      <time dateTime={event.occurred_at}>{fmtDateTimeWithSeconds(event.occurred_at)}</time>
+                      {/* ほかの画面と同じ分までの形で出す。同じ分に並ぶ記録の前後は、秒まで title で見られる。 */}
+                      <time dateTime={event.occurred_at} title={fmtDateTimeWithSeconds(event.occurred_at)}>{fmtDateTime(event.occurred_at)}</time>
                     </td>
                     {!isNarrow && <td className="audit-label">{event.actor_label}</td>}
                     <td>

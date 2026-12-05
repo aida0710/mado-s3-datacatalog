@@ -255,3 +255,64 @@ describe('activeOrLatest', () => {
     expect(await store.activeOrLatest('k', 'nope')).toBeNull()
   })
 })
+
+describe('activeOrLatestOutcome', () => {
+  it('実行中があれば、それより前の成功や失敗より先に返す', async () => {
+    const failed = await store.enqueue('k', 'd', {})
+    await pools.rw.query(`UPDATE jobs SET status='error', error='boom', finished_at=now() WHERE id=$1`, [failed])
+    const active = await store.enqueue('k', 'd', {})
+
+    expect((await store.activeOrLatestOutcome('k', 'd'))!.id).toBe(active)
+  })
+
+  // 開き直した画面に、失敗の理由を出せるようにする。
+  it('最後に終わったのが失敗なら、前の成功ではなく失敗を返す', async () => {
+    const ok = await store.enqueue('k', 'd', {})
+    await pools.rw.query(
+      `UPDATE jobs SET status='done', result='{"n":1}', finished_at=now() - interval '1 hour' WHERE id=$1`, [ok])
+    const failed = await store.enqueue('k', 'd', {})
+    await pools.rw.query(`UPDATE jobs SET status='error', error='boom', finished_at=now() WHERE id=$1`, [failed])
+
+    const job = await store.activeOrLatestOutcome('k', 'd')
+    expect(job!.id).toBe(failed)
+    expect(job!.error).toBe('boom')
+  })
+
+  it('worker が fail で失敗にしたジョブも、前の成功より新しければ返す', async () => {
+    const ok = await store.enqueue('k', 'd', {})
+    await pools.rw.query(
+      `UPDATE jobs SET status='done', result='{"n":1}', finished_at=now() - interval '1 hour' WHERE id=$1`, [ok])
+    const failed = await store.enqueue('k', 'd', {})
+    await store.claim()
+    await store.fail(failed, 'the scan stopped before counting any object')
+
+    const job = await store.activeOrLatestOutcome('k', 'd')
+    expect(job!.id).toBe(failed)
+    expect(job!.status).toBe('error')
+  })
+
+  it('失敗のあとにまた成功したら、成功を返す', async () => {
+    const failed = await store.enqueue('k', 'd', {})
+    await pools.rw.query(
+      `UPDATE jobs SET status='error', error='boom', finished_at=now() - interval '1 hour' WHERE id=$1`, [failed])
+    const ok = await store.enqueue('k', 'd', {})
+    await pools.rw.query(`UPDATE jobs SET status='done', result='{"n":2}', finished_at=now() WHERE id=$1`, [ok])
+
+    expect((await store.activeOrLatestOutcome('k', 'd'))!.id).toBe(ok)
+  })
+
+  // 中止は利用者が止めただけで、結果ではない。
+  it('最後が中止なら、その前の成功を返す', async () => {
+    const ok = await store.enqueue('k', 'd', {})
+    await pools.rw.query(
+      `UPDATE jobs SET status='done', result='{"n":3}', finished_at=now() - interval '1 hour' WHERE id=$1`, [ok])
+    const canceled = await store.enqueue('k', 'd', {})
+    await pools.rw.query(`UPDATE jobs SET status='canceled', finished_at=now() WHERE id=$1`, [canceled])
+
+    expect((await store.activeOrLatestOutcome('k', 'd'))!.id).toBe(ok)
+  })
+
+  it('何も無ければ null', async () => {
+    expect(await store.activeOrLatestOutcome('k', 'nope')).toBeNull()
+  })
+})

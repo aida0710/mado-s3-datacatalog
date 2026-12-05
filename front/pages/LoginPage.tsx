@@ -38,6 +38,8 @@ interface Props {
   config: z.infer<typeof AuthConfig>
   /** ログイン中に session が切れて、この画面へ戻されたか。 */
   sessionExpired?: boolean
+  /** User を無効にされて session が止まったときの API の文。切れた理由として、そのまま出す。 */
+  accountDisabledMessage?: string | null
   /** 利用者がサインアウトして、この画面へ来たか。 */
   signedOut?: boolean
   /** サインアウトしたが、SSO 側のサインアウトができなかったか。 */
@@ -51,7 +53,8 @@ interface Props {
 }
 
 export function LoginPage({
-  config, sessionExpired = false, signedOut = false, idpLogoutIncomplete = false, overlay = false, onLoggedIn,
+  config, sessionExpired = false, accountDisabledMessage = null, signedOut = false, idpLogoutIncomplete = false, overlay = false,
+  onLoggedIn,
 }: Props) {
   useLocale()
   const identifierRef = useInitialFieldFocus()
@@ -84,9 +87,12 @@ export function LoginPage({
       <section className="login-card" aria-labelledby={AUTH_TITLE_ID}>
         <AuthCardHeader />
         <h1 id={AUTH_TITLE_ID}>{translate('loginPage.signIn')}</h1>
-        {(sessionExpired || signedOut || idpLogoutIncomplete || overlay) && (
+        {(sessionExpired || accountDisabledMessage || signedOut || idpLogoutIncomplete || overlay) && (
           <div className="login-lead">
-            {sessionExpired && <p role="status">{translate('loginPage.yourSessionHasExpiredSignInAgain')}</p>}
+            {/* 無効にされたときは、切れたとだけ言うと入り直せば済むように読めるので、API の文に替える。 */}
+            {accountDisabledMessage
+              ? <p role="status">{accountDisabledMessage}</p>
+              : sessionExpired && <p role="status">{translate('loginPage.yourSessionHasExpiredSignInAgain')}</p>}
             {/* SSO 側のサインアウトができなかったときは、下の文がサインアウトしたことも伝える。 */}
             {signedOut && !idpLogoutIncomplete && <p role="status">{translate('loginPage.youHaveSignedOut')}</p>}
             {idpLogoutIncomplete && (
@@ -94,7 +100,8 @@ export function LoginPage({
                 {translate('loginPage.youHaveSignedOutOfMadoButCould', { value0: oidcLabel })}
               </p>
             )}
-            {overlay && <p>{translate('loginPage.signInWithTheSameAccountToReturn')}</p>}
+            {/* 無効にされた User は同じアカウントでは入れないので、入り直せば戻れるとは書かない。 */}
+            {overlay && !accountDisabledMessage && <p>{translate('loginPage.signInWithTheSameAccountToReturn')}</p>}
           </div>
         )}
 

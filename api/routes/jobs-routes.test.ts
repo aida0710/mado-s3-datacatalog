@@ -27,7 +27,7 @@ function job(id: number, connectionId = 'restricted1') {
 function fixture(canAccess: boolean, { listEnabled = true }: { listEnabled?: boolean } = {}) {
   const row = job(7)
   const store = {
-    activeOrLatest: vi.fn().mockResolvedValue(row),
+    activeOrLatestOutcome: vi.fn().mockResolvedValue(row),
     get: vi.fn().mockResolvedValue(row),
     cancel: vi.fn().mockResolvedValue(true),
   } as unknown as JobStore
