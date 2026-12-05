@@ -25,6 +25,13 @@ describe('TagFilterBar', () => {
     expect(onToggle).toHaveBeenCalledWith('t1')
   })
 
+  it('選んだタグは、タグ検索と同じくチップの先頭に並べる', () => {
+    render(
+      <MemoryRouter><TagFilterBar tags={TAGS} selected={new Set(['t2'])} onToggle={() => {}} onClear={() => {}} searchBelowHref="/x" /></MemoryRouter>,
+    )
+    expect(screen.getAllByRole('button', { name: /^(重要|未整理)$/ }).map(chip => chip.textContent)).toEqual(['未整理', '重要'])
+  })
+
   it('選択中は「クリア」ボタンが出る', () => {
     const onClear = vi.fn()
     render(

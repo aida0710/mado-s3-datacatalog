@@ -128,8 +128,6 @@ export function TagSearchView({ connectionId }: Props) {
   // 割り当ての取り込み (割り当てを足し、足りないタグを作る) とタグの作成は tags:write。置き換えで外すのは tags:delete だが、
   // ユーザーのロールはどちらも content:write でまとめて持つので、置き換えだけを分けて隠さない。
   const canWriteTags = useHasPermission('tags:write')
-  // 選んだタグを先頭に寄せる。タグが多いとチップが何行にも折り返し、何で絞っているかが見えなくなるため。
-  const chipTags = [...allTags.filter(tag => selected.has(tag.id)), ...allTags.filter(tag => !selected.has(tag.id))]
 
   useEffect(() => {
     api.tags().then(setAllTags).catch(() => {})
@@ -279,7 +277,7 @@ export function TagSearchView({ connectionId }: Props) {
         {allTags.length > 0 && (
           <div className="toolbar-item tag-search-chips">
             <TagToggleChips
-              tags={chipTags} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())}
+              tags={allTags} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())}
             />
             {loading && <span className="muted">{translate('common.searching')}</span>}
           </div>
