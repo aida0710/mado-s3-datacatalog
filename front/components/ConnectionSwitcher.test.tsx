@@ -192,3 +192,79 @@ describe('ConnectionSwitcher', () => {
     expect(currentLocation()).toBe('/storage/c1/example-bucket/')
   })
 })
+
+// 行の操作のメニュー (CopyMenu) と同じキーボード操作。
+describe('ConnectionSwitcher - キーボード', () => {
+  const trigger = () => screen.getByRole('button', { name: /Connection/ })
+
+  it('Enter で開くと、一覧を読み終えてから最初の接続へ移り、↓ ↑ Home End で「接続を管理…」まで移る', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    trigger().focus()
+    await user.keyboard('{Enter}')
+
+    const archiveItem = await screen.findByRole('menuitemradio', { name: /Archive storage/ })
+    await waitFor(() => expect(archiveItem).toHaveFocus())
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitemradio', { name: /Research storage/ })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: '接続を管理…' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(archiveItem).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(screen.getByRole('menuitem', { name: '接続を管理…' })).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(archiveItem).toHaveFocus()
+  })
+
+  it('閉じたボタンで ↑ を押すと、最後の項目を選んで開く', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    trigger().focus()
+    await user.keyboard('{ArrowUp}')
+
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: '接続を管理…' })).toHaveFocus())
+  })
+
+  // Tab で項目へ入ってから Escape を押すと、項目と一緒にフォーカスが消えて文書の先頭へ戻っていた (browse-17)。
+  it('項目の中で Escape を押すと、メニューを閉じてボタンへ戻り、先に待っていた Escape の受け手には止めた印を付ける', async () => {
+    const user = userEvent.setup()
+    // メニューより先に document で Escape を待つ受け手 (開いているプレビューのドロワー)。
+    const earlierListener = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+    document.addEventListener('keydown', earlierListener)
+    renderSwitcher('/storage/c1/')
+    trigger().focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitemradio', { name: /Archive storage/ })).toHaveFocus())
+    await user.keyboard('{Escape}')
+    document.removeEventListener('keydown', earlierListener)
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(trigger()).toHaveFocus()
+    expect(earlierListener).toHaveLastReturnedWith(true)
+  })
+
+  it('項目は Tab の止まり先にせず、Tab でメニューを閉じる', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    await openMenu(user)
+    for (const item of [...screen.getAllByRole('menuitemradio'), screen.getByRole('menuitem', { name: '接続を管理…' })]) {
+      expect(item).toHaveAttribute('tabindex', '-1')
+    }
+    await user.tab()
+
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('今の接続を選ぶと、メニューを閉じてボタンへフォーカスを戻す', async () => {
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/example-bucket/')
+    trigger().focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitemradio', { name: /Archive storage/ })).toHaveFocus())
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+})
