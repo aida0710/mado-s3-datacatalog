@@ -17,6 +17,7 @@ function setup({ dirs = [], files = [] }: { dirs?: string[]; files?: string[] })
         <EntryTable
           dirs={dirs}
           files={files.map(key => ({ key, size: 2048, lastModified: '2026-10-10T00:00:00Z' }))}
+          previewableKeys={files}
           prefix=""
           connectionId="c"
           bucket="b"

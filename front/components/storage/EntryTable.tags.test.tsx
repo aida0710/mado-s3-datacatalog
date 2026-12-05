@@ -13,6 +13,7 @@ describe('EntryTable タグ', () => {
         <EntryTable
           dirs={[]}
           files={[{ key: 'notes.txt', size: 10, lastModified: null }]}
+          previewableKeys={['notes.txt']}
           prefix="" connectionId="c" bucket="b"
           allTags={ALL_TAGS}
           tagsByPath={{ 'notes.txt': ['t1'] }}
@@ -28,6 +29,7 @@ describe('EntryTable タグ', () => {
         <EntryTable
           dirs={['sub/']}
           files={[]}
+          previewableKeys={[]}
           prefix="" connectionId="c" bucket="b"
           allTags={ALL_TAGS}
           tagsByPath={{ 'sub/': ['t1'] }}
@@ -45,6 +47,7 @@ describe('EntryTable タグ', () => {
         <EntryTable
           dirs={[]}
           files={[{ key: 'notes.txt', size: 10, lastModified: null }]}
+          previewableKeys={['notes.txt']}
           prefix="" connectionId="c" bucket="b"
           allTags={ALL_TAGS}
           tagsByPath={{}}

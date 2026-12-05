@@ -3,7 +3,7 @@ import { ErrorNotice } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import type { Tag } from '../lib/api/types'
 import { ConnectionContext } from '../lib/connectionContext'
-import { EntryTable } from './storage/EntryTable'
+import { EntryTable, type SelectFile } from './storage/EntryTable'
 import { CacheBanner } from './storage/CacheBanner'
 import { ScanModal } from './storage/ScanModal'
 import { ScanSummary } from './storage/ScanSummary'
@@ -19,6 +19,8 @@ import {
   firstEntryNumber, initialStorageBrowserState, storageBrowserReducer, type Cursor, type ListPage,
 } from './storage/storageBrowserState'
 import { useTagsEnabled } from '../lib/useFeatureEnabled'
+import { useCapabilities } from '../lib/useCapabilities'
+import { canPreviewFile } from '../lib/previewAccess'
 import { createRevalidationReceiver } from '../lib/revalidationReceiver'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -28,20 +30,26 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
-  onSelectFile?: (key: string) => void
+  onSelectFile?: SelectFile
   /** プレビューで開いているファイルのキー。表のその行を選択中にする。 */
   selectedKey?: string | null
   /** この場所の一覧について分かったこと (開けない・読めない・空か) を親へ知らせる。
    *  親はこれで README を出し分ける (開けなければ一覧ごと 1 つの案内に、読めなければ README を出さない)。 */
   onLocationListing?: (listing: LocationListing) => void
+  /** 表示中の行のうち、プレビューで見せられるファイルのキー (一覧の並び) を親へ知らせる。
+   *  親はドロワーの前後のボタンの行き先に使う。 */
+  onPreviewableKeys?: (keys: readonly string[]) => void
 }
 
 // 検索 input の debounce 時間。ReadmeSearchPanel と揃える。
 const SEARCH_DEBOUNCE_MS = 250
 
-export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationListing }: Props) {
+export function StorageBrowser({
+  connectionId, bucket, prefix, onSelectFile, selectedKey = null, onLocationListing, onPreviewableKeys,
+}: Props) {
   useLocale()
   const tagsEnabled = useTagsEnabled()
+  const capabilities = useCapabilities(connectionId)
   // Storage の画面では StoragePage が接続を context に入れている。無いとき (部品だけを描くテスト) は許可として扱う。
   const scanEnabled = use(ConnectionContext)?.scanEnabled ?? true
   const [state, dispatch] = useReducer(storageBrowserReducer, initialStorageBrowserState)
@@ -229,6 +237,14 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
 
   const visibleDirs = useMemo(() => dirs.filter(matchesSelectedTags), [dirs, matchesSelectedTags])
   const visibleFiles = useMemo(() => files.filter(f => matchesSelectedTags(f.key)), [files, matchesSelectedTags])
+  // 行を押して開けるファイル。表の行の出し分け・↑↓ で開く先・ドロワーの前後のボタンで同じ並びを使う。
+  const previewableKeys = useMemo(
+    () => visibleFiles.filter(f => canPreviewFile(f.key, capabilities)).map(f => f.key),
+    [visibleFiles, capabilities],
+  )
+  useEffect(() => {
+    onPreviewableKeys?.(previewableKeys)
+  }, [previewableKeys, onPreviewableKeys])
 
   const toggleTagFilter = useCallback((tagId: string) => {
     setSelectedTagIds(prev => {
@@ -334,6 +350,7 @@ export function StorageBrowser({ connectionId, bucket, prefix, onSelectFile, sel
               bucket={bucket}
               onSelectFile={onSelectFile}
               selectedKey={selectedKey}
+              previewableKeys={previewableKeys}
               allTags={allTags}
               tagsByPath={tagsByPath}
               onTagsChange={handleTagsChange}

@@ -35,6 +35,7 @@ function setup({ dirs = [], files = [], selectedKey = null }: {
       <EntryTable
         dirs={dirs}
         files={files.map(key => ({ key, size: 10, lastModified: null }))}
+        previewableKeys={files}
         prefix=""
         connectionId="c"
         bucket="b"
@@ -114,13 +115,13 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
 })
 
 describe('EntryTable プレビューを開いている間のキーボード', () => {
-  it('↓ ↑ で移った先のファイルを開く', () => {
+  it('↓ ↑ で移った先のファイルを、履歴を積まずに開く', () => {
     setViewportStacked(false)
     const { onSelectFile } = setup({ files: ['a.txt', 'b.txt'], selectedKey: 'a.txt' })
     fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowDown' })
-    expect(onSelectFile).toHaveBeenLastCalledWith('b.txt')
+    expect(onSelectFile).toHaveBeenLastCalledWith('b.txt', { replace: true })
     fireEvent.keyDown(rowOf('b.txt'), { key: 'ArrowUp' })
-    expect(onSelectFile).toHaveBeenLastCalledWith('a.txt')
+    expect(onSelectFile).toHaveBeenLastCalledWith('a.txt', { replace: true })
   })
 
   it('ディレクトリの行へ移ったときは、開いているファイルのままにする', () => {

@@ -31,7 +31,7 @@ function ListAndDrawer({ k, onClose = () => {} }: { k: string | null; onClose?: 
   return (
     <>
       <button type="button">config.yaml の行</button>
-      <PreviewDrawer connectionId="c" bucket="b" k={k} onClose={onClose} />
+      <PreviewDrawer connectionId="c" bucket="b" k={k} onClose={onClose} fileNavigation={{ onNext: () => {} }} />
     </>
   )
 }
@@ -73,6 +73,22 @@ describe('PreviewDrawer - 900px 未満 (一覧の下に積まれる)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'プレビューを閉じる' }))
     expect(onClose).toHaveBeenCalled()
     expect(row).toHaveFocus()
+  })
+
+  it('ドロワーの「次のファイル」で移ったときは、フォーカスをボタンに残し、戻る先の行も変えない', () => {
+    setViewportStacked(true)
+    const onClose = vi.fn()
+    const row = () => screen.getByText('config.yaml の行')
+    const { rerender } = render(<ListAndDrawer k={null} onClose={onClose} />)
+    row().focus()
+    rerender(<ListAndDrawer k="samples/a.txt" onClose={onClose} />)
+    const next = screen.getByRole('button', { name: '次のファイル' })
+    next.focus()
+    rerender(<ListAndDrawer k="samples/b.txt" onClose={onClose} />)
+    expect(screen.getByRole('button', { name: '次のファイル' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: '一覧へ戻る' }))
+    expect(row()).toHaveFocus()
   })
 
   it('URL から直接開いたとき (戻る行が無い) は、一覧の先頭へ戻る', () => {

@@ -21,7 +21,9 @@ export function useStackedPreviewFocus(openedKey: string | null) {
     const drawer = drawerRef.current
     if (!openedKey || !stacked || !drawer) return
     const active = document.activeElement
-    if (active instanceof HTMLElement && active !== document.body && !drawer.contains(active)) {
+    // ドロワーの前後のボタンで移ったときは、もうプレビューの中にいる。見出しへ移すと、続けて押せなくなる。
+    if (active instanceof HTMLElement && drawer.contains(active)) return
+    if (active instanceof HTMLElement && active !== document.body) {
       returnTargetRef.current = active
     }
     // jsdom には scrollIntoView が無いので、SecretNotice と同じく無ければ呼ばない。

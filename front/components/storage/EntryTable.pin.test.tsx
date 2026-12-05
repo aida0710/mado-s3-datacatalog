@@ -16,6 +16,7 @@ function setup(files: Array<{ key: string; size: number }>) {
         <EntryTable
           dirs={[]}
           files={files.map(f => ({ ...f, lastModified: null }))}
+          previewableKeys={files.map(f => f.key)}
           prefix=""
           connectionId="c"
           bucket="b"

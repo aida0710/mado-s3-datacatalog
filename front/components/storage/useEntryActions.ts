@@ -8,6 +8,7 @@ import { usePlayerDeck } from '../../lib/playerDeck'
 import { usePinnedPreviews } from '../../lib/pinnedPreviews'
 import { useCapabilities } from '../../lib/useCapabilities'
 import type { MenuItem } from '../CopyMenu'
+import type { SelectFile } from './EntryTable'
 import { useLocalizedMemo } from '../../i18n/useLocalizedMemo'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -84,7 +85,7 @@ interface FileEntryInput extends EntryTagProps {
   bucket: string
   /** プレビューで見せられるものがあるか (hasViewablePreview)。ピン留めを出すかの判定に使う。 */
   previewable: boolean
-  onSelectFile?: (key: string) => void
+  onSelectFile?: SelectFile
 }
 
 export function useFileEntryActions({

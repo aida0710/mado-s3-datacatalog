@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Capabilities } from '../../lib/api/types'
 import { ConnectionContext } from '../../lib/connectionContext'
 import { connectionWithCapabilities } from '../../tests/connectionWithCapabilities'
+import { canPreviewFile } from '../../lib/previewAccess'
 import { EntryTable } from './EntryTable'
 import { itemAt } from '../../tests/itemAt'
 
@@ -15,9 +16,10 @@ function setup({ capabilities = {}, dirs = [], files }: {
   files: string[]
 }) {
   const onSelectFile = vi.fn()
+  const connection = connectionWithCapabilities('c', capabilities)
   render(
     <MemoryRouter>
-      <ConnectionContext.Provider value={connectionWithCapabilities('c', capabilities)}>
+      <ConnectionContext.Provider value={connection}>
         <EntryTable
           dirs={dirs}
           files={files.map(key => ({ key, size: 10, lastModified: null }))}
@@ -25,6 +27,7 @@ function setup({ capabilities = {}, dirs = [], files }: {
           connectionId="c"
           bucket="b"
           onSelectFile={onSelectFile}
+          previewableKeys={files.filter(key => canPreviewFile(key, connection.capabilities))}
           allTags={[]}
           tagsEnabled
         />
