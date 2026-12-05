@@ -223,6 +223,34 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
     expect(screen.getByRole('button', { name: '次のボタン' })).toHaveFocus()
   })
 
+  it('後ろに止まり先が無くても、Tab でメニューを閉じる', async () => {
+    const user = userEvent.setup()
+    render(<CopyMenu items={items} />)
+    screen.getByRole('button', { name: 'アクション' }).focus()
+    await user.keyboard('{Enter}')
+    await user.tab()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('Shift+Tab でメニューを閉じ、トリガーの前の要素へ戻る', async () => {
+    const user = userEvent.setup()
+    render(<><button type="button">前のボタン</button><CopyMenu items={items} /></>)
+    screen.getByRole('button', { name: 'アクション' }).focus()
+    await user.keyboard('{Enter}')
+    await user.tab({ shift: true })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '前のボタン' })).toHaveFocus()
+  })
+
+  it('マウスで開いてトリガーにフォーカスがあるときも、Tab でメニューを閉じる', async () => {
+    const user = userEvent.setup()
+    render(<><CopyMenu items={items} /><button type="button">次のボタン</button></>)
+    await user.click(screen.getByRole('button', { name: 'アクション' }))
+    await user.tab()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次のボタン' })).toHaveFocus()
+  })
+
   it('項目を選ぶとメニューを閉じてトリガーへフォーカスを戻す', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()

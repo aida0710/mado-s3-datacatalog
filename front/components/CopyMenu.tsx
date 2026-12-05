@@ -95,11 +95,21 @@ export const CopyMenu = memo(function CopyMenu({
       setOpen(false)
     }
     const onKey = (e: globalThis.KeyboardEvent) => {
+      const focusIsInside = root.current?.contains(document.activeElement) ?? false
+      if (e.key === 'Tab') {
+        // Tab・Shift+Tab は閉じて、トリガーの次 (前) へ進める。既定の動作は止めず、先にトリガーへ戻して
+        // そこから進ませる。フォーカスが外れたこと (blur) だけで閉じると、後ろに止まり先が無い画面では
+        // フォーカスが文書の外へ出て relatedTarget が空になり、メニューが開いたまま残る。
+        if (!focusIsInside) return
+        triggerRef.current?.focus()
+        setOpen(false)
+        return
+      }
       if (e.key !== 'Escape') return
       // メニューだけを閉じる。囲むモーダルの <dialog> (tar の中身) や、document で Escape を待つ
       // プレビューのドロワーが同じ Escape で閉じないよう、キャプチャで先に受けて既定の動作を止める。
       e.preventDefault()
-      if (root.current?.contains(document.activeElement)) triggerRef.current?.focus()
+      if (focusIsInside) triggerRef.current?.focus()
       setOpen(false)
     }
     document.addEventListener('mousedown', onDoc)
