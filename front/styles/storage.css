@@ -239,9 +239,16 @@ tr.selected .storage-meter {
 
 /* ── タグ ─────────────────────────────────────────────────────────── */
 /* 共通の .status-badge.status-neutral (小さなピル) に、利用者が決めた色の点を添える。行の高さを
-   増やさないよう、上下の余白は .status-badge より詰める。 */
+   増やさないよう、上下の余白は .status-badge より詰める。.status-badge は折り返さないので、
+   置き場所より長い名前は末尾を「…」で省き、列からはみ出して隣のボタンに重ならないようにする。 */
 .tag-badge {
+  max-width: 100%;
   padding: 2px 8px;
+}
+.tag-badge-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tag-color-dot {
   flex: none;
@@ -590,6 +597,12 @@ tr.selected .storage-meter {
   align-items: center;
   gap: 4px 10px;
   min-width: 0;
+}
+/* タグの並びは列の幅で折り返す。flex の子の既定 (min-width: auto) のままだと、いちばん長いタグの
+   幅まで並びが広がり、狭い画面で操作の列の「⋯」の下まではみ出していた。 */
+.entry-name > .badge-group {
+  min-width: 0;
+  max-width: 100%;
 }
 .entry-name-main {
   display: inline-flex;
@@ -1542,6 +1555,11 @@ tr.capacity-trend-row:hover > td {
   }
   /* 名前の列を残すため、割合の棒は省く (件数とサイズの数字は残る)。 */
   .scan-table .scan-col-share {
+    display: none;
+  }
+  /* 場所の列を残すため、種別の列は省く。種別は場所の書き方でも分かる (ディレクトリは末尾が「/」、
+     バケットは「(バケット直下)」)。 */
+  .tag-search .tag-search-kind {
     display: none;
   }
   .scan-table .scan-col-count {
