@@ -124,7 +124,7 @@ export default function AuditPage() {
                     className={isOpen ? 'clickable-row selected' : 'clickable-row'}
                     onClick={clickEvent => { if (!isFromRowControl(clickEvent)) toggleRow(event.id) }}
                   >
-                    <td>
+                    <td className={isNarrow ? undefined : 'audit-time'}>
                       {/* ほかの画面と同じ分までの形で出す。同じ分に並ぶ記録の前後は、秒まで title で見られる。 */}
                       <time dateTime={event.occurred_at} title={fmtDateTimeWithSeconds(event.occurred_at)}>{fmtDateTime(event.occurred_at)}</time>
                     </td>

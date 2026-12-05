@@ -601,7 +601,9 @@ td.row-actions .row-actions__buttons {
 .audit-toolbar__note {
   margin: 0;
 }
-/* 監査ログ: 名前は一行に収め、対象と詳細の側で折り返す。 */
+/* 監査ログ: 時刻と名前は一行に収め、対象と詳細の側で折り返す。対象が長いと、表は時刻の列を詰めて
+   「2026-12-05 / 10:18」と折り返していた。狭い画面の時刻は日付と時刻の2行にして、操作の列に幅を譲る。 */
+.audit-time,
 .audit-label {
   white-space: nowrap;
 }
