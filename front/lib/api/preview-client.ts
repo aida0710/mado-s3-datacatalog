@@ -87,9 +87,10 @@ export const previewClient = {
     // キャッシュヒット時には呼ばれない (= 進捗 UI が出ないが、瞬時に終わる)。
     // 読み込み中の同じページを開いたときは、通信を 1 本にまとめたまま進み具合を配る (TarPreviewBroadcast)。
     const pageKey = cacheKey('tar', connectionId, bucket, key, offset ?? 0, limit ?? 0)
-    tarBroadcasts.get(pageKey)?.subscribe(callbacks)
-    // loader は読み込みを始めるときだけ、get の中で同期的に呼ばれる。読み込み中なら上で加わっている。
-    return tarCache.get(pageKey, async () => {
+    // loader は読み込みを始めるときだけ、get の中で同期的に呼ばれる。
+    let startedLoading = false
+    const listing = tarCache.get(pageKey, async () => {
+      startedLoading = true
       const broadcast = new TarPreviewBroadcast()
       broadcast.subscribe(callbacks)
       tarBroadcasts.set(pageKey, broadcast)
@@ -101,20 +102,19 @@ export const previewClient = {
           offset: offset != null ? String(offset) : undefined,
         }), broadcast.callbacks)
       } finally {
-        // 読み込み中に作り直された (invalidate のあとの読み込み) なら、新しい方を消さない。
+        // 読み込み中にキャッシュが消されて読み直していれば、新しい方を消さない。
         if (tarBroadcasts.get(pageKey) === broadcast) tarBroadcasts.delete(pageKey)
       }
     })
+    // 読み込み中の同じページに相乗りしたときだけ、その読み込みの進み具合を受け取る。
+    // キャッシュが消されたあと (invalidate・サインアウト) は読み直すので、前の読み込みのものは受け取らない。
+    if (!startedLoading) tarBroadcasts.get(pageKey)?.subscribe(callbacks)
+    return listing
   },
 
   // 1 アーカイブの全ページを破棄 (手動 refresh などから呼ぶ)。
   invalidateTarPreview: (connectionId: string, bucket: string, key: string): void => {
-    const prefix = cacheKey('tar', connectionId, bucket, key)
-    tarCache.invalidatePrefix(prefix)
-    // 捨てた読み込みの進み具合を、このあと開き直した画面へ配らない。
-    for (const pageKey of tarBroadcasts.keys()) {
-      if (pageKey.startsWith(prefix)) tarBroadcasts.delete(pageKey)
-    }
+    tarCache.invalidatePrefix(cacheKey('tar', connectionId, bucket, key))
   },
 
   lastFetched: {
