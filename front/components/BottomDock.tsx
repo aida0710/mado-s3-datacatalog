@@ -66,7 +66,7 @@ export function BottomDock() {
                 {pinsCollapsed
                   ? <ChevronUp size={16} aria-hidden="true" />
                   : <ChevronDown size={16} aria-hidden="true" />}
-                <span>{translate('bottomDock.pinned')}{pins.length})</span>
+                <span>{translate('bottomDock.pinned', { value0: pins.length })}</span>
               </button>
               <button type="button" className="button small" onClick={clearPins}>
                 <PinOff size={14} aria-hidden="true" />

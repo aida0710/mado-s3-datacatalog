@@ -196,7 +196,7 @@ export const CopyMenu = memo(function CopyMenu({
   const onCopy = async (value: string) => {
     closeToTrigger()
     const ok = await copyText(value)
-    // 項目の名前 (「S3 URL をコピー」) のままだと、操作の名前と見分けが付かず済んだことが伝わらない。
+    // 項目の名前 (「S3 URLをコピー」) のままだと、操作の名前と見分けが付かず済んだことが伝わらない。
     showFeedback(ok ? translate('common.copied') : translate('common.copyFailed'), ok)
   }
 

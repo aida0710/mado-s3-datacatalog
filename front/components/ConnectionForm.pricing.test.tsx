@@ -86,7 +86,7 @@ describe('ConnectionForm の見積もり設定', () => {
     renderEdit(connection)
     const select = screen.getByLabelText('プロバイダ')
     expect(select).toHaveValue('')
-    expect(screen.getByRole('option', { name: /自動判定 \(社内/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /自動判定（社内/ })).toBeInTheDocument()
   })
 
   it('社内ストレージではストレージクラスを出さない', () => {
@@ -134,7 +134,7 @@ describe('ConnectionForm の見積もり設定', () => {
 
   it('変えた項目だけを差分で送る', async () => {
     const onSubmit = renderEdit(connection)
-    const read = screen.getByLabelText('読み出し帯域 (MB/s)')
+    const read = screen.getByLabelText('読み出し帯域（MB/s）')
     await userEvent.clear(read)
     await userEvent.type(read, '840')
 
@@ -166,7 +166,7 @@ describe('ConnectionForm の見積もり設定', () => {
 
   it('容量は TiB で入れてバイトで送る', async () => {
     const onSubmit = renderEdit(connection)
-    await userEvent.type(screen.getByLabelText('容量 (TiB)'), '320')
+    await userEvent.type(screen.getByLabelText('容量（TiB）'), '320')
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(onSubmit).toHaveBeenNthCalledWith(1, { pricing: { capacityBytes: 320 * TIB } })
@@ -178,7 +178,7 @@ describe('ConnectionForm の見積もり設定', () => {
       pricing: { ...PRICING_FIXTURE, capacityBytes: 320 * TIB },
     }
     const onSubmit = renderEdit(withCapacity)
-    const cap = screen.getByLabelText('容量 (TiB)')
+    const cap = screen.getByLabelText('容量（TiB）')
     expect(cap).toHaveValue(320)
     await userEvent.clear(cap)
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
@@ -196,7 +196,7 @@ describe('ConnectionForm の見積もり設定', () => {
 
   it('ストレージ単価を上書きできる', async () => {
     const onSubmit = renderEdit(connection)
-    await userEvent.type(screen.getByLabelText('ストレージ単価の上書き ($/GB-月)'), '0.004')
+    await userEvent.type(screen.getByLabelText('ストレージ単価の上書き（$/GB-月）'), '0.004')
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(onSubmit).toHaveBeenNthCalledWith(1, { pricing: { storagePerGbMonth: 0.004 } })
@@ -208,7 +208,7 @@ describe('ConnectionForm の見積もり設定', () => {
       pricing: { ...PRICING_FIXTURE, storagePerGbMonth: 0.004 },
     }
     const onSubmit = renderEdit(overridden)
-    const input = screen.getByLabelText('ストレージ単価の上書き ($/GB-月)')
+    const input = screen.getByLabelText('ストレージ単価の上書き（$/GB-月）')
     expect(input).toHaveValue(0.004)
     await userEvent.clear(input)
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
@@ -249,7 +249,7 @@ describe('ConnectionForm の見積もり設定', () => {
 
   it('帯域を空にするとプロバイダの既定に戻す (0 にしない)', async () => {
     const onSubmit = renderEdit(connection)
-    await userEvent.clear(screen.getByLabelText('読み出し帯域 (MB/s)'))
+    await userEvent.clear(screen.getByLabelText('読み出し帯域（MB/s）'))
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(onSubmit).toHaveBeenNthCalledWith(1, { pricing: { readMbps: null } })

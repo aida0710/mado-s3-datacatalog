@@ -33,7 +33,7 @@ const SSO_ONLY_CONFIG = { localEnabled: false, oidc: { enabled: true, id: 'authe
 const SAVED_README = { exists: true, body: '保存済みの本文', last_editor: '相田', last_edited_at: '2026-09-29T01:00:00Z', size_bytes: 21, has_history: true }
 const README_PATH = '/api/internal/storage/c/readme'
 const README_EDITOR_URL = '/storage/c/edit-readme/b/docs/'
-const README_BODY_LABEL = 'README 本文 (Markdown)'
+const README_BODY_LABEL = 'README本文（Markdown）'
 const DRAFT = '書きかけの下書き'
 const CACHED_LIST_KEY = 'mado.cache.list.v2:list|c|b|p/||'
 

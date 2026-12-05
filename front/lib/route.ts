@@ -51,7 +51,7 @@ export function parseS3Path(input: string): S3PathParts | null {
 }
 
 // この画面の Web URL (`<origin>/storage/<接続>/<バケット>/...`) を、画面の中で移る先のパスにする。
-// 行のメニューの「Web URL をコピー」で写した URL を S3 パスの欄に貼られたときに使う。
+// 行のメニューの「Web URLをコピー」で写した URL を S3 パスの欄に貼られたときに使う。
 // ?preview= などの続きは移った先で開くものなので残す。ほかの origin や /storage/ の外の URL は null。
 //
 // 例 (origin が 'https://mado.example.com' のとき):

@@ -152,7 +152,7 @@ describe('EstimatePanel', () => {
     expect(within(row).getAllByText('—')).toHaveLength(2)
     expect(within(row).getByText('$99.00')).toBeInTheDocument()
     await userEvent.click(within(row).getByRole('button', { expanded: false }))
-    expect(screen.queryByText('移動元から出す (egress)')).toBeNull()
+    expect(screen.queryByText('移動元から出す（egress）')).toBeNull()
     expect(screen.getByText('課金対象 40.0 TiB')).toBeInTheDocument()
   })
 
@@ -229,10 +229,10 @@ describe('EstimatePanel', () => {
     renderPanel()
 
     await userEvent.click(await screen.findByRole('button', { expanded: false }))
-    expect(screen.getByText('移動元から出す (egress)')).toBeInTheDocument()
+    expect(screen.getByText('移動元から出す（egress）')).toBeInTheDocument()
     expect(screen.getByText('$3,890')).toBeInTheDocument()
     // PUT はリクエスト数も添える (マルチパートで実数が効くため)。
-    expect(screen.getByText('100,000 回')).toBeInTheDocument()
+    expect(screen.getByText('100,000回')).toBeInTheDocument()
   })
 
   it('注意は件数を出し、開くと全文が読める', async () => {
@@ -246,9 +246,9 @@ describe('EstimatePanel', () => {
     ]))
     renderPanel()
 
-    expect(await screen.findByLabelText('注意 2 件')).toBeInTheDocument()
+    expect(await screen.findByLabelText('注意2件')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { expanded: false }))
-    expect(screen.getByText('平均 1.0 KiB は最小課金サイズ 128.0 KiB を下回ります。小さいオブジェクトもこのサイズとして課金されます。')).toBeInTheDocument()
+    expect(screen.getByText('平均1.0 KiBは最小課金サイズ128.0 KiBを下回ります。小さいオブジェクトもこのサイズとして課金されます。')).toBeInTheDocument()
     expect(screen.getByText(/移動元がアーカイブクラスです。/)).toBeInTheDocument()
   })
 
@@ -263,7 +263,7 @@ describe('EstimatePanel', () => {
     expect(screen.queryByLabelText(/^注意/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { expanded: false }))
     expect(screen.getByText('この移動先について')).toBeInTheDocument()
-    expect(screen.getByText('最小保存期間 180 日。180 日以内に削除しても 180 日分は課金されます。')).toBeInTheDocument()
+    expect(screen.getByText('最小保存期間180日。180日以内に削除しても180日分は課金されます。')).toBeInTheDocument()
     expect(screen.getByText('取り出しは即時ではありません。要求してから数分〜十数時間かかります。')).toBeInTheDocument()
   })
 
@@ -281,7 +281,7 @@ describe('EstimatePanel', () => {
     expect(await screen.findByText('容量不足')).toHaveClass('status-danger')
     await userEvent.click(screen.getByRole('button', { expanded: false }))
     const detail = container.querySelector('.est-detail td')!
-    expect(detail.firstElementChild).toHaveTextContent('移動先の容量 20.0 MiB を超えます')
+    expect(detail.firstElementChild).toHaveTextContent('移動先の容量20.0 MiBを超えます')
   })
 
   it('取得済みならその日時を脚注に出す', async () => {
@@ -299,7 +299,7 @@ describe('EstimatePanel', () => {
       },
     }))
     renderPanel()
-    expect(await screen.findByText(/同梱の 2026-08-22 版（まだ取得していません）/))
+    expect(await screen.findByText(/同梱の2026-08-22版（まだ取得していません）/))
       .toBeInTheDocument()
   })
 
@@ -399,9 +399,9 @@ describe('EstimatePanel', () => {
     vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
     renderPanel()
     // 「取得日が新しい = 全部新しい」と読み違えさせないための注記。
-    expect(await screen.findByText(/料金 API から取れないため手入力です（2026-08-22 確認）/))
+    expect(await screen.findByText(/料金APIから取れないため手入力です（2026-08-22確認）/))
       .toBeInTheDocument()
-    expect(screen.getByText(/^AWS の最小保存期間 \(Standard-IA/)).toBeInTheDocument()
+    expect(screen.getByText(/^AWSの最小保存期間（Standard-IA/)).toBeInTheDocument()
     // 同じドメインの別ページを区別できるよう、パスまで出す。
     expect(screen.getByRole('link', { name: 'wasabi.com/pricing/faq' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'aws.amazon.com/s3/pricing' })).toBeInTheDocument()

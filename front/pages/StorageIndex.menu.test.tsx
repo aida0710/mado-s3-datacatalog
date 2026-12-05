@@ -74,8 +74,8 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
 
     expect(screen.getByRole('menuitem', { name: 'タグを付ける' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Web URLをコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
   })
 
   it('タグを変える権限が無い人には、メニューに「タグを付ける」を出さない', async () => {
@@ -83,7 +83,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket({ role: 'viewer' })
     await user.click(await screen.findByRole('button', { name: 'bkt-1の操作' }))
     expect(screen.queryByRole('menuitem', { name: 'タグを付ける' })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
   })
 
   it('S3 URL はパンくずと同じ末尾スラッシュ付きの形でコピーする', async () => {
@@ -92,7 +92,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
-    await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
+    await user.click(screen.getByRole('menuitem', { name: /S3 URLをコピー/ }))
 
     // Breadcrumb は prefix='' のとき `s3://<bucket>/` を出す。バケット一覧も同形に揃える。
     expect(copyText).toHaveBeenCalledWith('s3://bkt-1/')
@@ -104,7 +104,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
-    await user.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
+    await user.click(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
 
     expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/storage/c1/bkt-1/`)
   })

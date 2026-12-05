@@ -393,7 +393,7 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
           {collapsed
             ? <ChevronUp size={16} aria-hidden="true" />
             : <ChevronDown size={16} aria-hidden="true" />}
-          <span>{translate('playerDeck.synchronizedPlayer')}{tracks.length})</span>
+          <span>{translate('playerDeck.synchronizedPlayer', { value0: tracks.length })}</span>
         </button>
         {/* 畳んでも止められるよう、見出しに再生・停止と時刻を残す。 */}
         {collapsed && (

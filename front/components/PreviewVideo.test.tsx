@@ -16,7 +16,7 @@ describe('PreviewVideo', () => {
 
   it('単体MP4はRange対応video URLを直接使う', () => {
     render(<PreviewVideo connectionId="c" bucket="b" k="clip.mp4" />)
-    const video = screen.getByLabelText('clip.mp4 の動画プレビュー')
+    const video = screen.getByLabelText('clip.mp4の動画プレビュー')
     expect(video).toHaveAttribute('src', expect.stringContaining('/preview/video'))
     expect(video).toHaveAttribute('preload', 'metadata')
     expect(fetch).not.toHaveBeenCalled()
@@ -25,7 +25,7 @@ describe('PreviewVideo', () => {
   it('非圧縮tar内MP4はHEADで準備した後にRange対応URLを直接使う', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 200 }))
     render(<PreviewVideo connectionId="c" bucket="b" k="SHARD.TAR" entryPath="clip.mp4" />)
-    const video = await screen.findByLabelText('clip.mp4 の動画プレビュー')
+    const video = await screen.findByLabelText('clip.mp4の動画プレビュー')
     expect(video).toHaveAttribute('src', expect.stringContaining('/preview/tar-entry'))
     expect(video).toHaveAttribute('src', expect.stringContaining('entry=clip.mp4'))
     expect(video).toHaveAttribute('preload', 'metadata')
@@ -47,7 +47,7 @@ describe('PreviewVideo', () => {
       } as unknown as Response)
     })
 
-    const video = await screen.findByLabelText('clip.mp4 の動画プレビュー')
+    const video = await screen.findByLabelText('clip.mp4の動画プレビュー')
     expect(video).toHaveAttribute('src', 'blob:video')
     await waitFor(() => expect(screen.queryByText('動画を取得中…')).not.toBeInTheDocument())
   })
@@ -73,7 +73,7 @@ describe('PreviewVideo', () => {
     render(<PreviewVideo connectionId="c" bucket="b" k="gone.mp4" onMissing={onMissing} />)
     expect(fetch).not.toHaveBeenCalled()
 
-    fireEvent.error(screen.getByLabelText('gone.mp4 の動画プレビュー'))
+    fireEvent.error(screen.getByLabelText('gone.mp4の動画プレビュー'))
 
     expect(await screen.findByText(/object not found: gone\.mp4/)).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
@@ -81,7 +81,7 @@ describe('PreviewVideo', () => {
       expect.objectContaining({ headers: { Range: 'bytes=0-0' } }),
     )
     expect(onMissing).toHaveBeenCalledOnce()
-    expect(screen.queryByLabelText('gone.mp4 の動画プレビュー')).toBeNull()
+    expect(screen.queryByLabelText('gone.mp4の動画プレビュー')).toBeNull()
   })
 
   it('取り直した先頭が取れたら (形式が再生できないだけ)、動画の表示のままにし、対象が無いとは知らせない', async () => {
@@ -90,10 +90,10 @@ describe('PreviewVideo', () => {
     const onMissing = vi.fn()
     render(<PreviewVideo connectionId="c" bucket="b" k="clip.mkv" onMissing={onMissing} />)
 
-    fireEvent.error(screen.getByLabelText('clip.mkv の動画プレビュー'))
+    fireEvent.error(screen.getByLabelText('clip.mkvの動画プレビュー'))
 
     await waitFor(() => expect(cancel).toHaveBeenCalled())
-    expect(screen.getByLabelText('clip.mkv の動画プレビュー')).toBeInTheDocument()
+    expect(screen.getByLabelText('clip.mkvの動画プレビュー')).toBeInTheDocument()
     expect(onMissing).not.toHaveBeenCalled()
   })
 })

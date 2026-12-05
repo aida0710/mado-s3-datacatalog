@@ -139,7 +139,7 @@ describe('PlayerDeck', () => {
       fireEvent.click(screen.getByText('クリア'))
       expect(screen.getByRole('status')).toHaveTextContent('同期プレイヤーをクリアしました（2件）')
       fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
-      expect(screen.getByText(/同期プレイヤー \(2\)/)).toBeInTheDocument()
+      expect(screen.getByText(/同期プレイヤー（2）/)).toBeInTheDocument()
 
       fireEvent.click(screen.getByText('クリア'))
       act(() => { vi.advanceTimersByTime(UNDO_WINDOW_MS) })

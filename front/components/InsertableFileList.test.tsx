@@ -124,7 +124,7 @@ describe('InsertableFileList', () => {
 
     await screen.findByRole('button', { name: /sub\// })
     // 「開く」を押す → prefix='docs/sub/' で再 fetch
-    await user.click(screen.getByRole('button', { name: 'sub を開く' }))
+    await user.click(screen.getByRole('button', { name: 'subを開く' }))
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2))
     expect(listMock.mock.calls[1]).toEqual([{ connectionId: 'c1', bucket: 'b1', prefix: 'docs/sub/', recursive: false }])
 

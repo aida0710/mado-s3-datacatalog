@@ -312,7 +312,8 @@ export function EstimatePanel({ connectionId, bucket, prefix, scanStart }: Props
     <div>
       <div className="est-summary">
         <span>
-          <strong>{fmtCount(scan.objectCount)}</strong> {translate('common.items2', { count: scan.objectCount })}{' '}
+          {/* 件数と「件」の間は空ける言語だけが空ける (英語の文は先頭に空白を持つ)。 */}
+          <strong>{fmtCount(scan.objectCount)}</strong>{translate('common.items2', { count: scan.objectCount })}{' '}
           <strong>{fmtSize(scan.totalBytes)}</strong>
           <span className="muted">{translate('estimatePanel.average', { value0: fmtSize(avg) })}</span>
         </span>

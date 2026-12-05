@@ -52,10 +52,10 @@ describe('ViewBreadcrumb', () => {
     const user = userEvent.setup()
     renderCrumb()
 
-    await user.click(screen.getByRole('button', { name: 'このページの URL をコピー' }))
+    await user.click(screen.getByRole('button', { name: 'このページのURLをコピー' }))
     expect(screen.queryByRole('menuitem', { name: /S3 URL/ })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
+    await user.click(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
     expect(copyText)
       .toHaveBeenCalledWith(`${window.location.origin}/storage/c1/?view=tags`)
   })

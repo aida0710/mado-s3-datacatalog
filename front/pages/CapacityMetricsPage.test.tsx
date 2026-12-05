@@ -92,7 +92,7 @@ describe('CapacityMetricsPage', () => {
     expect(screen.getByRole('heading', { name: 'example-bucket' })).toBeInTheDocument()
     expect(screen.getByText('3.9 KiB')).toBeInTheDocument()
     expect(screen.getByText('32')).toBeInTheDocument()
-    expect(screen.getByText('2 / 3 バケット')).toBeInTheDocument()
+    expect(screen.getByText('2 / 3バケット')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'バケット' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map(element => element.textContent)).toEqual(['example-bucket', 'archive', 'unmeasured'])
   })
@@ -143,8 +143,8 @@ describe('CapacityMetricsPage', () => {
       createdAt: '2026-09-10T00:00:00Z', startedAt: null,
     }] })
 
-    expect(await screen.findByText('archive を走査中…')).toBeInTheDocument()
-    expect(screen.getByText(/現在 1分目 · 123,456 オブジェクト目 · 残り 1 バケット/)).toBeInTheDocument()
+    expect(await screen.findByText('archiveを走査中…')).toBeInTheDocument()
+    expect(screen.getByText(/現在1分目 · 123,456オブジェクト目 · 残り1バケット/)).toBeInTheDocument()
     expect(screen.getByText('走査中 · 123,456件')).toBeInTheDocument()
     expect(screen.getByText('計測待ち')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '計測中…' })).toBeDisabled()

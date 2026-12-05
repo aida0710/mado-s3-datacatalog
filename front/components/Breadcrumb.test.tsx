@@ -37,7 +37,7 @@ function renderBreadcrumb(prefix: string) {
   )
 }
 
-const COPY = 'このディレクトリの URL をコピー'
+const COPY = 'このディレクトリのURLをコピー'
 
 describe('Breadcrumb - 現在地コピーメニュー', () => {
   it('深い階層では prefix 末尾スラッシュ込みの s3:// と Web URL を出す', async () => {
@@ -45,10 +45,10 @@ describe('Breadcrumb - 現在地コピーメニュー', () => {
     renderBreadcrumb('corpus-d/restore/')
     await user.click(screen.getByRole('button', { name: COPY }))
 
-    const s3Item = screen.getByRole('menuitem', { name: /S3 URL をコピー/ })
+    const s3Item = screen.getByRole('menuitem', { name: /S3 URLをコピー/ })
     expect(s3Item).toHaveAttribute('title', 's3://example-bucket/corpus-d/restore/')
 
-    const webItem = screen.getByRole('menuitem', { name: /Web URL をコピー/ })
+    const webItem = screen.getByRole('menuitem', { name: /Web URLをコピー/ })
     expect(webItem).toHaveAttribute(
       'title',
       `${window.location.origin}/storage/c1/example-bucket/corpus-d/restore/`,
@@ -60,9 +60,9 @@ describe('Breadcrumb - 現在地コピーメニュー', () => {
     renderBreadcrumb('')
     await user.click(screen.getByRole('button', { name: COPY }))
 
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ }))
       .toHaveAttribute('title', 's3://example-bucket/')
-    expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
+    expect(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
       .toHaveAttribute('title', `${window.location.origin}/storage/c1/example-bucket/`)
   })
 })

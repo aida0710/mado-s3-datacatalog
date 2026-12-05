@@ -78,7 +78,7 @@ describe('ConnectionForm の入力の誤り', () => {
   it('見積もりの数の欄は、範囲の外なら画面の言葉で欄の下に出す', async () => {
     const onSubmit = vi.fn()
     render(<ConnectionForm mode={{ kind: 'edit', current: connection, onSubmit }} onClose={() => {}} />)
-    const read = screen.getByLabelText('読み出し帯域 (MB/s)')
+    const read = screen.getByLabelText('読み出し帯域（MB/s）')
     await userEvent.clear(read)
     await userEvent.type(read, '0')
     const instability = screen.getByLabelText('不安定さ')

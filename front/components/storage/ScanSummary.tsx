@@ -55,7 +55,8 @@ export function ScanSummary({ scan, canStartScan, onOpen }: Props) {
   return (
     <span className="scan-summary">
       {translate('scanSummary.directoryContents')}{' '}
-      <strong className="mono">{fmtCount(result.objectCount)}</strong> {translate('common.items2', { count: result.objectCount })}{' '}
+      {/* 件数と「件」の間は空ける言語だけが空ける (英語の文は先頭に空白を持つ)。 */}
+      <strong className="mono">{fmtCount(result.objectCount)}</strong>{translate('common.items2', { count: result.objectCount })}{' '}
       <strong className="mono">{fmtSize(result.totalBytes)}</strong>
       {result.partial && (
         <span

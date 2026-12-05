@@ -230,7 +230,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     // パスから種別が決まる: 末尾スラッシュなし=file、空=bucket。
     expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'b/c.txt', tagId: 't1' })
     expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt2', kind: 'bucket', path: '', tagId: 't1' })
-    expect(await screen.findByText('取り込みました: 追加 2 件 / スキップ 1 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みました: 追加2件 / スキップ1件')).toBeInTheDocument()
   })
 
   // 取り込み先に無いタグは黙って作らず、作ってよいか聞く。
@@ -294,7 +294,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     })
 
     fireEvent.click(await screen.findByRole('button', { name: '作成しない' }))
-    await waitFor(() => expect(screen.getByText(/失敗 1 件/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/失敗1件/)).toBeInTheDocument())
     expect(create).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
   })
@@ -339,7 +339,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     expect(assign).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: '取り込まない' }))
 
-    expect(await screen.findByText('取り込みました: 追加 1 件 / スキップ 0 件 / 失敗 2 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みました: 追加1件 / スキップ0件 / 失敗2件')).toBeInTheDocument()
     expect(assign).toHaveBeenCalledTimes(1)
     expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'a/here.txt', tagId: 't1' })
   })
