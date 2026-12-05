@@ -11,7 +11,7 @@ const tarCache = new TTLCache<z.infer<typeof TarPreview>>(SHORT_CACHE_TTL_MS)
 /** 本文の先頭を読んだ結果。 */
 export interface PreviewHead {
   bytes: Uint8Array
-  /** 続きがある (API が上限で切った X-Preview-Truncated か、ブラウザが maxBytes で読むのをやめた)。 */
+  /** 続きがある (API が上限で切った X-Preview-Truncated、ブラウザが maxBytes で読むのをやめた、全体の大きさより短く読んだ)。 */
   truncated: boolean
   /** オブジェクト (tar のエントリ) 全体のバイト数 (X-Preview-Total-Bytes)。API が返さなければ null。 */
   totalBytes: number | null
