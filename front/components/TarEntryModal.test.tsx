@@ -116,13 +116,13 @@ describe('TarEntryModal - URL コピー', () => {
       />,
     )
     await userEvent.click(screen.getByRole('button', { name: 'URLをコピー' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
     expect(copyText).toHaveBeenCalledWith(
       `${window.location.origin}/storage/c/b/rec/?preview=rec%2Fa.tar&entry=audio%2Fu1.bin`,
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'URLをコピー' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /生データ URL をコピー/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /生データURLをコピー/ }))
     // 相対パスのままコピーするとホストが分からず、受け取った側が開けない。
     expect(copyText).toHaveBeenLastCalledWith(
       `${window.location.origin}/api/internal/storage/c/preview/tar-entry?bucket=b&key=a.tar&entry=x`,

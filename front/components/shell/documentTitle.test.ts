@@ -35,6 +35,11 @@ describe('ブラウザのタブの名前', () => {
     expect(titleOf('/storage/c1/example-bucket/raw/?preview=raw%2Fa.wav')).toBe('a.wav — raw — example-bucket | mado S3 Data Catalog')
   })
 
+  it('tar の中のファイルを開いているときは、そのファイルの名前を tar の名前より先に出す', () => {
+    expect(titleOf('/storage/c1/example-bucket/raw/?preview=raw%2Fset.tar&entry=.%2Faudio%2Fa.wav'))
+      .toBe('a.wav — set.tar — raw — example-bucket | mado S3 Data Catalog')
+  })
+
   it('同じバケットを持つ接続を見分けられるように、Storage の画面には接続の名前を入れる', () => {
     expect(titleOf('/storage/c1/audio-datasets/samples/', 'Research storage')).toBe('samples — audio-datasets — Research storage | mado S3 Data Catalog')
     expect(titleOf('/storage/c1/audio-datasets/samples/?preview=samples%2Fa.wav', 'Archive storage'))

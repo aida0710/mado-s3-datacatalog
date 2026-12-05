@@ -284,7 +284,7 @@ export function TagSearchView({ connectionId }: Props) {
         )}
         <div className="toolbar-item storage-toolbar-end">
           <ImportExportButtons
-            what={translate('tagSearchView.tagAssignments')}
+            what={translate('tagSearchView.importTarget')}
             onExport={() => { void handleExport() }}
             onImport={canWriteTags ? handleImport : undefined}
             // 中身を確かめるには対象の一覧を読むので、ここでは種類だけを確かめ、件数は出さない。
@@ -418,7 +418,7 @@ export function TagSearchView({ connectionId }: Props) {
                 </table>
               </div>
               <div className="table-footer">
-                <span>{locations.length} {translate('common.items', { count: locations.length })}</span>
+                <span>{locations.length}{translate('common.items', { count: locations.length })}</span>
               </div>
             </div>
           )}

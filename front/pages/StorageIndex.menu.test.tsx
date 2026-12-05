@@ -39,7 +39,7 @@ const connection: Connection = {
   pricing: PRICING_FIXTURE,
 }
 
-function mountWithOneBucket({ role = 'curator' }: { role?: BuiltInRole } = {}) {
+function mountWithOneBucket({ role = 'curator', connectionValue = connection }: { role?: BuiltInRole; connectionValue?: Connection } = {}) {
   vi.spyOn(api, 'buckets').mockResolvedValue({ buckets: [{ name: 'bkt-1', creationDate: null }], cache: STORAGE_CACHE_FIXTURE })
   vi.spyOn(api, 'favorites').mockResolvedValue([])
   vi.spyOn(api, 'tags').mockResolvedValue([])
@@ -51,7 +51,7 @@ function mountWithOneBucket({ role = 'curator' }: { role?: BuiltInRole } = {}) {
   return render(
     <MemoryRouter>
       <SignedInAs role={role}>
-        <ConnectionContext.Provider value={connection}>
+        <ConnectionContext.Provider value={connectionValue}>
           <StorageIndex connectionId="c1" />
         </ConnectionContext.Provider>
       </SignedInAs>
@@ -66,6 +66,17 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     expect(link).toHaveAttribute('href', '/?view=capacity')
   })
 
+  // 判断は容量メトリクスの画面の帯と同じ。配下の走査を止めた接続も、メトリクス集計だけを止めた接続も出さない。
+  it.each([
+    ['配下の走査', { scanEnabled: false }],
+    ['メトリクス集計', { capacityMetricsEnabled: false }],
+  ])('接続が%sを許可していないと、容量メトリクスへの導線を出さない', async (_name, settings) => {
+    mountWithOneBucket({ connectionValue: { ...connection, ...settings } })
+    await screen.findByText('bkt-1')
+
+    expect(screen.queryByRole('link', { name: 'バケット容量メトリクスを見る' })).toBeNull()
+  })
+
   it('タグを付ける操作と URL コピーを 1 つのメニューにまとめて出す', async () => {
     const user = userEvent.setup()
     mountWithOneBucket()
@@ -74,8 +85,8 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
 
     expect(screen.getByRole('menuitem', { name: 'タグを付ける' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Web URLをコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
   })
 
   it('タグを変える権限が無い人には、メニューに「タグを付ける」を出さない', async () => {
@@ -83,7 +94,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     mountWithOneBucket({ role: 'viewer' })
     await user.click(await screen.findByRole('button', { name: 'bkt-1の操作' }))
     expect(screen.queryByRole('menuitem', { name: 'タグを付ける' })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
   })
 
   it('S3 URL はパンくずと同じ末尾スラッシュ付きの形でコピーする', async () => {
@@ -92,7 +103,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
-    await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
+    await user.click(screen.getByRole('menuitem', { name: /S3 URLをコピー/ }))
 
     // Breadcrumb は prefix='' のとき `s3://<bucket>/` を出す。バケット一覧も同形に揃える。
     expect(copyText).toHaveBeenCalledWith('s3://bkt-1/')
@@ -104,7 +115,7 @@ describe('StorageIndex バケット行の ⋯ メニュー', () => {
     await waitFor(() => expect(screen.getByText('bkt-1')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'bkt-1の操作' }))
-    await user.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
+    await user.click(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
 
     expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/storage/c1/bkt-1/`)
   })

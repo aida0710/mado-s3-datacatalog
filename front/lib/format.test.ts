@@ -119,28 +119,35 @@ describe('fmtUsd', () => {
 
 describe('fmtDurationRange', () => {
   it('90 秒未満は秒', () => {
-    expect(fmtDurationRange(30, 45)).toBe('30〜45 秒')
+    expect(fmtDurationRange(30, 45)).toBe('30〜45秒')
   })
 
   it('90 分未満は分', () => {
-    expect(fmtDurationRange(600, 900)).toBe('10〜15 分')
+    expect(fmtDurationRange(600, 900)).toBe('10〜15分')
   })
 
   it('48 時間未満は時間', () => {
-    expect(fmtDurationRange(3600 * 13, 3600 * 20)).toBe('13〜20 時間')
+    expect(fmtDurationRange(3600 * 13, 3600 * 20)).toBe('13〜20時間')
   })
 
   it('それ以上は日', () => {
-    expect(fmtDurationRange(86400 * 3, 86400 * 4.5)).toBe('3〜4.5 日')
+    expect(fmtDurationRange(86400 * 3, 86400 * 4.5)).toBe('3〜4.5日')
   })
 
   it('単位は上振れ側で決め、両端で揃える', () => {
-    // 楽観が分、悲観が時間でも「0.9〜1.5 時間」と揃える。
-    expect(fmtDurationRange(3300, 5400)).toBe('0.9〜1.5 時間')
+    // 楽観が分、悲観が時間でも「0.9〜1.5時間」と揃える。
+    expect(fmtDurationRange(3300, 5400)).toBe('0.9〜1.5時間')
   })
 
   it('両端が同じに丸まったら 1 つだけ出す', () => {
-    expect(fmtDurationRange(200, 200)).toBe('3.3 分')
+    expect(fmtDurationRange(200, 200)).toBe('3.3分')
+  })
+
+  it('英語では数と単位の間を空け、1 のときだけ単数にする', () => {
+    setLocale('en')
+    expect(fmtDurationRange(600, 900)).toBe('10–15 minutes')
+    expect(fmtDurationRange(1, 1)).toBe('1 second')
+    expect(fmtDurationRange(3600 * 30, 3600 * 30)).toBe('30 hours')
   })
 })
 

@@ -8,6 +8,7 @@ import { TagSearchView } from './TagSearchView'
 import { itemAt } from '../tests/itemAt'
 import { SignedInAs } from '../tests/SignedInAs'
 import { type BuiltInRole } from '../tests/authAsRole'
+import { setLocale } from '../i18n/locale'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -56,7 +57,7 @@ describe('TagSearchView', () => {
 
     await user.click(await screen.findByRole('button', { name: '処理前' }))
 
-    expect(await screen.findByText('2 件')).toBeInTheDocument()
+    expect(await screen.findByText('2件')).toBeInTheDocument()
     const list = screen.getByRole('table')
     expect(within(list).getByText('a/b/')).toBeInTheDocument()
     expect(within(list).getByText('(バケット直下)')).toBeInTheDocument()
@@ -80,7 +81,7 @@ describe('TagSearchView', () => {
     await user.click(await screen.findByRole('button', { name: '処理前' }))
     await user.click(screen.getByRole('button', { name: '完了' }))
 
-    expect(await screen.findByText('3 件')).toBeInTheDocument()
+    expect(await screen.findByText('3件')).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(3)
     expect(within(itemAt(rows, 0)).getByText('(バケット直下)')).toBeInTheDocument()
@@ -141,12 +142,12 @@ describe('TagSearchView', () => {
 
     await user.click(await screen.findByRole('button', { name: '処理前' }))
 
-    expect(await screen.findByText('1 件')).toBeInTheDocument()
+    expect(await screen.findByText('1件')).toBeInTheDocument()
     expect(screen.getByText('s3://bkt/a/の配下だけを表示しています。')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('a/b/')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '接続全体を表示' }))
-    expect(await screen.findByText('3 件')).toBeInTheDocument()
+    expect(await screen.findByText('3件')).toBeInTheDocument()
   })
 })
 
@@ -192,6 +193,19 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     fireEvent.click(await screen.findByRole('button', { name: mode }))
   }
 
+  // 英語では対象名が文の途中 (Import …) に入るので、小文字の複数形で渡す。
+  it('英語の画面では、取り込みの入力の名前に対象名を小文字で入れる', async () => {
+    setLocale('en')
+    try {
+      vi.spyOn(api, 'tags').mockResolvedValue(tags)
+      vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+      renderView()
+      expect(await screen.findByLabelText('Import tag assignments')).toBeInTheDocument()
+    } finally {
+      setLocale('ja')
+    }
+  })
+
   it('mado のファイルでなければ、取り込み方法を聞かずに知らせる', async () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])
@@ -230,7 +244,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     // パスから種別が決まる: 末尾スラッシュなし=file、空=bucket。
     expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'b/c.txt', tagId: 't1' })
     expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt2', kind: 'bucket', path: '', tagId: 't1' })
-    expect(await screen.findByText('取り込みました: 追加 2 件 / スキップ 1 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みました: 追加2件 / スキップ1件')).toBeInTheDocument()
   })
 
   // 取り込み先に無いタグは黙って作らず、作ってよいか聞く。
@@ -294,7 +308,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     })
 
     fireEvent.click(await screen.findByRole('button', { name: '作成しない' }))
-    await waitFor(() => expect(screen.getByText(/失敗 1 件/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/失敗1件/)).toBeInTheDocument())
     expect(create).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
   })
@@ -339,7 +353,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     expect(assign).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: '取り込まない' }))
 
-    expect(await screen.findByText('取り込みました: 追加 1 件 / スキップ 0 件 / 失敗 2 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みました: 追加1件 / スキップ0件 / 失敗2件')).toBeInTheDocument()
     expect(assign).toHaveBeenCalledTimes(1)
     expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'a/here.txt', tagId: 't1' })
   })

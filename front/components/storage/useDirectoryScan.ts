@@ -116,9 +116,7 @@ function applyPolledJob(state: ScanState, job: Job, result: ScanResult | null): 
 }
 
 /** 実行中・失敗のジョブは result が null なので、成功したジョブの結果だけを読む。 */
-function readLatest(latest: LatestJobs | null): LatestScan {
-  if (!latest) return NO_LATEST_SCAN
-  const { active, latestDone, latestFailure } = latest
+function readLatest({ active, latestDone, latestFailure }: LatestJobs): LatestScan {
   return {
     running: active && { jobId: active.id, scannedCount: active.progress?.kind === 'count' ? active.progress.done : 0 },
     done: latestDone && { result: ScanResultSchema.parse(latestDone.result), scannedAt: latestDone.finishedAt ?? null },

@@ -91,19 +91,19 @@ describe('EntryTable 行のメニュー', () => {
   it('ファイルの行は「開く系 → タグ → ダウンロード → コピー」の順に並ぶ', () => {
     setup({ files: ['ch1.wav'] })
     expect(menuLabels('ch1.wav')).toEqual([
-      '同期プレイヤーに追加', 'ピン留め', 'タグを付ける', 'このファイルをダウンロード', 'Web URL をコピー', 'S3 URL をコピー',
+      '同期プレイヤーに追加', 'ピン留め', 'タグを付ける', 'このファイルをダウンロード', 'Web URLをコピー', 'S3 URLをコピー',
     ])
   })
 
   it('ディレクトリの行も同じ順 (タグ → コピー) に並ぶ', () => {
     setup({ dirs: ['train/'], files: [] })
-    expect(menuLabels('train/')).toEqual(['タグを付ける', 'Web URL をコピー', 'S3 URL をコピー'])
+    expect(menuLabels('train/')).toEqual(['タグを付ける', 'Web URLをコピー', 'S3 URLをコピー'])
   })
 
   it('タグを変える権限が無い人には、ファイルにもディレクトリにも「タグを付ける」を出さない', () => {
     setup({ dirs: ['train/'], files: ['ch1.wav'], role: 'viewer' })
     expect(menuLabels('ch1.wav')).not.toContain('タグを付ける')
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-    expect(menuLabels('train/')).toEqual(['Web URL をコピー', 'S3 URL をコピー'])
+    expect(menuLabels('train/')).toEqual(['Web URLをコピー', 'S3 URLをコピー'])
   })
 })

@@ -12,6 +12,8 @@ import type { SelectFileOptions } from '../components/storage/EntryTable'
 import { fileLinkToDirRedirect } from '../lib/route'
 import { useDrawerResize } from '../lib/useDrawerResize'
 import { useLocationScopedReport } from '../lib/useLocationScopedReport'
+import { useConnection } from '../lib/connectionContext'
+import { capacityMeasuringNotAllowedReason } from '../lib/capacityMeasuringNotAllowedReason'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -59,6 +61,8 @@ export default function StorageBucket({ connectionId }: Props) {
   // S3 では空のディレクトリと存在しないパスを区別できない。オブジェクトが無い場所では README を作らせない
   // (打ち間違えた URL に README を作らないため)。一覧を読み終えるまでは分からないので undefined。
   const directoryIsEmpty = listing?.kind === 'listed' ? listing.isEmpty : undefined
+  // 容量を計測できない接続では、容量メトリクスへの導線を出さない (StorageIndex と同じ判断)。
+  const capacityMeasurable = capacityMeasuringNotAllowedReason(useConnection()) === null
 
   // 選択中ファイルは URL の ?preview=<key> で表現する。tar アーカイブを開いている
   // ときは、その中のどのエントリを開いているかを &entry=<エントリ名> で足す。
@@ -127,7 +131,7 @@ export default function StorageBucket({ connectionId }: Props) {
         connectionId={connectionId}
         bucket={bucket}
         prefix={prefix}
-        description={prefix === '' && !locationFailure && (
+        description={prefix === '' && !locationFailure && capacityMeasurable && (
           <Link
             className="storage-header-link"
             to={`/storage/${encodeURIComponent(connectionId)}/?view=capacity&bucket=${encodeURIComponent(bucket)}`}

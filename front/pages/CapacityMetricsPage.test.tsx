@@ -92,7 +92,7 @@ describe('CapacityMetricsPage', () => {
     expect(screen.getByRole('heading', { name: 'example-bucket' })).toBeInTheDocument()
     expect(screen.getByText('3.9 KiB')).toBeInTheDocument()
     expect(screen.getByText('32')).toBeInTheDocument()
-    expect(screen.getByText('2 / 3 バケット')).toBeInTheDocument()
+    expect(screen.getByText('2 / 3バケット')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'バケット' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map(element => element.textContent)).toEqual(['example-bucket', 'archive', 'unmeasured'])
   })
@@ -143,8 +143,8 @@ describe('CapacityMetricsPage', () => {
       createdAt: '2026-09-10T00:00:00Z', startedAt: null,
     }] })
 
-    expect(await screen.findByText('archive を走査中…')).toBeInTheDocument()
-    expect(screen.getByText(/現在 1分目 · 123,456 オブジェクト目 · 残り 1 バケット/)).toBeInTheDocument()
+    expect(await screen.findByText('archiveを走査中…')).toBeInTheDocument()
+    expect(screen.getByText(/現在1分目 · 123,456オブジェクト目 · 残り1バケット/)).toBeInTheDocument()
     expect(screen.getByText('走査中 · 123,456件')).toBeInTheDocument()
     expect(screen.getByText('計測待ち')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '計測中…' })).toBeDisabled()
@@ -177,6 +177,19 @@ describe('CapacityMetricsPage', () => {
     mount({ overview: { bucketListError: 'could not connect to the endpoint (ECONNREFUSED)', buckets: [] } })
     expect(await screen.findByText('could not connect to the endpoint (ECONNREFUSED)')).toBeInTheDocument()
     expect(screen.queryByText('バケットが見つかりません')).toBeNull()
+  })
+
+  // 出している値が無いのに「計測済みの値です」と書くと、どこかに値があるように読める。
+  it('一覧を取れず計測済みの値も無ければ、計測済みの値を出しているとは書かない', async () => {
+    mount({
+      overview: {
+        bucketListError: 'could not connect to the endpoint (ECONNREFUSED)',
+        buckets: [{ bucket: 'unmeasured', lastSuccessAt: null, lastStatus: 'waiting', lastError: null, points: [], prefixes: [] }],
+      },
+    })
+    const failure = (await screen.findByText('ストレージからバケットの一覧を取得できませんでした。')).closest('.notice')!
+    expect(failure).toHaveTextContent('ECONNREFUSED')
+    expect(screen.queryByText(/表示しているのは計測済みの値です/)).toBeNull()
   })
 
   it('容量メトリクスを引けなければ、API の文と接続設定へのリンクを出し、今すぐ計測は押せなくする', async () => {

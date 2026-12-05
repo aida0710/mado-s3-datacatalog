@@ -3,6 +3,7 @@ import { useConnection } from '../lib/connectionContext'
 import { absoluteUrl } from '../lib/route'
 import { StorageHeader } from './Breadcrumb'
 import type { MenuItem } from './CopyMenu'
+import { urlCopyItem } from './urlCopyItem'
 import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -30,7 +31,7 @@ export function ViewBreadcrumb({
   const indexHref = `/storage/${encodeURIComponent(connectionId)}/`
 
   const copyItems = useLocalizedMemo<MenuItem[]>(() => [
-    { kind: 'copy', label: translate('common.copyWebUrl'), value: absoluteUrl(href) },
+    urlCopyItem({ label: translate('common.copyWebUrl'), url: absoluteUrl(href) }),
   ], [href])
 
   // 現在地 (h1) はリンクにしない (自分自身へのリンクになるため)。

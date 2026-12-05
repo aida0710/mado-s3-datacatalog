@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import StorageIndex from './StorageIndex'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 vi.mock('../components/ConnectionSwitcher', () => ({ ConnectionSwitcher: () => null }))
 
@@ -26,7 +28,11 @@ function renderIndex() {
   vi.spyOn(api, 'tags').mockResolvedValue([])
   vi.spyOn(api, 'tagAssignments').mockResolvedValue({})
   vi.spyOn(api, 'settings').mockResolvedValue({})
-  return render(<MemoryRouter><StorageIndex connectionId="c1" /></MemoryRouter>)
+  return render(
+    <MemoryRouter>
+      <ConnectionContext.Provider value={connectionFixture('c1')}><StorageIndex connectionId="c1" /></ConnectionContext.Provider>
+    </MemoryRouter>,
+  )
 }
 
 describe('バケット一覧の鮮度', () => {

@@ -5,6 +5,8 @@ import { api } from '../lib/api/client'
 import { STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
 import StorageIndex from './StorageIndex'
 import { SignedInAs } from '../tests/SignedInAs'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 vi.mock('../components/ConnectionSwitcher', () => ({ ConnectionSwitcher: () => null }))
 
@@ -26,7 +28,7 @@ async function renderIndex(favorites: string[] = [], { creationDate = null }: { 
   render(
     <MemoryRouter initialEntries={['/storage/c1/']}>
       <SignedInAs role="curator">
-        <StorageIndex connectionId="c1" />
+        <ConnectionContext.Provider value={connectionFixture('c1')}><StorageIndex connectionId="c1" /></ConnectionContext.Provider>
         <LocationSpy />
       </SignedInAs>
     </MemoryRouter>,

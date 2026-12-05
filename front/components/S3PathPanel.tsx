@@ -7,7 +7,7 @@
 // フルキー (完全なオブジェクトキー) を貼った場合も、それを prefix とした前方一致で
 // そのファイル 1 件がヒットする (= 単一ファイル検索)。
 //
-// 行のメニューの「Web URL をコピー」で写したこの画面の URL も受け付け、そのページへ移る。
+// 行のメニューの「Web URLをコピー」で写したこの画面の URL も受け付け、そのページへ移る。
 // 「開く」リンクと Enter で移る先は lib/s3PathJump.ts の findOpenTarget が決める。
 
 import { useEffect, useId, useReducer, useRef, type KeyboardEvent } from 'react'

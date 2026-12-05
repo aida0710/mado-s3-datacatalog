@@ -21,7 +21,7 @@ vi.mock('../lib/api/client', () => ({
     // CacheBanner は fetchedAt が null なら時刻を出さないので、テストでは固定で null を返す。
     lastFetched: { list: vi.fn(() => null) },
     // 配下の集計の要約 (CacheBanner の trailing)。未走査を既定にする。
-    latestScan: vi.fn(() => Promise.resolve(null)),
+    latestScan: vi.fn(() => Promise.resolve({ active: null, latestDone: null, latestFailure: null })),
   },
 }))
 
@@ -311,12 +311,12 @@ describe('StorageBrowser - ディレクトリ行', () => {
 
     // Web URL 項目 (jsdom の origin は http://localhost なので
     // dirWebUrl は http://localhost/storage/... になる)
-    expect(screen.getByRole('menuitem', { name: /Web URL をコピー/ })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Web URLをコピー/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
 
     // S3 URL の値が trailing slash 入りで s3://b1/voice/jp/ になっていること
     // (CopyMenu は item の value を title 属性 + 小さなプレビュー文字列に出す)
-    const s3Item = screen.getByRole('menuitem', { name: /S3 URL をコピー/ })
+    const s3Item = screen.getByRole('menuitem', { name: /S3 URLをコピー/ })
     expect(s3Item).toHaveAttribute('title', 's3://b1/voice/jp/')
   })
 })

@@ -7,6 +7,8 @@ import { ApiError } from '@mado/design-system/http'
 import StorageBucket from './StorageBucket'
 import { AuthContext } from '../lib/auth-context'
 import { AUTH_FIXTURE } from '../lib/auth-fixture'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 vi.mock('../lib/api/client', () => ({
   api: {
@@ -18,7 +20,7 @@ vi.mock('../lib/api/client', () => ({
     settings: vi.fn(() => Promise.resolve({})),
     listConnections: vi.fn(() => Promise.resolve([])),
     lastFetched: { list: vi.fn(() => null) },
-    latestScan: vi.fn(() => Promise.resolve(null)),
+    latestScan: vi.fn(() => Promise.resolve({ active: null, latestDone: null, latestFailure: null })),
   },
 }))
 // 見出し・README・プレビューはこのテストの対象外。見出しは補足 (容量メトリクスへの導線) だけを描く。
@@ -42,7 +44,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function renderBucket(path: string, { canManageConnections = true } = {}) {
+function renderBucket(path: string, { canManageConnections = true, connection = connectionFixture('c1') } = {}) {
   const auth = canManageConnections ? AUTH_FIXTURE : { ...AUTH_FIXTURE, user: { ...AUTH_FIXTURE.user!, permissions: [] } }
   return render(
     <AuthContext.Provider value={auth}>
@@ -50,7 +52,10 @@ function renderBucket(path: string, { canManageConnections = true } = {}) {
         {/* 見出しを差し替えているので、場所を移る導線をテストの側に置く。 */}
         <nav><Link to="/storage/c1/gone/">gone へ</Link><Link to="/storage/c1/b2/">b2 へ</Link></nav>
         <Routes>
-          <Route path="/storage/c1/:bucket/*" element={<StorageBucket connectionId="c1" />} />
+          <Route
+            path="/storage/c1/:bucket/*"
+            element={<ConnectionContext.Provider value={connection}><StorageBucket connectionId="c1" /></ConnectionContext.Provider>}
+          />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -80,6 +85,24 @@ describe('StorageBucket - 場所を移ったとき', () => {
   })
 })
 
+describe('StorageBucket - 容量メトリクスへの導線', () => {
+  it('バケットの直下では、見出しの補足にそのバケットの容量メトリクスへのリンクを出す', async () => {
+    listMock.mockResolvedValue({ directories: [], files: [], nextCursor: null })
+    renderBucket('/storage/c1/b1/')
+
+    expect(await screen.findByRole('link', { name: 'バケット容量メトリクスを見る' }))
+      .toHaveAttribute('href', '/storage/c1/?view=capacity&bucket=b1')
+  })
+
+  it('接続が容量の計測を許可していないと、リンクを出さない', async () => {
+    listMock.mockResolvedValue({ directories: [], files: [], nextCursor: null })
+    renderBucket('/storage/c1/b1/', { connection: { ...connectionFixture('c1'), capacityMetricsEnabled: false } })
+
+    await waitFor(() => expect(listMock).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: 'バケット容量メトリクスを見る' })).toBeNull()
+  })
+})
+
 describe('StorageBucket - 場所を開けないとき', () => {
   it('バケットが無いと、README・検索・一覧の代わりに API の文とバケット一覧へのリンクだけを出す', async () => {
     listMock.mockRejectedValue(new ApiError({ status: 404, code: 'bucket_not_found', message: 'bucket not found' }))
@@ -90,7 +113,7 @@ describe('StorageBucket - 場所を開けないとき', () => {
     expect(screen.queryByText('README の枠')).toBeNull()
     expect(screen.queryByRole('searchbox')).toBeNull()
     expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'バケットの容量メトリクスを見る' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'バケット容量メトリクスを見る' })).toBeNull()
     expect(screen.queryByRole('button', { name: '再試行' })).toBeNull()
   })
 

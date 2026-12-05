@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import StorageLanding from './StorageLanding'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
+import { SignedInAs } from '../tests/SignedInAs'
+import type { BuiltInRole } from '../tests/authAsRole'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -24,14 +26,16 @@ const connection = (id: string, createdAt: string, isDefault = false) => ({
   pricing: PRICING_FIXTURE,
 })
 
-function renderLanding() {
+function renderLanding(role: BuiltInRole = 'admin') {
   return render(
-    <MemoryRouter initialEntries={['/storage']}>
-      <Routes>
-        <Route path="/storage" element={<StorageLanding />} />
-        <Route path="/storage/:connectionId/*" element={<output data-testid="dest" />} />
-      </Routes>
-    </MemoryRouter>,
+    <SignedInAs role={role}>
+      <MemoryRouter initialEntries={['/storage']}>
+        <Routes>
+          <Route path="/storage" element={<StorageLanding />} />
+          <Route path="/storage/:connectionId/*" element={<output data-testid="dest" />} />
+        </Routes>
+      </MemoryRouter>
+    </SignedInAs>,
   )
 }
 
@@ -55,9 +59,18 @@ describe('StorageLanding', () => {
     await waitFor(() => expect(screen.getByTestId('dest')).toBeInTheDocument())
   })
 
-  it('0 件なら空状態', async () => {
+  it('0 件なら空状態にし、接続を管理できる人には接続の追加の画面へのボタンを出す', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
     renderLanding()
     await waitFor(() => expect(screen.getByText('接続がまだありません')).toBeInTheDocument())
+    expect(screen.getByRole('link', { name: '接続を追加' })).toHaveAttribute('href', '/settings/connections/new')
+  })
+
+  it.each<BuiltInRole>(['viewer', 'curator', 'operator'])('接続を管理できない %s には、接続を追加のボタンを出さず、頼む先を書く', async role => {
+    vi.mocked(api.listConnections).mockResolvedValue([])
+    renderLanding(role)
+    await waitFor(() => expect(screen.getByText('接続がまだありません')).toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: '接続を追加' })).toBeNull()
+    expect(screen.getByText(/接続を管理できるユーザーに追加を頼んでください。/)).toBeInTheDocument()
   })
 })

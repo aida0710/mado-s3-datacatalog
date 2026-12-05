@@ -126,8 +126,8 @@ describe('ConnectionsPage インポート / エクスポート', () => {
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS), exportEntry('new', WITH_KEYS)] })
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getAllByText('追加 1 件 / スキップ 1 件 / 削除 0 件')).toHaveLength(1)
-    expect(within(dialog).getByText('追加 1 件 / スキップ 1 件 / 削除 2 件')).toBeInTheDocument()
+    expect(within(dialog).getAllByText('追加1件 / スキップ1件 / 削除0件')).toHaveLength(1)
+    expect(within(dialog).getByText('追加1件 / スキップ1件 / 削除2件')).toBeInTheDocument()
     expect(within(dialog).queryByText(/connection_id/)).not.toBeInTheDocument()
   })
 
@@ -138,7 +138,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
     await screen.findByText('kept')
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS)] })
-    fireEvent.click(await screen.findByRole('button', { name: '置き換え (1件を削除)…' }))
+    fireEvent.click(await screen.findByRole('button', { name: '置き換え（1件を削除）…' }))
     const confirm = await screen.findByRole('dialog', { name: '1件を削除して置き換える' })
     expect(within(confirm).getByText('old-a')).toBeInTheDocument()
     expect(api.deleteConnection).not.toHaveBeenCalled()
@@ -175,7 +175,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
     expect(within(dialog).getByRole('listitem')).toHaveTextContent('r2: アクセスキーとシークレットアクセスキーが未入力です')
     fireEvent.click(within(dialog).getByRole('button', { name: '追記' }))
 
-    expect(await screen.findByText('取り込めませんでした: 追加 0 件 / スキップ 0 件 / 失敗 1 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込めませんでした: 追加0件 / スキップ0件 / 失敗1件')).toBeInTheDocument()
     expect(screen.getByRole('listitem')).toHaveTextContent('r2: アクセスキーとシークレットアクセスキーが未入力です')
   })
 
@@ -209,7 +209,7 @@ describe('ConnectionsPage インポート / エクスポート', () => {
       capabilities: ALL_CAPABILITIES_ON,
       visibility: { mode: 'public', allowedUserIds: [] },
     }))
-    expect(await screen.findByText('取り込みました: 追加 1 件 / スキップ 0 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みました: 追加1件 / スキップ0件')).toBeInTheDocument()
   })
 
   it('結果は閉じられる通知で出し、失敗が多いときは4件目から「ほか n 件」に畳む', async () => {

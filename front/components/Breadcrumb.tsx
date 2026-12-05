@@ -5,6 +5,7 @@ import { useConnection } from '../lib/connectionContext'
 import { absoluteUrl, encPath } from '../lib/route'
 import { ConnectionSwitcher } from './ConnectionSwitcher'
 import { CopyMenu, type MenuItem } from './CopyMenu'
+import { urlCopyItem } from './urlCopyItem'
 import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -107,7 +108,7 @@ export function Breadcrumb({
   // 接続ルート (バケット一覧) には出ない。深い階層ではそのディレクトリ URL をコピーできる。
   const dirHref = `${bucketHref}${encPath(prefix)}`
   const copyItems = useLocalizedMemo<MenuItem[]>(() => [
-    { kind: 'copy', label: translate('common.copyWebUrl'), value: absoluteUrl(dirHref) },
+    urlCopyItem({ label: translate('common.copyWebUrl'), url: absoluteUrl(dirHref) }),
     { kind: 'copy', label: translate('common.copyS3Url'),  value: `s3://${bucket}/${prefix}` },
   ], [dirHref, bucket, prefix])
 

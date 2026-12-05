@@ -2,8 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
-import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
+import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
+import { capacityMeasuringNotAllowedReason } from '../lib/capacityMeasuringNotAllowedReason'
 import { useHasPermission } from '../lib/useHasPermission'
 import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
@@ -19,13 +20,6 @@ const CapacityHistoryChart = lazy(() => import('../components/storage/CapacityHi
 const DAYS = [7, 30, 90, ALL_TIME_DAYS] as const
 
 type CapacityTracking = CapacityOverview['tracking']
-
-/** この接続で容量を計測できない理由。計測できれば null。メトリクス集計は配下の走査を使うので、走査の許可を先に見る。 */
-function measuringNotAllowedReason(connection: Pick<Connection, 'scanEnabled' | 'capacityMetricsEnabled'>): string | null {
-  if (!connection.scanEnabled) return translate('common.directoryScansAreNotAllowed')
-  if (connection.capacityMetricsEnabled === false) return translate('capacityMetricsPage.capacityScansAreNotAllowed')
-  return null
-}
 
 export default function CapacityMetricsPage({ connectionId }: { connectionId: string }) {
   useLocale()
@@ -45,7 +39,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   const canManageConnections = useHasPermission('connections:manage')
   // 「今すぐ全バケットを計測」の API (POST /storage/:id/capacity/scan) が求める権限。
   const canMeasureCapacity = useHasPermission('capacity:operate')
-  const measuringNotAllowed = measuringNotAllowedReason(connection)
+  const measuringNotAllowed = capacityMeasuringNotAllowedReason(connection)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -209,7 +203,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
           <ConnectionSettingsLink connectionId={connectionId} />
         </p>
       )}
-      {overview?.bucketListError && <BucketListFailure message={overview.bucketListError} />}
+      {overview?.bucketListError && <BucketListFailure message={overview.bucketListError} hasMeasuredValues={measuredCount > 0} />}
       {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
       {startedScan && (scanActive ? (
         <p className="notice">
@@ -252,13 +246,18 @@ function trackingScheduleText(tracking: CapacityTracking): string {
   return parts.join(' · ')
 }
 
-/** ストレージからバケットの一覧を取れなかったこと。出しているのは計測済みの値だと添え、理由は API の文をそのまま出す。 */
-function BucketListFailure({ message }: { message: string }) {
+/**
+ * ストレージからバケットの一覧を取れなかったこと。計測済みの値を出しているときはそう添え、理由は API の文をそのまま出す。
+ * 計測済みの値が 1 つも無ければ、出している値が無いので添えない。
+ */
+function BucketListFailure({ message, hasMeasuredValues }: { message: string; hasMeasuredValues: boolean }) {
   useLocale()
   return (
     <p className="notice error">
       <span>
-        {translate('capacityMetricsPage.bucketListFailedShowingMeasuredValues')}
+        {hasMeasuredValues
+          ? translate('capacityMetricsPage.bucketListFailedShowingMeasuredValues')
+          : translate('capacityMetricsPage.bucketListFailed')}
         <span className="notice-detail">{localizeMessage(message)}</span>
       </span>
     </p>

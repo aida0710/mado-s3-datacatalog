@@ -48,7 +48,7 @@ function ListAndDrawer({ onClose }: { onClose: () => void }) {
           <tr tabIndex={-1} data-testid="other-row"><td>a.txt</td></tr>
           <tr tabIndex={0} aria-current="true" data-testid="opened-row">
             <td>config.yaml</td>
-            <td><CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/config.yaml' }]} /></td>
+            <td><CopyMenu items={[{ kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/config.yaml' }]} /></td>
           </tr>
         </tbody>
       </table>

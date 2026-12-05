@@ -40,7 +40,11 @@ function CapacityTooltip({ active, payload, label }: {
     <div className="capacity-tooltip">
       <p className="muted">{fmtDateTime(Number(label))}</p>
       <p className="capacity-tooltip-value">{fmtSize(point.totalBytes)}</p>
-      <p className="muted">{point.objectCount == null ? null : fmtCount(point.objectCount)} {translate('capacityHistoryChart.objects', { count: point.objectCount ?? 0 })}</p>
+      {point.objectCount != null && (
+        <p className="muted">
+          {translate('capacityHistoryChart.objectCount', { value0: fmtCount(point.objectCount), count: point.objectCount })}
+        </p>
+      )}
     </div>
   )
 }

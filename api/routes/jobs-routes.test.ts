@@ -42,11 +42,27 @@ function fixture(canAccess: boolean, { listEnabled = true }: { listEnabled?: boo
   return { app, store }
 }
 
+/** ジョブが 1 つも無いときの /jobs/latest の応答。 */
+const NO_LATEST_JOBS = { active: null, latestDone: null, latestFailure: null }
+
 describe('job routeの接続ホワイトリスト', () => {
-  it('非許可のjobはlatestとID参照の両方で404にする', async () => {
+  // latest はジョブが無いときと同じ応答にして、見せない接続に走査があるかを応答の違いで分からせない。
+  it('非許可のjobは、latestではジョブが無いときと同じ応答にし、ID参照では404にする', async () => {
     const { app } = fixture(false)
-    expect((await app.request('/jobs/latest?kind=storage.scan&dedupKey=key')).status).toBe(404)
+    const latest = await app.request('/jobs/latest?kind=storage.scan&dedupKey=key')
+    expect(latest.status).toBe(200)
+    expect(await latest.json()).toEqual(NO_LATEST_JOBS)
     expect((await app.request('/jobs/7')).status).toBe(404)
+  })
+
+  it('非許可のjobがあるときのlatestの応答は、ジョブが無いときの応答と区別できない', async () => {
+    const hidden = fixture(false)
+    const none = fixture(true)
+    vi.mocked(none.store.latestAny).mockResolvedValue(null)
+    const query = '/jobs/latest?kind=storage.scan&dedupKey=key'
+    const [hiddenResponse, noneResponse] = await Promise.all([hidden.app.request(query), none.app.request(query)])
+    expect(hiddenResponse.status).toBe(noneResponse.status)
+    expect(await hiddenResponse.text()).toBe(await noneResponse.text())
   })
 
   it('非許可のjobはキャンセルできない', async () => {
@@ -64,7 +80,7 @@ describe('job routeの接続ホワイトリスト', () => {
 
   it('「一覧」を無効にした接続の走査結果は、サブディレクトリ名が入るので見せない', async () => {
     const { app } = fixture(true, { listEnabled: false })
-    expect((await app.request('/jobs/latest?kind=storage.scan&dedupKey=key')).status).toBe(404)
+    expect(await (await app.request('/jobs/latest?kind=storage.scan&dedupKey=key')).json()).toEqual(NO_LATEST_JOBS)
     expect((await app.request('/jobs/7')).status).toBe(404)
   })
 })
@@ -105,9 +121,13 @@ describe('/jobs/latest', () => {
       .toMatchObject({ active: null, latestDone: { id: 5 }, latestFailure: null })
   })
 
-  it('最後の成功も失敗も実行中も無ければ 404', async () => {
-    expect((await latestOf({ latestAny: canceled, latestDone: null })).status).toBe(404)
-    expect((await latestOf({ latestAny: null, latestDone: null })).status).toBe(404)
+  // まだ走査していないディレクトリを開くたびに 404 (ブラウザのコンソールのエラー) にしない。
+  it('最後の成功も失敗も実行中も無ければ、3 つとも null で返す', async () => {
+    for (const jobs of [{ latestAny: canceled, latestDone: null }, { latestAny: null, latestDone: null }]) {
+      const res = await latestOf(jobs)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual(NO_LATEST_JOBS)
+    }
   })
 })
 

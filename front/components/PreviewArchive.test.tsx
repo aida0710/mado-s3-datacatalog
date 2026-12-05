@@ -126,14 +126,14 @@ describe('PreviewArchive - 行の ⋯ 操作のメニュー', () => {
     )
     await openMenuFor('track.mp3')
 
-    await userEvent.click(screen.getByRole('menuitem', { name: /Web URL をコピー/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Web URLをコピー/ }))
     // 親ディレクトリのリスト + ?preview=<tar> + &entry=<エントリ> の共有 URL。
     expect(copyText).toHaveBeenCalledWith(
       `${window.location.origin}/storage/c/b/rec/?preview=rec%2Fa.tar&entry=track.mp3`,
     )
 
     await openMenuFor('track.mp3')
-    await userEvent.click(screen.getByRole('menuitem', { name: /生データ URL をコピー/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /生データURLをコピー/ }))
     // 相対パスのままコピーするとホストが分からず、受け取った側が開けない。
     expect(copyText).toHaveBeenLastCalledWith(
       `${window.location.origin}/api/internal/storage/c/preview/tar-entry?bucket=b&key=a.tar&entry=x`,

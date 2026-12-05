@@ -7363,7 +7363,7 @@
         "tags": [
           "jobs"
         ],
-        "summary": "実行中のジョブ、最後に成功したジョブ、その後に失敗したジョブ (画面を開き直したときにつなぎ直し、前回の結果と失敗の理由を出すため)",
+        "summary": "実行中のジョブ、最後に成功したジョブ、その後に失敗したジョブ (画面を開き直したときにつなぎ直し、前回の結果と失敗の理由を出すため)。見せられるジョブが無ければ 3 つとも null",
         "security": [
           {
             "sessionCookie": []
@@ -7438,19 +7438,6 @@
             "x-mado-error-codes": [
               "forbidden",
               "password_change_required"
-            ],
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorBody"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "見つからない (見せない接続のものを含む)",
-            "x-mado-error-codes": [
-              "not_found"
             ],
             "content": {
               "application/json": {

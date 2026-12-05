@@ -26,12 +26,12 @@ describe('CopyMenu - ダウンロード項目の揃え', () => {
     const user = userEvent.setup()
     const items: MenuItem[] = [
       { kind: 'download', label: 'このファイルをダウンロード', href: 'http://x/dl', filename: 'f.bin' },
-      { kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' },
+      { kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/k' },
     ]
     render(<CopyMenu items={items} />)
     await user.click(screen.getByRole('button', { name: '操作' }))
     const dl = screen.getByRole('menuitem', { name: 'このファイルをダウンロード' })
-    const copy = screen.getByRole('menuitem', { name: /S3 URL をコピー/ })
+    const copy = screen.getByRole('menuitem', { name: /S3 URLをコピー/ })
     expect(dl).toHaveClass('menu-item')
     expect(copy).toHaveClass('menu-item')
   })
@@ -162,8 +162,8 @@ describe('CopyMenu - 横方向の画面内収め', () => {
 describe('CopyMenu - キーボードで開いて項目を移る', () => {
   const items: MenuItem[] = [
     { kind: 'action', label: 'ピン留め', onSelect: () => {} },
-    { kind: 'copy', label: 'Web URL をコピー', value: 'http://x/w' },
-    { kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' },
+    { kind: 'copy', label: 'Web URLをコピー', value: 'http://x/w' },
+    { kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/k' },
   ]
 
   it('Enter で開くと最初の項目へ移り、↓ ↑ Home End で項目を移る', async () => {
@@ -195,7 +195,7 @@ describe('CopyMenu - キーボードで開いて項目を移る', () => {
     expect(screen.getByRole('menuitem', { name: 'ピン留め' })).toHaveFocus()
     await user.keyboard('{Escape}')
     await user.keyboard('{ArrowUp}')
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toHaveFocus()
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toHaveFocus()
   })
 
   it('項目の中で Escape を押すとメニューを閉じてトリガーへ戻り、先に待っていた Escape の受け手には止めた印を付ける', async () => {
@@ -281,9 +281,9 @@ describe('CopyMenu - コピーする値の見せ方', () => {
   it('URL の項目は、メニューにはパーセント符号を戻して見せ、コピーは符号のままの URL を載せる', async () => {
     const user = userEvent.setup()
     const { copyText } = await import('@mado/design-system/clipboard')
-    render(<CopyMenu items={[urlCopyItem({ label: 'Web URL をコピー', url: WEB_URL })]} />)
+    render(<CopyMenu items={[urlCopyItem({ label: 'Web URLをコピー', url: WEB_URL })]} />)
     await user.click(screen.getByRole('button', { name: '操作' }))
-    const item = screen.getByRole('menuitem', { name: /Web URL をコピー/ })
+    const item = screen.getByRole('menuitem', { name: /Web URLをコピー/ })
     expect(item).toHaveTextContent('http://x/storage/c/b/samples/?preview=samples/収録メモ.txt')
     expect(item).toHaveAttribute('title', 'http://x/storage/c/b/samples/?preview=samples/収録メモ.txt')
     await user.click(item)
@@ -292,18 +292,18 @@ describe('CopyMenu - コピーする値の見せ方', () => {
 
   it('S3 URL は、キーに % を含んでもそのまま見せる', async () => {
     const user = userEvent.setup()
-    render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/100%25.txt' }]} />)
+    render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/100%25.txt' }]} />)
     await user.click(screen.getByRole('button', { name: '操作' }))
-    expect(screen.getByRole('menuitem', { name: /S3 URL をコピー/ })).toHaveTextContent('s3://b/100%25.txt')
+    expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toHaveTextContent('s3://b/100%25.txt')
   })
 })
 
 describe('CopyMenu - コピーしたあとの吹き出し', () => {
   it('コピーが済んだら、項目の名前ではなく「コピーしました」と出す', async () => {
     const user = userEvent.setup()
-    render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URL をコピー', value: 's3://b/k' }]} />)
+    render(<CopyMenu items={[{ kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/k' }]} />)
     await user.click(screen.getByRole('button', { name: '操作' }))
-    await user.click(screen.getByRole('menuitem', { name: /S3 URL をコピー/ }))
+    await user.click(screen.getByRole('menuitem', { name: /S3 URLをコピー/ }))
     expect(await screen.findByRole('status')).toHaveTextContent('コピーしました')
   })
 })

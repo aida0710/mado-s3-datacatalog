@@ -132,8 +132,8 @@ describe('TagsSettings インポート / エクスポート', () => {
 
     chooseFile({ mado: 'tags', version: 1, tags: [{ name: '重要', color: '#ff0000' }, { name: '新規', color: '#00ff00' }] })
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('追加 1 件 / スキップ 1 件 / 削除 0 件')).toBeInTheDocument()
-    expect(within(dialog).getByText('追加 1 件 / スキップ 1 件 / 削除 1 件')).toBeInTheDocument()
+    expect(within(dialog).getByText('追加1件 / スキップ1件 / 削除0件')).toBeInTheDocument()
+    expect(within(dialog).getByText('追加1件 / スキップ1件 / 削除1件')).toBeInTheDocument()
   })
 
   // 名前が UNIQUE。同名を上書きすると既存の割り当ての見た目が黙って変わるので
@@ -155,7 +155,7 @@ describe('TagsSettings インポート / エクスポート', () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(create).toHaveBeenCalledWith({ name: '処理前', color: '#00ff00' })
     // 結果は見出しの帯の中ではなく、その下に出す (帯に入れると見出しとボタンが押しつぶされる)。
-    const result = await screen.findByText('取り込みました: 追加 1 件 / スキップ 1 件')
+    const result = await screen.findByText('取り込みました: 追加1件 / スキップ1件')
     expect(result.closest('.section-heading')).toBeNull()
   })
 })

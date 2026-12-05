@@ -15,6 +15,8 @@ import {TagPicker} from '../components/TagPicker'
 import {TagSearchView} from '../components/TagSearchView'
 import {ViewBreadcrumb} from '../components/ViewBreadcrumb'
 import {useTagsEnabled} from '../lib/useFeatureEnabled'
+import {useConnection} from '../lib/connectionContext'
+import {capacityMeasuringNotAllowedReason} from '../lib/capacityMeasuringNotAllowedReason'
 import {useHasPermission} from '../lib/useHasPermission'
 import {useCanEditTagAssignments} from '../lib/useCanEditTagAssignments'
 import {ViewOnlyNote} from '../components/PermissionNotice'
@@ -119,6 +121,9 @@ export default function StorageIndex({connectionId}: Props) {
     }, [refresh])
 
     const tagsEnabled = useTagsEnabled()
+    // 容量を計測できない接続では値が増えないので、容量メトリクスの画面への導線を出さない (使えない操作は出さない)。
+    // 判断は容量メトリクスの画面の帯と同じ。画面を URL で直接開けば、計測できない理由と計測済みの値が出る。
+    const capacityMeasurable = capacityMeasuringNotAllowedReason(useConnection()) === null
     // 使用中に入れるのは favorites:write、外すのは favorites:delete (API の検査と同じ)。
     const canAddToInUse = useHasPermission('favorites:write')
     const canRemoveFromInUse = useHasPermission('favorites:delete')
@@ -246,16 +251,20 @@ export default function StorageIndex({connectionId}: Props) {
                     </div>
                     {/* タグ検索は別ビューへのリンクにする。畳んだパネルとして
                         ここに積むと、README 検索・S3 パス貼付と合わせて一覧の前が混み合う。 */}
-                    <nav className="storage-index-links">
-                        <Link to="?view=capacity">
-                            <Gauge size={14} aria-hidden="true"/>
-                            {translate('storageIndex.viewBucketCapacityMetrics')}</Link>
-                        {tagsEnabled && (
-                            <Link to="?view=tags">
-                                <Tags size={14} aria-hidden="true"/>
-                                {translate('storageIndex.searchTags')}</Link>
-                        )}
-                    </nav>
+                    {(capacityMeasurable || tagsEnabled) && (
+                        <nav className="storage-index-links">
+                            {capacityMeasurable && (
+                                <Link to="?view=capacity">
+                                    <Gauge size={14} aria-hidden="true"/>
+                                    {translate('storageIndex.viewBucketCapacityMetrics')}</Link>
+                            )}
+                            {tagsEnabled && (
+                                <Link to="?view=tags">
+                                    <Tags size={14} aria-hidden="true"/>
+                                    {translate('storageIndex.searchTags')}</Link>
+                            )}
+                        </nav>
+                    )}
                 </>
             )}
 

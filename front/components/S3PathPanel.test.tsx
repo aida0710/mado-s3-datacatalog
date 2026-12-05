@@ -51,7 +51,7 @@ describe('S3PathPanel', () => {
   // 決まりを placeholder に書くと、打ち始めたとたんに消え、狭い画面では途中で切れる。
   it('前方一致とフルキーの決まりを、placeholder でなく欄の下に書く', () => {
     renderPanel()
-    const input = screen.getByLabelText('S3 パスで移動')
+    const input = screen.getByLabelText('S3パスで移動')
     expect(input).toHaveAttribute('placeholder', 's3://bucket/keyを貼り付け')
     expect(input).toHaveAccessibleDescription('パスの先頭が一致するものを出します（前方一致）。キーを最後まで入れると、そのファイルだけを出します。')
   })
@@ -65,7 +65,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/x/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/x/')
 
     await waitFor(() =>
       expect(api.list).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'example-bucket', prefix: 'debug/x/', recursive: false }),
@@ -87,7 +87,7 @@ describe('S3PathPanel', () => {
     const user = userEvent.setup()
     renderPanel()
     await user.type(
-      screen.getByLabelText('S3 パスで移動'),
+      screen.getByLabelText('S3パスで移動'),
       's3://example-bucket/debug/dialogue-restore-asr-v1/partition-test-1gp',
     )
 
@@ -111,7 +111,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/x/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/x/')
 
     const link = await screen.findByRole('link', { name: /sub\// })
     expect(link.getAttribute('href')).toBe('/storage/c1/example-bucket/debug/x/sub/')
@@ -126,7 +126,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/x/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/x/')
 
     const link = await screen.findByRole('link', { name: /result\.tar\.xz/ })
     expect(link.getAttribute('href')).toBe(
@@ -143,7 +143,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/x/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/x/')
 
     const openLink = await screen.findByRole('link', { name: /を開く/ })
     expect(openLink.getAttribute('href')).toBe('/storage/c1/example-bucket/debug/x/')
@@ -158,7 +158,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/x/partition')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/x/partition')
 
     await screen.findByText(/partition-1\//)
     expect(screen.queryByRole('link', { name: /を開く/ })).toBeNull()
@@ -173,7 +173,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/')
 
     expect(
       await screen.findByText(/結果が多すぎます/),
@@ -189,7 +189,7 @@ describe('S3PathPanel', () => {
 
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/nonexistent')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/nonexistent')
 
     expect(await screen.findByText('一致するパスがありません。')).toBeInTheDocument()
   })
@@ -197,7 +197,7 @@ describe('S3PathPanel', () => {
   it('解釈できない (空の) 入力では api.list を呼ばない', async () => {
     const user = userEvent.setup()
     renderPanel()
-    const input = screen.getByLabelText('S3 パスで移動')
+    const input = screen.getByLabelText('S3パスで移動')
     await user.type(input, 's3://')
     // 少し待っても api.list は呼ばれない
     await new Promise(r => setTimeout(r, 400))
@@ -207,7 +207,7 @@ describe('S3PathPanel', () => {
   it('この画面の Web URL を貼ると、一覧を取らずに「開く」を出し、Enter でそのページへ移る', async () => {
     const user = userEvent.setup()
     renderPanelWithLocation()
-    const input = screen.getByLabelText('S3 パスで移動')
+    const input = screen.getByLabelText('S3パスで移動')
     await user.click(input)
     await user.paste(`${window.location.origin}/storage/c2/example-bucket/debug/?preview=debug%2Fa.wav`)
 
@@ -223,7 +223,7 @@ describe('S3PathPanel', () => {
   it('ほかのサイトの URL は一覧を取らず、入力の形を案内する', async () => {
     const user = userEvent.setup()
     renderPanel()
-    await user.click(screen.getByLabelText('S3 パスで移動'))
+    await user.click(screen.getByLabelText('S3パスで移動'))
     await user.paste('https://other.example.com/storage/c1/example-bucket/')
 
     expect(await screen.findByText('s3://bucket/keyの形か、この画面のWeb URLを入力してください。')).toBeInTheDocument()
@@ -235,7 +235,7 @@ describe('S3PathPanel', () => {
     ;(api.list as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('storage object not found'))
     const user = userEvent.setup()
     renderPanelWithLocation()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://no-such-bucket/data/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://no-such-bucket/data/')
 
     expect(await screen.findByText('storage object not found')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /を開く/ })).toBeNull()
@@ -251,9 +251,9 @@ describe('S3PathPanel', () => {
     })
     const user = userEvent.setup()
     renderPanelWithLocation()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/samples')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/samples')
 
-    expect(await screen.findByRole('link', { name: 'example-bucket/debug/samples/ を開く' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'example-bucket/debug/samples/を開く' })).toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(currentLocation()).toBe('/storage/c1/example-bucket/debug/samples/')
   })
@@ -263,7 +263,7 @@ describe('S3PathPanel', () => {
     ;(api.list as ReturnType<typeof vi.fn>).mockReturnValue(listed.promise)
     const user = userEvent.setup()
     renderPanelWithLocation()
-    await user.click(screen.getByLabelText('S3 パスで移動'))
+    await user.click(screen.getByLabelText('S3パスで移動'))
     await user.paste('s3://example-bucket/debug/samples')
     await user.keyboard('{Enter}')
     expect(currentLocation()).toBe('/storage/c1/')
@@ -282,7 +282,7 @@ describe('S3PathPanel', () => {
     })
     const user = userEvent.setup()
     renderPanel()
-    await user.type(screen.getByLabelText('S3 パスで移動'), 's3://example-bucket/debug/')
+    await user.type(screen.getByLabelText('S3パスで移動'), 's3://example-bucket/debug/')
 
     const note = await screen.findByText(/結果が多すぎます/)
     const results = screen.getByRole('list')

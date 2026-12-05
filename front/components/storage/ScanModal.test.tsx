@@ -48,13 +48,13 @@ describe('ScanModal', () => {
   })
 
   it('未走査なら実行を促す', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     render(<ScanDialog />)
     expect(await screen.findByText(/まだ走査していません/)).toBeInTheDocument()
   })
 
   it('実行すると投入し、done になったら結果を出す', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob)
       .mockResolvedValueOnce({ id: 9, status: 'running', progress: { kind: 'count', done: 500 } })
@@ -72,7 +72,7 @@ describe('ScanModal', () => {
   })
 
   it('走査中はキャンセルできる', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({
       id: 9, status: 'running', progress: { kind: 'count', done: 1 },
@@ -86,7 +86,7 @@ describe('ScanModal', () => {
   })
 
   it('中止したら何件まで数えたかを出し、「まだ走査していません」は出さない', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob)
       .mockResolvedValueOnce({ id: 9, status: 'running', progress: { kind: 'count', done: 115000 } })
@@ -101,7 +101,7 @@ describe('ScanModal', () => {
 
   // 「0件まで数えたところで」は誤りではないが、何も数えていないなら中止したことだけを書く。
   it('1 件も数えずに中止したら、中止したことだけを出す', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({ id: 9, status: 'canceled', progress: null, result: null })
     const user = userEvent.setup()
@@ -138,7 +138,7 @@ describe('ScanModal', () => {
 
   // 1 件も数えずに失敗した走査は、API がジョブの失敗にする。0 件の結果として見せない。
   it('走査が失敗したら API の文をそのまま出し、0 件の結果は出さない', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({
       id: 9, status: 'error', result: null,
@@ -233,7 +233,7 @@ describe('刷新後の表示', () => {
 
   // 走査中と結果で骨格を保つ。完了時にレイアウトが飛ばないようにする。
   it('走査中も同じ figure 枠に数字を出す', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({
       id: 9, status: 'running', progress: { kind: 'count', done: 112000 },
@@ -300,7 +300,7 @@ describe('ScanModal — 移送の見積もりタブ', () => {
 
   // 同じ「走査する」が、見積もりタブでは内訳タブへ移るだけ、という食い違いを作らない。
   it('見積もりタブの「走査する」で走査が始まり、内訳タブに進み具合が出る', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     mock(api.estimate).mockResolvedValue(null)
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({ id: 9, status: 'running', progress: { kind: 'count', done: 700 } })
@@ -320,7 +320,7 @@ describe('走査を始められないとき', () => {
   const blocked: ScanAccess = { startBlockedReason: '始められない理由', canCancel: false }
 
   it('未走査なら、走査する代わりに始められない理由を書く', async () => {
-    mock(api.latestScan).mockResolvedValue(null)
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({}))
     render(<ScanDialog scanAccess={blocked} />)
     expect(await screen.findByText('始められない理由')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '走査する' })).toBeNull()

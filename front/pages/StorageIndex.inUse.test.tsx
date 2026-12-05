@@ -7,6 +7,8 @@ import { STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
 import StorageIndex from './StorageIndex'
 import { SignedInAs } from '../tests/SignedInAs'
 import type { BuiltInRole } from '../tests/authAsRole'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 vi.mock('../components/ConnectionSwitcher', () => ({ ConnectionSwitcher: () => null }))
 
@@ -21,7 +23,13 @@ function renderIndex(favorites: string[], { role = 'curator' }: { role?: BuiltIn
   vi.spyOn(api, 'tags').mockResolvedValue([])
   vi.spyOn(api, 'tagAssignments').mockResolvedValue({})
   vi.spyOn(api, 'settings').mockResolvedValue({})
-  return render(<MemoryRouter><SignedInAs role={role}><StorageIndex connectionId="c1" /></SignedInAs></MemoryRouter>)
+  return render(
+    <MemoryRouter>
+      <SignedInAs role={role}>
+        <ConnectionContext.Provider value={connectionFixture('c1')}><StorageIndex connectionId="c1" /></ConnectionContext.Provider>
+      </SignedInAs>
+    </MemoryRouter>,
+  )
 }
 
 const section = (heading: string) => screen.getByRole('heading', { name: heading }).closest('section')!

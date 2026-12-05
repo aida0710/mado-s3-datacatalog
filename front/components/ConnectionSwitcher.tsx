@@ -5,6 +5,7 @@ import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
 import { useHasPermission } from '../lib/useHasPermission'
+import { useMenuButton } from '../lib/useMenuButton'
 import { storageDirectoryHref } from '../lib/route'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -17,6 +18,9 @@ import { translate } from '../i18n/translate'
  * 無ければ切り替え先のバケット一覧を開く。同じ場所の続き (?preview= など) は持っていかない。
  *
  * 「接続を管理…」は、接続を管理できる人にだけ出す。管理できない人が押しても、接続を変えられる画面は無い。
+ *
+ * キーボードの操作は行の操作のメニューと同じ (useMenuButton)。キーボードで開いたときは、一覧を読み終えてから
+ * 最初の項目へ移る。
  */
 export function ConnectionSwitcher() {
   useLocale()
@@ -32,7 +36,8 @@ export function ConnectionSwitcher() {
   const [checkingConnectionId, setCheckingConnectionId] = useState<string | null>(null)
   // 確かめている間にメニューを閉じたり別の接続を選んだりしたら、遅れて届いた結果では移らない。
   const switchSessionRef = useRef(0)
-  const ref = useRef<HTMLDivElement | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const headingId = useId()
   const canManageConnections = useHasPermission('connections:manage')
 
@@ -41,6 +46,10 @@ export function ConnectionSwitcher() {
     setCheckingConnectionId(null)
     setOpen(false)
   }, [])
+  const menuButton = useMenuButton({
+    rootRef, triggerRef, isOpen: open, onOpen: () => setOpen(true), onClose: closeMenu, isReady: list !== null,
+  })
+  const { closeToTrigger } = menuButton
 
   // 初回オープン時にリストを遅延フェッチする。
   useEffect(() => {
@@ -51,32 +60,18 @@ export function ConnectionSwitcher() {
     }
   }, [open, list])
 
-  // 外部クリック / Escape でドロップダウンを閉じる。
-  useEffect(() => {
-    if (!open) return
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) closeMenu()
-    }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu() }
-    document.addEventListener('mousedown', onClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, closeMenu])
-
   // 画面を離れたあとに確かめた結果が届いても移らない。
   useEffect(() => () => { switchSessionRef.current++ }, [])
 
+  // 閉じるときはボタンへフォーカスを戻す。選んだ項目は閉じると消え、フォーカスを見失うので。
   const switchTo = (target: Connection) => {
     if (target.id === current.id) {
-      closeMenu()
+      closeToTrigger()
       return
     }
     const connectionTop = `/storage/${encodeURIComponent(target.id)}/`
     if (bucket === null) {
-      closeMenu()
+      closeToTrigger()
       navigate(connectionTop)
       return
     }
@@ -89,7 +84,7 @@ export function ConnectionSwitcher() {
       .catch(() => false)
       .then(hasSameBucket => {
         if (switchSessionRef.current !== session) return
-        closeMenu()
+        closeToTrigger()
         navigate(hasSameBucket ? storageDirectoryHref(target.id, bucket, prefix) : connectionTop)
       })
   }
@@ -97,20 +92,22 @@ export function ConnectionSwitcher() {
   const others = (list ?? []).filter(c => c.id !== current.id)
 
   return (
-    <div className="connection-switcher" ref={ref}>
+    <div className="connection-switcher" ref={rootRef} onBlur={menuButton.closeWhenFocusLeaves}>
       <button
+        ref={triggerRef}
         type="button"
         className="button connection-switcher-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => (open ? closeMenu() : setOpen(true))}
+        onClick={menuButton.onTriggerClick}
+        onKeyDown={menuButton.onTriggerKeyDown}
       >
         <span className="connection-switcher-label">{translate('connectionSwitcher.connection')}</span>
         <span className="connection-switcher-name">{current.name}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="popover menu connection-switcher-menu" role="menu">
+        <div className="popover menu connection-switcher-menu" role="menu" onKeyDown={menuButton.onMenuKeyDown}>
           <div className="connection-switcher-heading" id={headingId}>{translate('section.connections')}</div>
           {/* 接続が多いときにスクロールするのはこの中だけにする。「接続を管理…」を
               スクロールの下に隠さないため。 */}
@@ -123,6 +120,7 @@ export function ConnectionSwitcher() {
                 <button
                   key={c.id}
                   type="button"
+                  tabIndex={-1}
                   role="menuitemradio"
                   aria-checked={isCurrent}
                   aria-busy={isChecking || undefined}
@@ -153,8 +151,9 @@ export function ConnectionSwitcher() {
           {canManageConnections && (
             <Link
               role="menuitem"
+              tabIndex={-1}
               className="menu-item connection-switcher-manage"
-              to="/settings"
+              to="/settings/connections"
               onClick={closeMenu}
             >
               <Settings size={14} aria-hidden="true" />

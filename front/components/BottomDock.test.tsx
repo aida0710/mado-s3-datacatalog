@@ -87,7 +87,7 @@ describe('BottomDock - 表示分岐', () => {
   it('ピンのみ: ピン留めセクションだけが出る', () => {
     setup()
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
-    expect(screen.getByText(/ピン留め \(1\)/)).toBeInTheDocument()
+    expect(screen.getByText(/ピン留め（1）/)).toBeInTheDocument()
     expect(screen.queryByText(/同期プレイヤー/)).not.toBeInTheDocument()
   })
 
@@ -96,7 +96,7 @@ describe('BottomDock - 表示分岐', () => {
     fireEvent.click(screen.getByText('addTrack'))
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
     expect(screen.getByText(/同期プレイヤー/)).toBeInTheDocument()
-    expect(screen.getByText(/ピン留め \(1\)/)).toBeInTheDocument()
+    expect(screen.getByText(/ピン留め（1）/)).toBeInTheDocument()
     // 画面下に固定する箱 (.bottom-dock) を二重に重ねない
     expect(document.querySelectorAll('.bottom-dock')).toHaveLength(1)
   })
@@ -107,7 +107,7 @@ describe('BottomDock - ピンセクション操作', () => {
     setup(<AddPinButton k="y.bin" />)
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
     fireEvent.click(screen.getByText('addPin:c:y.bin'))
-    expect(screen.getByText(/ピン留め \(2\)/)).toBeInTheDocument()
+    expect(screen.getByText(/ピン留め（2）/)).toBeInTheDocument()
     expect(await screen.findAllByText(/プレビュー非対応/)).toHaveLength(2)
 
     vi.useFakeTimers()
@@ -116,7 +116,7 @@ describe('BottomDock - ピンセクション操作', () => {
       expect(screen.queryByText(/プレビュー非対応/)).not.toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveTextContent('ピンを全部外しました（2件）')
       fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
-      expect(screen.getByText(/ピン留め \(2\)/)).toBeInTheDocument()
+      expect(screen.getByText(/ピン留め（2）/)).toBeInTheDocument()
 
       fireEvent.click(screen.getByText('全部外す'))
       act(() => { vi.advanceTimersByTime(UNDO_WINDOW_MS) })
@@ -130,11 +130,11 @@ describe('BottomDock - ピンセクション操作', () => {
     setup()
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
     expect(await screen.findByText(/プレビュー非対応/)).toBeInTheDocument()
-    fireEvent.click(screen.getByText(/ピン留め \(1\)/))
+    fireEvent.click(screen.getByText(/ピン留め（1）/))
     expect(screen.queryByText(/プレビュー非対応/)).not.toBeInTheDocument()
-    expect(screen.getByText(/ピン留め \(1\)/)).toBeInTheDocument()
+    expect(screen.getByText(/ピン留め（1）/)).toBeInTheDocument()
     // 再展開で戻る
-    fireEvent.click(screen.getByText(/ピン留め \(1\)/))
+    fireEvent.click(screen.getByText(/ピン留め（1）/))
     expect(await screen.findByText(/プレビュー非対応/)).toBeInTheDocument()
   })
 

@@ -53,6 +53,9 @@ async function canReadJob(c: Context, job: { kind: string; payload?: unknown }, 
   return config?.capabilities.list === true
 }
 
+/** /jobs/latest で、見せられるジョブが無いときの応答。 */
+const NO_LATEST_JOBS = { active: null, latestDone: null, latestFailure: null }
+
 export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
   // /jobs/latest は /jobs/:id より先に登録すること。
   // Hono は登録順に照合するので、逆にすると latest が :id に食われる。
@@ -70,10 +73,11 @@ export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
     ])
     const active = latest?.status === 'queued' || latest?.status === 'running' ? latest : null
     const latestFailure = latest?.status === 'error' ? latest : null
+    // ジョブが 1 つも無い (まだ走査していない) のは失敗ではないので、3 つとも null で返す。
+    // 読めないジョブも無いものとして同じ応答にし、見せない接続に走査があるかを応答の違いで分からせない。
     const found = [active, latestDone, latestFailure].filter(job => job !== null)
-    if (found.length === 0) return c.json(apiError('not_found', 'not found'), 404)
     const readable = await Promise.all(found.map(job => canReadJob(c, job, deps)))
-    if (!readable.every(Boolean)) return c.json(apiError('not_found', 'not found'), 404)
+    if (!readable.every(Boolean)) return c.json(NO_LATEST_JOBS)
     return c.json({ active, latestDone, latestFailure })
   })
 

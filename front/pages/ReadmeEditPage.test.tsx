@@ -82,7 +82,7 @@ describe('ReadmeEditPage — 編集の元にする本文', () => {
     stubServer([() => json(200, readmeBody('ほかの人が更新した本文'))])
     renderReadmeEditPage()
 
-    expect(await screen.findByLabelText('README 本文 (Markdown)')).toHaveValue('ほかの人が更新した本文')
+    expect(await screen.findByLabelText('README本文（Markdown）')).toHaveValue('ほかの人が更新した本文')
   })
 
   it('README を読み込めないと、空のエディタを開かず、理由と再試行を出す', async () => {
@@ -91,7 +91,7 @@ describe('ReadmeEditPage — 編集の元にする本文', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('READMEを読み込めませんでした（upstream timeout）')
     expect(screen.getByText('既存の本文を上書きしないよう、読み込めるまで編集できません。')).toBeInTheDocument()
-    expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('README本文（Markdown）')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
   })
 
@@ -105,7 +105,7 @@ describe('ReadmeEditPage — 編集の元にする本文', () => {
 
     await user.click(await screen.findByRole('button', { name: '再試行' }))
 
-    expect(await screen.findByLabelText('README 本文 (Markdown)')).toHaveValue('既存の本文')
+    expect(await screen.findByLabelText('README本文（Markdown）')).toHaveValue('既存の本文')
   })
 
   it('バケットが無いなど送り直しても直らない失敗には、再試行を出さない', async () => {
@@ -123,7 +123,7 @@ describe('ReadmeEditPage — 権限', () => {
     renderReadmeEditPage('/storage/c/edit-readme/b/docs/', 'viewer')
 
     expect(screen.getByRole('status')).toHaveTextContent('この操作には「README: 編集」の権限が必要です。')
-    expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('README本文（Markdown）')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([input]) => String(input).split('?')[0])).not.toContain(README_PATH)
   })
 
@@ -140,7 +140,7 @@ describe('ReadmeEditPage — 履歴のバージョンを読み込む', () => {
     stubServer([() => json(200, readmeBody('今の本文'))], () => json(200, historyVersion()))
     renderReadmeEditPage('/storage/c/edit-readme/b/docs/?version=7')
 
-    expect(await screen.findByLabelText('README 本文 (Markdown)')).toHaveValue('前のバージョンの本文')
+    expect(await screen.findByLabelText('README本文（Markdown）')).toHaveValue('前のバージョンの本文')
     expect(screen.getByText(/tanakaが.*に保存したバージョンを読み込みました。/)).toBeInTheDocument()
   })
 
@@ -149,7 +149,7 @@ describe('ReadmeEditPage — 履歴のバージョンを読み込む', () => {
     renderReadmeEditPage('/storage/c/edit-readme/b/docs/?version=7')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('指定したバージョンは、このREADMEのものではありません。')
-    expect(screen.queryByLabelText('README 本文 (Markdown)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('README本文（Markdown）')).not.toBeInTheDocument()
   })
 })
 
@@ -157,7 +157,7 @@ describe('ReadmeEditPage — 見出し', () => {
   it('接続・バケット・ディレクトリのパンくずを出す', async () => {
     stubServer([() => json(200, readmeBody('本文'))])
     renderReadmeEditPage()
-    await screen.findByLabelText('README 本文 (Markdown)')
+    await screen.findByLabelText('README本文（Markdown）')
     const crumbs = screen.getByRole('navigation', { name: 'パンくず' })
     expect(within(crumbs).getAllByRole('link').map(link => link.getAttribute('href')))
       .toEqual(['/storage/c/', '/storage/c/b/', '/storage/c/b/docs/'])

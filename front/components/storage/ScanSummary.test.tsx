@@ -27,6 +27,12 @@ describe('ScanSummary', () => {
     expect(screen.getByText(/TiB/)).toBeInTheDocument()
   })
 
+  // 帯は flex で項目の間を空けるので、件数と「件」が別の項目だと「200,000 件」と離れて見える。
+  it('件数と「件」は離さずに 1 つの項目として並べる', () => {
+    renderSummary({ result: RESULT })
+    expect(screen.getByText('200,000').parentElement).toHaveTextContent(/^200,000件 \/$/)
+  })
+
   it('走査済みなら、いつの数字かを添え、正確な日時は title に出す', () => {
     renderSummary({ result: RESULT, scannedAt: '2026-08-18T07:00:00.000Z' })
     const time = screen.getByText(/に走査$/)

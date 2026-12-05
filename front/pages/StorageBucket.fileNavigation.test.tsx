@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StorageBucket from './StorageBucket'
 import type { PreviewFileNavigation } from '../components/PreviewDrawer'
+import { ConnectionContext } from '../lib/connectionContext'
+import { connectionFixture } from '../tests/connectionFixture'
 
 vi.mock('../lib/api/client', () => ({
   api: {
@@ -19,7 +21,7 @@ vi.mock('../lib/api/client', () => ({
     settings: vi.fn(() => Promise.resolve({})),
     listConnections: vi.fn(() => Promise.resolve([])),
     lastFetched: { list: vi.fn(() => null) },
-    latestScan: vi.fn(() => Promise.resolve(null)),
+    latestScan: vi.fn(() => Promise.resolve({ active: null, latestDone: null, latestFailure: null })),
   },
 }))
 vi.mock('../components/Breadcrumb', () => ({ Breadcrumb: () => null }))
@@ -59,7 +61,10 @@ function setSideBySideViewport() {
 
 function renderBucket(path: string) {
   const router = createMemoryRouter(
-    [{ path: '/storage/c1/:bucket/*', element: <StorageBucket connectionId="c1" /> }],
+    [{
+      path: '/storage/c1/:bucket/*',
+      element: <ConnectionContext.Provider value={connectionFixture('c1')}><StorageBucket connectionId="c1" /></ConnectionContext.Provider>,
+    }],
     { initialEntries: ['/storage/c1/b1/', path] },
   )
   render(<RouterProvider router={router} />)

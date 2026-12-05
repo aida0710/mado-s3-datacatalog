@@ -199,7 +199,7 @@
 }
 
 /* ── README の全文検索 (ReadmeSearchPanel) ────────────────────────── */
-/* 入力の帯は「S3 パスで移動」と同じ、共通の部品の .toolbar-search。 */
+/* 入力の帯は「S3パスで移動」と同じ、共通の部品の .toolbar-search。 */
 .readme-search {
   display: grid;
   gap: 8px;
