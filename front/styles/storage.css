@@ -587,7 +587,7 @@ tr.selected .storage-meter {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 640px 未満は名前の列に幅を残すよう、左右の余白を詰める (7 文字は収める)。 */
+/* 列を減らした形 (EntryTable の compact) では、名前の列に幅を残すよう左右の余白を詰める (7 文字は収める)。 */
 .entry-table.compact .entry-col-extension,
 .entry-table.compact .entry-cell-extension {
   width: 64px;

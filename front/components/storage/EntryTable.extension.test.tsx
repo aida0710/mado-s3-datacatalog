@@ -3,17 +3,19 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EntryTable } from './EntryTable'
 
-function setPhoneWidth(phone: boolean) {
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-    matches: phone,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  }))
+/** 名前のほかの列 (拡張子・サイズ・更新日・操作) の幅の合計の見本。名前の列には 190px を残したいので、入れ物が 600px 未満で列を減らす。 */
+const OTHER_COLUMNS_WIDTH = 410
+
+/** 表の入れ物の幅を決める。jsdom は幅を計算しないので、表と見出しの測った値を差し替える。 */
+function setContainerWidth(width: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('entry-table') ? width : 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.tagName === 'TABLE') return width
+    if (this.tagName === 'TH') return width - OTHER_COLUMNS_WIDTH
+    return 0
+  })
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -48,7 +50,7 @@ function extensionOf(name: string): string {
 
 describe('EntryTable の拡張子の列', () => {
   it('名前のすぐ右に Ext の列を置き、最後の「.」より後ろを大文字・小文字のまま出す', () => {
-    setPhoneWidth(false)
+    setContainerWidth(1200)
     renderTable()
     expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Name', 'Ext', 'Size', 'Modified', '操作'])
     expect(extensionOf('take-03_normalized_final_v1.TXT')).toBe('TXT')
@@ -56,17 +58,30 @@ describe('EntryTable の拡張子の列', () => {
   })
 
   it('ディレクトリと拡張子の無いファイルは空にする', () => {
-    setPhoneWidth(false)
+    setContainerWidth(1200)
     renderTable()
     expect(extensionOf('train.v2/')).toBe('')
     expect(extensionOf('README')).toBe('')
     expect(extensionOf('.gitignore')).toBe('')
   })
 
-  it('640px 未満で Size と Modified の列を省いても、拡張子の列は残す', () => {
-    setPhoneWidth(true)
+  it('表の入れ物が狭いと Size と Modified の列を名前の下の行へ回し、拡張子の列は残す', () => {
+    setContainerWidth(412)
     renderTable()
     expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Name', 'Ext', '操作'])
     expect(extensionOf('take-03_normalized_final_v1.TXT')).toBe('TXT')
+    const row = screen.getByText('README', { exact: true }).closest('tr')!
+    expect(row.querySelector('.entry-meta')).toHaveTextContent('5 B')
+  })
+
+  it('画面の幅によらず、名前の列に幅が残る入れ物なら列を減らさない', () => {
+    // 画面の幅のクエリはすべて当てはまる (スマホの幅) ことにしても、入れ物の幅で決まる。
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      matches: true, media: query, onchange: null, addListener: () => {}, removeListener: () => {},
+      addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    }))
+    setContainerWidth(600)
+    renderTable()
+    expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Name', 'Ext', 'Size', 'Modified', '操作'])
   })
 })
