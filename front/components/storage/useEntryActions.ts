@@ -7,7 +7,7 @@ import { usePlayerDeck } from '../../lib/playerDeck'
 import { usePinnedPreviews } from '../../lib/pinnedPreviews'
 import { useCapabilities } from '../../lib/useCapabilities'
 import { useCanEditTagAssignments } from '../../lib/useCanEditTagAssignments'
-import type { MenuItem } from '../CopyMenu'
+import type { MenuItem } from '../ActionMenu'
 import { urlCopyItem } from '../urlCopyItem'
 import type { SelectFile } from './EntryTable'
 import { useLocalizedMemo } from '../../i18n/useLocalizedMemo'
@@ -46,7 +46,7 @@ function assignedTags({ allTags, tagIds, tagsEnabled }: EntryTagProps): Tag[] {
 
 /** 行のメニューのボタンの名前。どの行も「操作」だけだと、読み上げでどのエントリの操作か分からない。 */
 function menuLabelOf(tail: string): string {
-  return translate('copyMenu.actionsFor', { value0: tail })
+  return translate('actionMenu.actionsFor', { value0: tail })
 }
 
 // メニューの項目の名前は、開くダイアログの見出し (タグを付ける) と同じ言葉にする。

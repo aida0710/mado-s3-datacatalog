@@ -5,6 +5,7 @@ import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import type { Connection } from '../lib/api/types'
+import { ActionMenu, type MenuItem } from '../components/ActionMenu'
 import { ConnectionDeleteConfirm } from '../components/ConnectionDeleteConfirm'
 import { DismissibleNotice } from '../components/DismissibleNotice'
 import { ImportExportButtons } from '../components/ImportExportButtons'
@@ -68,6 +69,10 @@ function reducer(s: State, a: Action): State {
       return { ...s, deleting: null }
   }
 }
+
+// 行の「⋯」のメニューの幅の下限。項目は「デフォルトを外す」「削除」の短い名前だけなので、
+// コピーの値を読ませるための既定の幅 (280px) では右に大きな空きが出る。
+const ROW_MENU_MIN_WIDTH = 160
 
 /** 表の行の id。保存した接続の行へ送るのに使う。 */
 const connectionRowId = (connectionId: string) => `connection-row-${connectionId}`
@@ -146,6 +151,29 @@ export default function ConnectionsPage() {
 
   const restrictions = (connection: Connection) =>
     CAPABILITY_UI.filter(({ key }) => !connection.capabilities[key]).map(({ label }) => label)
+
+  /** 行の「⋯」に並べる操作。管理できる人にはデフォルトの切り替え、消せる人には削除。 */
+  const rowMenuItems = (connection: Connection): MenuItem[] => {
+    const items: MenuItem[] = []
+    if (canManage) {
+      items.push(connection.isDefault
+        ? {
+            kind: 'action', label: translate('connectionsPage.unsetDefault'),
+            onSelect: () => void changeDefault(() => api.updateConnection(connection.id, { isDefault: false })),
+          }
+        : {
+            kind: 'action', label: translate('connectionsPage.setAsDefault'),
+            onSelect: () => void changeDefault(() => api.setDefaultConnection(connection.id)),
+          })
+    }
+    if (canDelete) {
+      items.push({
+        kind: 'action', label: translate('common.delete'), danger: true,
+        onSelect: () => dispatch({ type: 'openDelete', connection }),
+      })
+    }
+    return items
+  }
 
   const columns: Column[] = [
     {
@@ -226,29 +254,13 @@ export default function ConnectionsPage() {
           {canManage && (
             <Link className="button small" to={`/settings/connections/${encodeURIComponent(connection.id)}`}>{translate('common.edit')}</Link>
           )}
-          {canManage && (connection.isDefault ? (
-            <button
-              type="button"
-              className="button small"
-              onClick={() => void changeDefault(() => api.updateConnection(connection.id, { isDefault: false }))}
-            >
-              {translate('connectionsPage.unsetDefault')}</button>
-          ) : (
-            <button
-              type="button"
-              className="button small"
-              onClick={() => void changeDefault(() => api.setDefaultConnection(connection.id))}
-              title={translate('connectionsPage.makeThisTheConnectionStorageOpens')}
-            >
-              {translate('connectionsPage.setAsDefault')}</button>
-          ))}
-          {canDelete && (
-            <button
-              type="button"
-              className="button small danger"
-              onClick={() => dispatch({ type: 'openDelete', connection })}
-            >
-              {translate('common.delete')}</button>
+          {/* デフォルトの切り替えと削除はたまにしか使わないので「⋯」の奥に置き、隣の行の削除の押し間違いを防ぐ。 */}
+          {(canManage || canDelete) && (
+            <ActionMenu
+              items={rowMenuItems(connection)}
+              ariaLabel={translate('actionMenu.actionsFor', { value0: connection.name })}
+              minWidth={ROW_MENU_MIN_WIDTH}
+            />
           )}
         </span>
       ),

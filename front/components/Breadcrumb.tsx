@@ -4,7 +4,7 @@ import { ArrowUp, ChevronRight, Copy } from 'lucide-react'
 import { useConnection } from '../lib/connectionContext'
 import { absoluteUrl, encPath } from '../lib/route'
 import { ConnectionSwitcher } from './ConnectionSwitcher'
-import { CopyMenu, type MenuItem } from './CopyMenu'
+import { ActionMenu, type MenuItem } from './ActionMenu'
 import { urlCopyItem } from './urlCopyItem'
 import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 import { useLocale } from '../i18n/useLocale'
@@ -60,7 +60,7 @@ export function StorageHeader({
       </div>
       <div className="page-actions">
         <ConnectionSwitcher />
-        <CopyMenu items={copyItems} trigger={<Copy size={16} aria-hidden="true" />} ariaLabel={copyLabel} />
+        <ActionMenu items={copyItems} trigger={<Copy size={16} aria-hidden="true" />} ariaLabel={copyLabel} />
         <Link className="icon-button" to={upHref} aria-label={upLabel} title={upLabel}>
           <ArrowUp size={16} aria-hidden="true" />
         </Link>

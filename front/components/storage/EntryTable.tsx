@@ -8,7 +8,7 @@ import { focusPreviewHeading, PREVIEW_DRAWER_ID } from '../../lib/previewFocus'
 import { isRowActivation } from '../../lib/rowClick'
 import { useIsCompact } from '../../lib/useIsCompact'
 import { isOwnRowKey, useTableRowNavigation, type RowNavigationProps } from '../../lib/useTableRowNavigation'
-import { CopyMenu } from '../CopyMenu'
+import { ActionMenu } from '../ActionMenu'
 import { EntryLabel } from './EntryLabel'
 import { EntryTagPicker } from './EntryTagPicker'
 import { useDirectoryEntryActions, useFileEntryActions, type EntryTagProps } from './useEntryActions'
@@ -60,7 +60,7 @@ interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigationProps {
 
 // 行ごとに memo 化することで、StorageBrowser が loading フラグなどで再レンダしても、
 // エントリが変わらない既存行は描画をスキップできる。各行は items: MenuItem[] を
-// 内部で useMemo して CopyMenu の memo を活かす。
+// 内部で useMemo して ActionMenu の memo を活かす。
 const DirectoryRow = memo(function DirectoryRow(props: DirectoryEntryProps) {
   useLocale()
   const {
@@ -90,7 +90,7 @@ const DirectoryRow = memo(function DirectoryRow(props: DirectoryEntryProps) {
         {!compact && <td className="numeric mono entry-cell-empty">-</td>}
         {!compact && <td className="mono entry-cell-empty">-</td>}
         <td className="entry-cell-actions">
-          <CopyMenu items={entry.items} ariaLabel={entry.menuLabel} tabIndex={active ? 0 : -1} />
+          <ActionMenu items={entry.items} ariaLabel={entry.menuLabel} tabIndex={active ? 0 : -1} />
         </td>
       </tr>
       <EntryTagPicker
@@ -148,7 +148,7 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
         {!compact && <td className="numeric mono">{size}</td>}
         {!compact && <td className="mono">{modified}</td>}
         <td className="entry-cell-actions">
-          <CopyMenu items={entry.items} ariaLabel={entry.menuLabel} tabIndex={active ? 0 : -1} />
+          <ActionMenu items={entry.items} ariaLabel={entry.menuLabel} tabIndex={active ? 0 : -1} />
         </td>
       </tr>
       <EntryTagPicker

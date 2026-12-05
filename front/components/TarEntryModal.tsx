@@ -10,7 +10,7 @@ import { previewItemId, type PreviewItemTarget } from '../lib/previewItemId'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { useSniffedText } from '../lib/useSniffedText'
 import { AddToPlayerButton } from './AddToPlayerButton'
-import { CopyMenu, type MenuItem } from './CopyMenu'
+import { ActionMenu, type MenuItem } from './ActionMenu'
 import { urlCopyItem } from './urlCopyItem'
 import { ImageView } from './ImageView'
 import { PreviewAudio } from './PreviewAudio'
@@ -77,7 +77,7 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
       >
         <Pin size={16} fill={alreadyPinned ? 'currentColor' : 'none'} aria-hidden="true" />
       </button>
-      <CopyMenu items={copyItems} trigger={<Link size={16} aria-hidden="true" />} ariaLabel={translate('tarEntryModal.copyUrl')} />
+      <ActionMenu items={copyItems} trigger={<Link size={16} aria-hidden="true" />} ariaLabel={translate('tarEntryModal.copyUrl')} />
       <a
         className="icon-button"
         href={url}
