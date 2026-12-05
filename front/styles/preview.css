@@ -674,10 +674,28 @@
 .pinned-text > .notice {
   flex: none;
 }
-/* 幅 320px のカードで帯を 1 行に収めるよう、すき間を詰める (「表示形式」の文字も隠す。PinnedTextBody)。
-   行数の多い Markdown など、それでも入らないときは折り返す。 */
+/* 幅 320px のカードでは帯を折り返さず 1 行にする (折り返すと本文が 1 行ほどしか見えない)。「表示形式」の文字は
+   読み上げだけに残し (PinnedTextBody)、すき間を詰め、入りきらない分は表示形式の選択欄を縮めて吸収する。
+   行数や英語の表示で幅が変わっても 1 行のまま。選んでいる形式は、開いた一覧と読み上げで分かる。 */
+.pinned-text .preview-toolbar,
+.pinned-text .preview-info,
+.pinned-text .preview-actions {
+  flex-wrap: nowrap;
+}
 .pinned-text .preview-info {
+  flex: 0 1 auto;
   column-gap: 8px;
+}
+.pinned-text .preview-info > * {
+  flex: none;
+}
+.pinned-text .preview-info > .code-format,
+.pinned-text .code-format select {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.pinned-text .code-format select {
+  text-overflow: ellipsis;
 }
 .pinned-text > .preview-code,
 .pinned-text > .preview-markdown {
