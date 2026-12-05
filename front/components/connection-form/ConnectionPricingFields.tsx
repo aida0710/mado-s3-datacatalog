@@ -5,7 +5,10 @@ import { PROVIDER_LABELS, STORAGE_CLASS_OPTIONS } from '../../i18n/connectionOpt
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 import { ValueChoice } from './Choice'
+import { CollapsibleFormSection } from './CollapsibleFormSection'
+import { pricingSummary } from './connectionSectionSummaries'
 import { fieldId, type FormSectionProps } from './formSectionProps'
+import { autoDetectedProviderLabel } from './optionLabels'
 
 interface ConnectionPricingFieldsProps extends FormSectionProps {
   /** 編集中の接続。null は新しい接続で、保存済みの単価がまだ無い。 */
@@ -36,7 +39,10 @@ function savedRatesText(pricing: Connection['pricing']): string {
   ].join('')
 }
 
-/** 転送見積もりのプロファイル (spec: 2026-08-22-transfer-estimate-design.md)。新しい接続でも同じ項目を出す。 */
+/**
+ * 転送見積もりのプロファイル (spec: 2026-08-22-transfer-estimate-design.md)。新しい接続でも同じ項目を出す。
+ * 触らなくても見積もりは出るので、節は閉じておき、見出しの下に今の設定を要約して出す。
+ */
 export function ConnectionPricingFields({ state, dispatch, idPrefix, current }: ConnectionPricingFieldsProps) {
   useLocale()
   const { pricingProvider, pricingStorageClass, fieldErrors } = state
@@ -69,8 +75,11 @@ export function ConnectionPricingFields({ state, dispatch, idPrefix, current }: 
   const providerDefault = translate('connectionForm.providerDefault')
 
   return (
-    <>
-      <h3 id={headingId} className="form-section-heading">{translate('connectionForm.transferEstimate')}</h3>
+    <CollapsibleFormSection
+      headingId={headingId}
+      title={translate('connectionForm.transferEstimate')}
+      summary={pricingSummary(state, current)}
+    >
       <fieldset className="choice-group" aria-labelledby={headingId}>
         <p className="muted">{translate('connectionForm.usedByDirectorySummaryTransferEstimateEstimatesAre')}</p>
         <div className="choice-list">
@@ -81,11 +90,7 @@ export function ConnectionPricingFields({ state, dispatch, idPrefix, current }: 
                 value={pricingProvider}
                 onChange={e => dispatch({ type: 'setField', field: 'pricingProvider', value: e.target.value as Provider | '' })}
               >
-                <option value="">
-                  {current
-                    ? translate('connectionForm.autoDetectAs', { value0: PROVIDER_LABELS[current.pricing.provider] })
-                    : translate('connectionForm.autoDetectFromEndpoint')}
-                </option>
+                <option value="">{autoDetectedProviderLabel(current)}</option>
                 {(Object.keys(PROVIDER_LABELS) as Provider[]).map(provider => (
                   <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>
                 ))}
@@ -161,6 +166,6 @@ export function ConnectionPricingFields({ state, dispatch, idPrefix, current }: 
           <p className="muted choice-group__note">{translate('connectionForm.ratesAppearAfterSaving')}</p>
         )}
       </fieldset>
-    </>
+    </CollapsibleFormSection>
   )
 }

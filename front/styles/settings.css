@@ -315,6 +315,50 @@ td.row-actions .row-actions__buttons {
   margin: 0;
 }
 
+/* ふだん触らない設定の節 (CollapsibleFormSection)。ほかの節の見出し (.form-section-heading) と同じ罫と間隔で区切り、
+   見出しの行の左に開閉の印、見出しの下に今の設定の要約を出す。 */
+.form-section-details {
+  margin: 8px 0 16px;
+  border-top: 1px solid var(--border);
+}
+.form-section-details > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+  padding: 14px 0 2px;
+  list-style: none;
+}
+.form-section-details > summary::-webkit-details-marker {
+  display: none;
+}
+.form-section-details__chevron {
+  margin-top: 2px;
+  color: var(--muted);
+  transition: transform 0.15s ease-out;
+}
+.form-section-details[open] > summary .form-section-details__chevron {
+  transform: rotate(90deg);
+}
+.form-section-details__title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+.form-section-details > summary:hover .form-section-details__title {
+  color: var(--link);
+}
+.form-section-details__summary {
+  grid-column: 2;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+.form-section-details__body {
+  padding-top: 12px;
+}
+
 /* ── タグ・削除の確認のダイアログ ─────────────────────────────────── */
 .tag-form input[type='color'] {
   width: 72px;
