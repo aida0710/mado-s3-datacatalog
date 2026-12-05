@@ -52,7 +52,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     dispatchSession({ type: 'checked', ...checked })
   }, [])
 
-  // 画面をログアウト状態にする。キャッシュも消す（理由は applyCurrentUser と同じ）。
+  // 画面をログアウト状態にする。キャッシュも消す（理由は applyCheckedSession と同じ）。
   const logoutLocally = useCallback(({ idpLogoutUnavailable = false }: { idpLogoutUnavailable?: boolean } = {}) => {
     clearAllCaches()
     dispatchSession({ type: 'loggedOut', idpLogoutUnavailable })
