@@ -102,6 +102,13 @@ describe('api.readHead', () => {
     expect(await api.readHead('/x', 1024)).toEqual({ bytes: new Uint8Array([1, 2]), truncated: true, totalBytes: 204800 })
   })
 
+  it('ちょうど上限で読むのをやめても、全体の大きさのほうが大きければ続きがあるとする', async () => {
+    const { fake } = res([[1, 2, 3], [4, 5]], { headers: { 'X-Preview-Total-Bytes': '5' } })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(fake)
+
+    expect(await api.readHead('/x', 3)).toEqual({ bytes: new Uint8Array([1, 2, 3]), truncated: true, totalBytes: 5 })
+  })
+
   it('全体の大きさのヘッダーが数でないときは、分からないものとして null にする', async () => {
     const { fake } = res([[1]], { headers: { 'X-Preview-Total-Bytes': 'unknown' } })
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(fake)

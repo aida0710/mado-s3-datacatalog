@@ -68,10 +68,15 @@ export const previewClient = {
     const res = await fetchApiResponse(url)
     const truncatedByApi = res.headers.get('X-Preview-Truncated') === '1'
     const totalBytes = totalBytesOf(res.headers)
+    // 続きがあるか。API が切ったと知らせたか、ブラウザが読んだ分より多く受け取ったか、全体の大きさより短く読んだか。
+    // 最後のは、MDC_PREVIEW_TEXT_LIMIT が maxBytes より大きく、受け取った区切りがちょうど maxBytes だったとき用。
+    const hasMore = (readLength: number, receivedMore: boolean): boolean =>
+      truncatedByApi || receivedMore || (totalBytes !== null && totalBytes > readLength)
     // body が無い環境 (TS の型上 nullable) では stream を刻めない。せめて maxBytes で切る。
     if (!res.body) {
       const whole = new Uint8Array(await res.arrayBuffer())
-      return { bytes: whole.slice(0, maxBytes), truncated: truncatedByApi || whole.length > maxBytes, totalBytes }
+      const bytes = whole.slice(0, maxBytes)
+      return { bytes, truncated: hasMore(bytes.length, whole.length > maxBytes), totalBytes }
     }
 
     const reader = res.body.getReader()
@@ -100,9 +105,8 @@ export const previewClient = {
       out.set(chunk.subarray(0, take), offset)
       offset += take
     }
-    // 上限まで読んでやめたときは、残りがあったかを読まずに捨てている。API が上限より大きく返したなら続きがある。
-    const truncatedByBrowser = !readToEnd && total > maxBytes
-    return { bytes: out, truncated: truncatedByApi || truncatedByBrowser, totalBytes }
+    // 上限まで読んでやめたときは、残りがあったかを読まずに捨てている。上限より多く受け取っていたなら続きがある。
+    return { bytes: out, truncated: hasMore(out.length, !readToEnd && total > maxBytes), totalBytes }
   },
 
   tarPreview: ({ connectionId, bucket, key, limit, offset, ...callbacks }: {
