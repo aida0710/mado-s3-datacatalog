@@ -1,7 +1,5 @@
 import { memo, useCallback, useMemo, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { narrowerThan } from '@mado/design-system/layout'
-import { useMediaQuery } from '@mado/design-system/react'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
 import { fileExtension } from '../../lib/fileExtension'
 import { fmtDateTime, fmtSize } from '../../lib/format'
@@ -190,9 +188,6 @@ export function EntryTable({
 }: Props) {
   useLocale()
   const compact = useIsCompact()
-  // 900px 未満はプレビューが一覧の下に積まれ、開いたファイルが変わるたびにプレビューへ送られる
-  // (useStackedPreviewFocus)。↑↓ で開くファイルを追わせると一覧から引き離されるので、追うのは横に並ぶときだけ。
-  const stacked = useMediaQuery(narrowerThan('md'))
   const previewable = useMemo(() => new Set(previewableKeys), [previewableKeys])
   const rowIds = useMemo(() => [...dirs, ...files.map(f => f.key)], [dirs, files])
   const previewOpen = selectedKey != null
@@ -204,9 +199,9 @@ export function EntryTable({
     // ディレクトリや見せられないファイルの行では、開いているファイルをそのままにする。
     // 移るたびに履歴を積まない (積むと、一覧より前の画面へ戻るのに、戻るを移った回数だけ押すことになる)。
     const rowId = rowIds[index]
-    if (previewOpen && !stacked && rowId !== undefined && previewable.has(rowId)) onSelectFile?.(rowId, { replace: true })
+    if (previewOpen && rowId !== undefined && previewable.has(rowId)) onSelectFile?.(rowId, { replace: true })
     return true
-  }, [moveFocus, rowIds, previewOpen, stacked, previewable, onSelectFile])
+  }, [moveFocus, rowIds, previewOpen, previewable, onSelectFile])
   const shared = { prefix, connectionId, bucket, allTags, onTagsChange, tagsEnabled, compact, onRowFocus, onNavigationKey }
   return (
     <div className={compact ? 'table-scroll entry-table compact' : 'table-scroll entry-table'}>

@@ -670,7 +670,6 @@ export const englishMessages = {
   "previewDisabledNotice.openingArchives": "opening archives",
   "previewDisabledNotice.operationDisabled": "This connection does not allow {value0}.",
   "previewDisabledNotice.operationDisabledChangeInSettings": "This connection does not allow {value0}. Change this in Settings → Connections.",
-  "previewDrawer.backToList": "Back to list",
   "previewDrawer.closePreview": "Close preview",
   "previewDrawer.nextFile": "Next file",
   "previewDrawer.pinned": "Pinned",

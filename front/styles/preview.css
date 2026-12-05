@@ -8,7 +8,7 @@
    一覧を広げる。実際の値は useDrawerResize が px の変数で書き込み、localStorage に覚える。
    900〜1199px はサイドバーがアイコンだけなので、この幅でも一覧が狭くなりすぎない。下限の 360px は
    音声の再生の部品のシークバーで位置を合わせられる長さを残すため (useDrawerResize の DRAWER_MIN_W)。
-   900px 未満は 1 列のまま、ドロワーを一覧の下に全幅で積む。 */
+   900px 未満は 1 列のまま、ドロワーを画面下からのシートにして一覧の上に重ねる (下の @media)。 */
 .storage-list:has(.drawer) {
   grid-template-columns: minmax(0, 1fr) var(--drawer-track, clamp(360px, 36%, 840px));
 }
@@ -72,6 +72,10 @@
 }
 .drawer-body > p {
   margin: 0;
+}
+/* シートと後ろの幕をまとめる要素 (PreviewDrawer)。inert を付けない範囲を決めるだけで、箱は作らない。 */
+.drawer-layer {
+  display: contents;
 }
 
 /* 左端の幅を変える境目。サイドバーの右の境目 (.navigation-resize-handle) と同じく、普段は
@@ -725,28 +729,42 @@
   .storage-list:has(.drawer) {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* 開いたときに見出しを画面の上端まで送れるよう、画面 1 枚分の高さを取る (短いファイルでも
-     ページの末尾に詰まって、帯が画面の下の方に止まらないように)。 */
+  /* 画面下からのシート。DS の .dialog.sheet-on-narrow と同じく、高さは中身に合わせて画面の 90% まで、
+     上辺だけに線 (DS の指定は 640px 未満だけなので、640〜899px もここで同じにする)。一覧はスクロールした
+     位置のまま後ろに残る。上部バー (z-index 50) と画面下のドック (40) より手前に出す。 */
   .drawer {
-    position: static;
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
     width: auto;
-    min-height: calc(100dvh - var(--topbar-height) - var(--bottom-dock-height, 0px));
-    max-height: none;
+    max-height: 90dvh;
     margin-left: 0;
+    border-width: 1px 0 0;
+    box-shadow: var(--shadow-dialog);
   }
   .drawer-header {
-    flex-wrap: wrap;
-    padding-block: 0;
-  }
-  /* 「一覧へ戻る」は帯の 1 行目に置き、パスと操作はその下に並べる。 */
-  .drawer-back {
-    flex-basis: 100%;
-    justify-content: flex-start;
-    margin-top: 6px;
-    min-height: var(--tap-target);
+    padding-block: 2px;
   }
   .drawer-path {
     padding-block: 12px;
+  }
+  /* 本文を端までスクロールしても、後ろの一覧を動かさない。 */
+  .drawer-body {
+    overscroll-behavior: contain;
+  }
+  /* シートの後ろの一覧を暗くする幕。押すと閉じる (PreviewDrawer)。 */
+  .drawer-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: var(--backdrop);
+  }
+  /* シートを開いている間は、後ろのページをスクロールさせない。 */
+  :root:has(.drawer-sheet-backdrop) {
+    overflow: hidden;
   }
   .drawer-resize-handle,
   .drawer-reset {
