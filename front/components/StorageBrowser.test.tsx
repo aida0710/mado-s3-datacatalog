@@ -173,11 +173,11 @@ describe('StorageBrowser - ディレクトリ行', () => {
     await screen.findByText(/a\.mp3/)
 
     // 応答に nextCursor があれば「次 →」ボタンが活きる。
-    // 1 ページ目なので「戻る」は disabled、「次」は enabled。
+    // 1 ページ目なので「戻る」は押せない (フォーカスは残す)、「次」は押せる。
     const nextBtn = bottomPager().getByRole('button', { name: '次のページへ' })
-    expect(nextBtn).toBeEnabled()
+    expect(nextBtn).not.toHaveAttribute('aria-disabled')
     const prevBtn = bottomPager().getByRole('button', { name: '前のページへ' })
-    expect(prevBtn).toBeDisabled()
+    expect(prevBtn).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('advances to page 2 when the user clicks "次 →" and uses the next cursor', async () => {
@@ -212,9 +212,9 @@ describe('StorageBrowser - ディレクトリ行', () => {
 
     // 表示が page 2 の中身 (b.mp3) に置き換わる
     await screen.findByText(/b\.mp3/)
-    // page 2 では next が disabled (nextCursor=null)、戻るは enabled
-    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toBeDisabled()
-    expect(bottomPager().getByRole('button', { name: '前のページへ' })).toBeEnabled()
+    // page 2 では next が押せない (nextCursor=null)、戻るは押せる
+    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
+    expect(bottomPager().getByRole('button', { name: '前のページへ' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('ページ 1 → 2 → 3 とそれぞれ別の cursor で進む', async () => {
@@ -294,8 +294,8 @@ describe('StorageBrowser - ディレクトリ行', () => {
       { connectionId: 'c1', bucket: 'b1', prefix: 'voice/', cursor: 'STUCK', recursive: false, force: true, onRevalidate: expect.any(Function) },
     ])
 
-    // page 2 で nextCursor=STUCK が再来 → cursor が進まない → 「次」disable
-    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toBeDisabled()
+    // page 2 で nextCursor=STUCK が再来 → cursor が進まない → 「次」は押せない
+    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
     // 案内文も出る
     expect(screen.getByText(/カーソルを進めずに同じトークン/)).toBeInTheDocument()
   })
@@ -446,14 +446,14 @@ describe('表の上のページャ', () => {
     await screen.findByText(/p1\.mp3/)
     const topPager = () => within(screen.getByRole('group', { name: 'ページ送り' }))
     expect(container.querySelector('.storage-top-pager')).toHaveTextContent('1〜2件目')
-    expect(topPager().getByRole('button', { name: '前のページへ' })).toBeDisabled()
+    expect(topPager().getByRole('button', { name: '前のページへ' })).toHaveAttribute('aria-disabled', 'true')
 
     await user.click(topPager().getByRole('button', { name: '次のページへ' }))
     await screen.findByText(/p2\.mp3/)
     expect(itemAt(listMock.mock.calls, 1)[0]).toMatchObject({ cursor: 'tok1' })
     expect(container.querySelector('.storage-top-pager')).toHaveTextContent('3〜3件目')
-    expect(topPager().getByRole('button', { name: '次のページへ' })).toBeDisabled()
-    expect(topPager().getByRole('button', { name: '前のページへ' })).toBeEnabled()
+    expect(topPager().getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
+    expect(topPager().getByRole('button', { name: '前のページへ' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('1 ページで終わるときは、表の上にページャを出さない', async () => {

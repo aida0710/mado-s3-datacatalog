@@ -720,7 +720,7 @@ tr.selected .storage-meter {
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
 }
-.storage-pager-page:hover:not(:disabled) {
+.storage-pager-page:hover:not([aria-disabled='true']) {
   background: var(--surface-hover);
   color: var(--text);
 }
@@ -730,7 +730,7 @@ tr.selected .storage-meter {
   color: var(--text);
   font-weight: 600;
 }
-.storage-pager-page[aria-current='page']:disabled {
+.storage-pager-page[aria-current='page'][aria-disabled='true'] {
   opacity: 1;
 }
 /* 省いたページ番号の印 (…)。押せないので、ページ番号と同じ幅で薄く出す。 */

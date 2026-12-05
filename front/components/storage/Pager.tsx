@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
+import { focusableDisabledProps } from '../../lib/focusableDisabled'
 import { condensedPageSlots } from './condensedPageSlots'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -35,6 +36,8 @@ const PAGE_NEIGHBORS_ON_PHONE = 0
 // S3 は前方向 cursor しか返さないので任意ページジャンプは「訪問済み」のみ。
 // S3 は総数を返さないので、ディレクトリ全体の件数に見えないよう、このページが何件目から
 // 何件目かと、続きがあるかを書く。
+// 押せない間 (読み込み中・今のページ・端のページ) もボタンにフォーカスを残す (focusableDisabledProps)。
+// Enter を続けて押してページを送れるようにするため。
 export function Pager({
   pageIdx, history, hasNext, cursorStuck, loading,
   firstEntryNumber, pageEntryCount, shownEntryCount, onPrev, onNext, onGoto,
@@ -63,8 +66,7 @@ export function Pager({
                 key={slot}
                 type="button"
                 className="storage-pager-page"
-                onClick={() => onGoto(slot)}
-                disabled={loading || current}
+                {...focusableDisabledProps({ disabled: loading || current, onClick: () => onGoto(slot) })}
                 aria-current={current ? 'page' : undefined}
               >
                 {slot + 1}
@@ -146,7 +148,7 @@ function PageStepButton({ step, onClick, disabled }: { step: 'previous' | 'next'
   const label = step === 'previous' ? translate('common.previousPage') : translate('common.nextPage')
   const Icon = step === 'previous' ? ChevronLeft : ChevronRight
   return (
-    <button type="button" className="icon-button" onClick={onClick} disabled={disabled} aria-label={label} title={label}>
+    <button type="button" className="icon-button" {...focusableDisabledProps({ disabled, onClick })} aria-label={label} title={label}>
       <Icon size={16} aria-hidden="true" />
     </button>
   )

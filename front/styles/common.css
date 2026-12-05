@@ -20,6 +20,16 @@
   padding-bottom: calc(var(--bottom-dock-height, 16rem) + 24px);
 }
 
+/* 押せない間もフォーカスを残すボタン (lib/focusableDisabled.ts)。見た目は @mado/design-system の base.css の
+   button:disabled と同じにし、ホバーしても押せそうな面を出さない。 */
+button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.icon-button[aria-disabled='true']:hover {
+  background: transparent;
+}
+
 /* ── まだ何も無いときの案内 ─────────────────────────────────────────
    見出し (h2。ページの見出しが無い画面では h1)、説明、例の箇条書き、最初の操作のボタン (.button.primary) を
    中央に並べる。一行で足りるときは共通の部品の .state-message を使う。 */
