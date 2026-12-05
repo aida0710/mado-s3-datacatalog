@@ -41,7 +41,8 @@
   border-bottom: 1px solid var(--border);
 }
 /* 長いパスは途中でも折り返し、全部を見せる。ボタン (32px) と 1 行目の高さを揃える。
-   見出し (h2) だが、帯の中ではパスとして本文と同じ大きさで出す。 */
+   見出し (h2) だが、帯の中ではパスとして本文と同じ大きさで出す。開いたときにフォーカスを移す先でもあり、
+   キーボードで移ったときは (:focus-visible) 共通の輪を出して、フォーカスの行き先を見せる。 */
 .drawer-path {
   flex: 1 1 auto;
   min-width: 0;
@@ -51,10 +52,6 @@
   font-weight: inherit;
   line-height: 16px;
   overflow-wrap: anywhere;
-}
-/* 開いたときにフォーカスを移す先。押す物ではないので枠は出さない。 */
-.drawer-path:focus {
-  outline: none;
 }
 .drawer-actions {
   flex: 0 0 auto;
