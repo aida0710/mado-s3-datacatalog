@@ -144,7 +144,7 @@ describe('AdminPage', () => {
     await userEvent.click(await screen.findByText('相田'))
     await userEvent.click(within(screen.getByRole('form', { name: '相田を編集' })).getByRole('button', { name: '削除' }))
     const dialog = screen.getByRole('dialog', { name: 'ユーザーを削除' })
-    expect(dialog).toHaveTextContent('相田を削除しますか？この操作は取り消せません。')
+    expect(dialog).toHaveTextContent('「相田」を削除しますか？この操作は取り消せません。')
     expect(fetchMock).not.toHaveBeenCalledWith(`/api/internal/users/${AIDA_ID}`, expect.objectContaining({ method: 'DELETE' }))
 
     await userEvent.click(within(dialog).getByRole('button', { name: '削除' }))

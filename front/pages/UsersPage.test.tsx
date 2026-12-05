@@ -118,7 +118,7 @@ describe('UsersPage', () => {
     const form = await openRow('相田')
     await userEvent.click(within(form).getByRole('button', { name: 'パスワードを再発行' }))
     const dialog = screen.getByRole('dialog', { name: 'パスワードを再発行' })
-    expect(dialog).toHaveTextContent('相田のパスワードを再発行します。今のパスワードはすぐに使えなくなり、一時パスワードを一度だけ表示します。')
+    expect(dialog).toHaveTextContent('「相田」のパスワードを再発行します。今のパスワードはすぐに使えなくなり、一時パスワードを一度だけ表示します。')
     expect(fetchMock).not.toHaveBeenCalledWith(`/api/internal/users/${AIDA_ID}/reset-password`, expect.anything())
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'パスワードを再発行' }))
