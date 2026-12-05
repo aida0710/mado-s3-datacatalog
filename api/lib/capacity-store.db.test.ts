@@ -82,6 +82,13 @@ describe('createCapacityStore', () => {
     expect(history.rowCount).toBe(1)
   })
 
+  // 一覧を取れないときの容量メトリクスは、このバケットで組み立てる。消えたバケットは出さない。
+  it('計測の対象のバケットは、最後に合わせた一覧のバケットを名前の順に返す', async () => {
+    await store.syncBuckets(CONNECTION_ID, ['data', 'archive', 'logs'])
+    await store.syncBuckets(CONNECTION_ID, ['data', 'archive'])
+    expect(await store.targetBuckets(CONNECTION_ID)).toEqual(['archive', 'data'])
+  })
+
   it('bucketが1つも無い一覧では計測の対象をすべて外す', async () => {
     await store.syncBuckets(CONNECTION_ID, ['data', 'archive'])
     await store.syncBuckets(CONNECTION_ID, [])

@@ -11695,6 +11695,12 @@
             "items": {
               "$ref": "#/components/schemas/CapacityBucketHistory"
             }
+          },
+          "bucketListError": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -11703,7 +11709,8 @@
           "capacityBytes",
           "tracking",
           "scan",
-          "buckets"
+          "buckets",
+          "bucketListError"
         ],
         "additionalProperties": false
       },

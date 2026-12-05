@@ -232,6 +232,7 @@ export const englishMessages = {
   "capacityHistoryChart.retrievedAt": "Retrieved at",
   "capacityMetricsPage.allTime": "All time",
   "capacityMetricsPage.bucketCapacityMetrics": "Bucket capacity metrics",
+  "capacityMetricsPage.bucketListFailedShowingMeasuredValues": "Could not list the buckets from the storage. Showing the values measured so far.",
   "capacityMetricsPage.buckets": "Buckets measured: {value0} / {value1}",
   "capacityMetricsPage.bucketsQueued": "Queued buckets: {value0}.",
   "capacityMetricsPage.capacityScansAreNotAllowed": "This connection does not allow bucket capacity scans.",

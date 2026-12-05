@@ -39,7 +39,7 @@ interface MountOptions {
 
 function mount({ permissions = null, scanJobs = [], initialEntry = '/?view=capacity', overview = {}, connectionSettings = {} }: MountOptions = {}) {
   vi.spyOn(api, 'capacityOverview').mockResolvedValue({
-    connectionId: 'c1', days: 90, capacityBytes: null,
+    connectionId: 'c1', days: 90, capacityBytes: null, bucketListError: null,
     tracking: {
       enabled: true, intervalSeconds: 86400, nextRunAt: '2026-09-11T00:00:00Z',
       lastAttemptAt: null, lastStatus: 'waiting', lastError: null, consecutiveFailures: 0,
@@ -150,7 +150,36 @@ describe('CapacityMetricsPage', () => {
     expect(screen.getByRole('button', { name: '計測中…' })).toBeDisabled()
   })
 
-  it('バケットの一覧を取れなければ、API の文と接続設定へのリンクを出し、今すぐ計測は押せなくする', async () => {
+  // 鍵を直す間も、計測済みの値と定期計測の状態 (回数・次回) を見られるようにする (capacity-13)。
+  it('ストレージから一覧を取れなくても、計測済みの値と定期計測の状態を出し、理由を添えて、今すぐ計測は押せなくする', async () => {
+    mount({
+      permissions: ['capacity:operate', 'connections:manage'],
+      overview: {
+        bucketListError: "the storage does not recognize this connection's access key ID (InvalidAccessKeyId)",
+        tracking: {
+          enabled: true, intervalSeconds: 21600, nextRunAt: '2026-09-11T00:00:00Z',
+          lastAttemptAt: '2026-09-10T18:00:00Z', lastStatus: 'error', lastError: 'could not list buckets', consecutiveFailures: 3,
+        },
+      },
+    })
+    const failure = (await screen.findByText('ストレージからバケットの一覧を取得できませんでした。表示しているのは計測済みの値です。')).closest('.notice')!
+    expect(failure).toHaveClass('error')
+    expect(failure).toHaveTextContent('InvalidAccessKeyId')
+    expect(screen.getByText('定期計測が3回続けて失敗しています。')).toBeInTheDocument()
+    expect(screen.getByText(/^6時間ごとに全バケットを計測 · 次回/)).toBeInTheDocument()
+    expect(screen.getByText('3.9 KiB')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'archive' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '接続設定' })).toHaveAttribute('href', '/settings/connections/c1')
+    expect(screen.getByRole('button', { name: '今すぐ全バケットを計測' })).toBeDisabled()
+  })
+
+  it('一覧を取れず計測の対象も無ければ、「バケットがありません」とは書かない', async () => {
+    mount({ overview: { bucketListError: 'could not connect to the endpoint (ECONNREFUSED)', buckets: [] } })
+    expect(await screen.findByText('could not connect to the endpoint (ECONNREFUSED)')).toBeInTheDocument()
+    expect(screen.queryByText('バケットが見つかりません')).toBeNull()
+  })
+
+  it('容量メトリクスを引けなければ、API の文と接続設定へのリンクを出し、今すぐ計測は押せなくする', async () => {
     vi.spyOn(api, 'capacityOverview').mockRejectedValue(new Error('storage service error'))
     render(
       <MemoryRouter initialEntries={['/?view=capacity']}>
@@ -225,7 +254,7 @@ describe('CapacityMetricsPage', () => {
   it('メトリクス集計が無効なconnectionでは強制計測を無効にする', async () => {
     const restricted = { ...connection, capacityMetricsEnabled: false }
     vi.spyOn(api, 'capacityOverview').mockResolvedValue({
-      connectionId: 'c1', days: 90, capacityBytes: null,
+      connectionId: 'c1', days: 90, capacityBytes: null, bucketListError: null,
       tracking: {
         enabled: false, intervalSeconds: 86400, nextRunAt: null,
         lastAttemptAt: null, lastStatus: 'paused', lastError: null, consecutiveFailures: 0,

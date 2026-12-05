@@ -230,6 +230,7 @@ export const japaneseMessages = {
   "capacityHistoryChart.retrievedAt": "取得日時",
   "capacityMetricsPage.allTime": "全期間",
   "capacityMetricsPage.bucketCapacityMetrics": "バケット容量メトリクス",
+  "capacityMetricsPage.bucketListFailedShowingMeasuredValues": "ストレージからバケットの一覧を取得できませんでした。表示しているのは計測済みの値です。",
   "capacityMetricsPage.buckets": "{value0} / {value1} バケット",
   "capacityMetricsPage.bucketsQueued": "{value0}バケットが待機中です。",
   "capacityMetricsPage.capacityScansAreNotAllowed": "この接続はバケットのメトリクス集計を許可していません。",

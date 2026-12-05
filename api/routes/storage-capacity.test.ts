@@ -12,9 +12,10 @@ const attachJob = vi.fn()
 const scanActivity = vi.fn()
 const enqueueWithResult = vi.fn()
 const listBuckets = vi.fn()
+const targetBuckets = vi.fn()
 let scanEnabled = true
 let capacityMetricsEnabled = true
-const store = { overview, prefixHistory, syncBuckets, attachJob, scanActivity } as unknown as CapacityStore
+const store = { overview, prefixHistory, syncBuckets, attachJob, scanActivity, targetBuckets } as unknown as CapacityStore
 const app = new Hono()
 mountStorageCapacityRoutes(app, {
   store,
@@ -34,6 +35,7 @@ beforeEach(() => {
   scanActivity.mockReset().mockResolvedValue({ jobs: [] })
   enqueueWithResult.mockReset().mockResolvedValue({ id: 7, created: true })
   listBuckets.mockReset().mockResolvedValue(['archive', 'data'])
+  targetBuckets.mockReset().mockResolvedValue(['archive'])
   scanEnabled = true
   capacityMetricsEnabled = true
 })
@@ -44,6 +46,32 @@ describe('容量メトリクス route', () => {
     expect(response.status).toBe(200)
     expect(overview).toHaveBeenCalledWith('c1', ['archive', 'data'], 90)
     expect(await response.json()).toMatchObject({ connectionId: 'c1', days: 90 })
+  })
+
+  // 鍵を直す間も、計測済みの値と定期計測の状態 (続けて失敗した回数・次回) を見られるようにする。
+  it('ストレージから一覧を取れなければ、計測の対象のバケットで組み立て、取れなかった理由を添える', async () => {
+    listBuckets.mockRejectedValue(Object.assign(new Error('The AWS Access Key Id you provided does not exist'), {
+      name: 'InvalidAccessKeyId', $metadata: { httpStatusCode: 403 },
+    }))
+    const response = await app.request('/storage/c1/capacity?days=90')
+    expect(response.status).toBe(200)
+    expect(overview).toHaveBeenCalledWith('c1', ['archive'], 90)
+    expect(await response.json()).toMatchObject({
+      bucketListError: expect.stringContaining('InvalidAccessKeyId'),
+      tracking: { enabled: false },
+    })
+  })
+
+  it('一覧を取れれば、理由は null', async () => {
+    expect(await (await app.request('/storage/c1/capacity?days=90')).json()).toMatchObject({ bucketListError: null })
+    expect(targetBuckets).not.toHaveBeenCalled()
+  })
+
+  it('ストレージの失敗と分からないエラーは、組み立てずに投げ直す', async () => {
+    listBuckets.mockRejectedValue(new Error('unexpected'))
+    const response = await app.request('/storage/c1/capacity?days=90')
+    expect(response.status).toBe(500)
+    expect(overview).not.toHaveBeenCalled()
   })
 
   it('未対応期間を拒否する', async () => {

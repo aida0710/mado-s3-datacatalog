@@ -167,6 +167,8 @@ export interface CapacityStore {
     scan: CapacityScanActivity
   }>
   scanActivity(connectionId: string): Promise<CapacityScanActivity>
+  /** 計測の対象のバケット。最後に一覧を取れたときのバケット (syncBuckets) と、そのあと計測したバケット。 */
+  targetBuckets(connectionId: string): Promise<string[]>
   prefixHistory(input: { connectionId: string; bucket: string; prefix: string; days: number }): Promise<CapacityPoint[]>
   listLatestBucketCapacity(): Promise<LatestBucketCapacity[]>
   listLatestPrefixCapacity(): Promise<LatestPrefixCapacity[]>
@@ -315,6 +317,12 @@ export function createCapacityStore(pools: Pools): CapacityStore {
 
     async scanActivity(connectionId) {
       return loadScanActivity(pools, connectionId)
+    },
+
+    async targetBuckets(connectionId) {
+      const result = await pools.ro.query<{ bucket: string }>(
+        `SELECT bucket FROM storage_capacity_targets WHERE connection_id = $1 ORDER BY bucket`, [connectionId])
+      return result.rows.map(row => row.bucket)
     },
 
     async prefixHistory({ connectionId, bucket, prefix, days }) {
