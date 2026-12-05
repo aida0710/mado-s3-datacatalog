@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TextPreviewBody } from './TextPreviewBody'
+import { setTextToolbarWidth } from '../tests/textToolbarWidth'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -11,6 +12,7 @@ import { copyText } from '@mado/design-system/clipboard'
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   localStorage.clear()
 })
 
@@ -107,15 +109,19 @@ describe('TextPreviewBody - 帯のボタン', () => {
   })
 })
 
-describe('TextPreviewBody - 幅の狭いピンのカード', () => {
-  it('formatLabelHidden では「表示形式」の文字を読み上げだけに残し、選択欄の名前は変えない', () => {
-    render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} formatLabelHidden />)
+describe('TextPreviewBody - 帯の幅', () => {
+  it('帯を 1 行に並べきれない幅では詰めた形にし、「表示形式」の文字を読み上げだけに残す (選択欄の名前は変えない)', () => {
+    setTextToolbarWidth({ width: 326, naturalWidth: 356 })
+    const { container } = render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+    expect(container.querySelector('.text-preview-toolbar')).toHaveClass('compact')
     expect(screen.getByRole('combobox', { name: '表示形式' })).toBeInTheDocument()
     expect(screen.getByText('表示形式')).toHaveClass('sr-only')
   })
 
-  it('既定では「表示形式」の文字を見せる', () => {
-    render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+  it('並べきれる幅では「表示形式」の文字を見せる', () => {
+    setTextToolbarWidth({ width: 392, naturalWidth: 392 })
+    const { container } = render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+    expect(container.querySelector('.text-preview-toolbar')).not.toHaveClass('compact')
     expect(screen.getByText('表示形式')).not.toHaveClass('sr-only')
   })
 })

@@ -9,6 +9,7 @@ import { connectionWithCapabilities } from '../tests/connectionWithCapabilities'
 import type { Capabilities } from '../lib/api/types'
 import { invalidateCapabilitiesCache } from '../lib/useCapabilities'
 import { previewHeadOf } from '../tests/previewHead'
+import { setTextToolbarWidth } from '../tests/textToolbarWidth'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -153,8 +154,9 @@ describe('PinnedPreviewCard - 種別ごとの描き分け', () => {
     expect(screen.getByText(/^先頭.+までを表示しています（全体200\.0 KiB）。$/)).toBeInTheDocument()
   })
 
-  // カードは幅 320px の 1 列なので、帯を 1 行に収めるよう文字を見せない (選択欄の名前としては残す)。
-  it('テキストのカードでは「表示形式」の文字を読み上げだけに残す', async () => {
+  // カードは幅 320px の 1 列で、帯を並べきれない。帯を 1 行に収めるよう文字を見せない (選択欄の名前としては残す)。
+  it('幅の狭いテキストのカードでは「表示形式」の文字を読み上げだけに残す', async () => {
+    setTextToolbarWidth({ width: 296, naturalWidth: 356 })
     vi.mocked(api.readHead).mockResolvedValue(previewHeadOf('# notes'))
     render(<PinnedPreviewCard item={item({ key: 'notes.md' })} />)
     expect(await screen.findByRole('combobox', { name: '表示形式' })).toBeInTheDocument()

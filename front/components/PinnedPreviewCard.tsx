@@ -26,7 +26,7 @@ import { translate } from '../i18n/translate'
 // tar エントリなら api.tarEntryUrl。name は拡張子判定用のファイル名 (単体は key、tar エントリは entryPath)。
 // ドロワーと同じ TextPreviewBody で描き、先頭だけ読んだことや行数、折り返しをカードでも分かるようにする。
 // 本文はカードの高さの残りに広げ、minify された 1 行 JSON でも潰れないよう縦横スクロールで読ませる。
-// カードは幅 320px なので、帯を 1 行に収めるよう「表示形式」の文字は読み上げだけに残す。
+// カードは幅 320px で帯を並べきれないので、TextPreviewBody が帯を詰めた形にする (「表示形式」の文字は読み上げだけに残す)。
 function PinnedTextBody({ name, url }: { name: string; url: string }) {
   useLocale()
   const sniffed = useSniffedText(url)
@@ -36,7 +36,7 @@ function PinnedTextBody({ name, url }: { name: string; url: string }) {
   if (sniffed.status === 'binary') return <UnsupportedPreview />
   return (
     <div className="preview-stack pinned-text">
-      <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} formatLabelHidden />
+      <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} />
     </div>
   )
 }

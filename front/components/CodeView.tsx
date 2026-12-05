@@ -27,7 +27,7 @@ export function CodeView({ text, language, className, wrap = false }: {
 
 /**
  * プレビューの帯に置く「表示形式」の選択欄。自動のときは推測した形式を括弧に出す。
- * labelHidden は「表示形式」の文字を読み上げだけに残す (幅の狭いピンのカード)。選択欄の値で形式は分かる。
+ * labelHidden は「表示形式」の文字を読み上げだけに残す (帯を 1 行に並べきれない幅)。選択欄の値で形式は分かる。
  */
 export function CodeFormatSelect({ code, labelHidden = false }: { code: CodeLanguageState; labelHidden?: boolean }) {
   useLocale()
