@@ -40,6 +40,10 @@ export function TagForm({ title, initialValue, otherTagNames, onSubmit, onCancel
   const nameCountId = useId()
   const colorId = useId()
 
+  // 誤りは保存を押したときの内容に対するもの。名前や色を直したら、直したあとも誤りが残って見えないよう消す。
+  const changeName = (next: string) => { setName(next); setError(null) }
+  const changeColor = (next: string) => { setColor(next); setError(null) }
+
   const submit = async () => {
     if (!trimmedName) { setError(translate('common.enterAName')); return }
     if (otherTagNames.includes(trimmedName)) {
@@ -82,7 +86,7 @@ export function TagForm({ title, initialValue, otherTagNames, onSubmit, onCancel
           <input
             id={nameId}
             value={name}
-            onChange={e => setName(e.target.value)}
+            onChange={e => changeName(e.target.value)}
             maxLength={TAG_NAME_MAX_LENGTH}
             aria-describedby={nameCountId}
             autoComplete="off"
@@ -92,7 +96,7 @@ export function TagForm({ title, initialValue, otherTagNames, onSubmit, onCancel
         <div className="field">
           <label htmlFor={colorId}>{translate('tagsSettings.color')}</label>
           <div className="tag-form__colors">
-            <input id={colorId} type="color" value={color} onChange={e => setColor(e.target.value)} />
+            <input id={colorId} type="color" value={color} onChange={e => changeColor(e.target.value)} />
             {TAG_COLOR_PRESETS.map(preset => (
               <button
                 key={preset}
@@ -101,7 +105,7 @@ export function TagForm({ title, initialValue, otherTagNames, onSubmit, onCancel
                 style={{ backgroundColor: preset }}
                 aria-label={translate('tagForm.useColor', { value0: preset })}
                 aria-pressed={color.toLowerCase() === preset}
-                onClick={() => setColor(preset)}
+                onClick={() => changeColor(preset)}
               />
             ))}
           </div>
