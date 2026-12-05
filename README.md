@@ -6,7 +6,7 @@
 
 **[ドキュメントを見る →](https://aida0710.github.io/mado-s3-datacatalog/)** — 使い方、画面のスクリーンショット、導入と設定の手順。
 
-<img width="1340" height="771" alt="mosaic_20260524162904" src="https://github.com/user-attachments/assets/4f5349ad-38c2-46c7-8e29-3be76477615c" />
+![Storageでディレクトリを開き、READMEとファイル一覧を表示した画面](pages/public/screenshots/storage-directory.png)
 
 Local UserまたはOIDC SSOでログインでき、自動処理は人とは別のアクセストークンを使います。開発環境でも認証を必須にしています。
 
@@ -36,8 +36,6 @@ Local UserまたはOIDC SSOでログインでき、自動処理は人とは別�
 左のナビゲーションから **Storage / Settings** を開けます。画面・区分の名前は、日本語の画面でも英語のまま表示します。
 
 画面は日本語と英語に対応しています。右上の地球アイコンから切り替えられます。ログイン画面と初回パスワード変更画面では、ロゴの右側にあります。選択はブラウザに保存し、同じアプリの別タブにも反映します。未選択ならブラウザの優先言語を使い、ブラウザから言語を取れないときや対応する言語がないときは英語を表示します。切り替えても入力内容や開いている画面を保ちます。
-
-<img width="1176" height="90" alt="image" src="https://github.com/user-attachments/assets/9cf6a372-5b78-4adf-beee-0feb2ba28987" />
 
 ### 1. ストレージ接続を登録する (Settings)
 
@@ -81,7 +79,7 @@ Settings の接続一覧には、制限のかかっている接続に「制限: 
 
 タグは接続ごとではなく **mado S3 Data Catalog 全体**の表示トグルです (Settings → Features)。オフにしても登録済みのタグは消えません。
 
-<img width="567" height="767" alt="image" src="https://github.com/user-attachments/assets/e01ab4e2-6139-4f5c-b459-c7c40136ef48" />
+![接続の編集画面の、利用できるユーザーとこの接続で許可する操作の欄](pages/public/screenshots/connection-capabilities.png)
 
 ### 2. バケット / ディレクトリをブラウズする (Storage)
 
@@ -94,7 +92,7 @@ Settings の接続一覧には、制限のかかっている接続に「制限: 
 - 一覧の行は ↑↓ / Home / End で移り、Enter で開く。プレビューは Escape で閉じ、開いた行へ戻る
 - 一覧の上と README の見出しに、その情報を S3 から取得した時刻が出ます。取得から1時間を過ぎると経過時間で色が付きます (1〜3時間は緑、3〜6時間は黄、6〜12時間は橙、12〜24時間は赤、24時間以上は暗い赤で時刻が赤地)。一覧では表の上の帯、ファイル一覧の左端の線と地の色も同じ色になります。古いと気づいたら **再読み込み** (↻) で再取得してください
 
-<img width="1836" height="853" alt="mosaic_20260524162504" src="https://github.com/user-attachments/assets/3f5016e5-a982-4ffc-8b47-c7f14540e331" />
+![現在使っているバケットとその他のバケットを表示したStorage画面](pages/public/screenshots/storage-buckets.png)
 
 ### 3. ファイルをプレビューする
 
@@ -118,7 +116,7 @@ Settings の接続一覧には、制限のかかっている接続に「制限: 
 
 `.tar.gz`・`.tar.xz`内の本文は順次解凍して取得するため、引き続き`MDC_PREVIEW_TAR_ENTRY_MAX_BYTES`の上限が適用されます。ブラウザで再生できる動画・音声形式が対象です。
 
-<img width="720" height="302" alt="mosaic_20260524163953" src="https://github.com/user-attachments/assets/e5a41326-34b9-45a2-adaf-94b0e4ef4066" />
+![tarアーカイブの中身の一覧を右側に開いた画面](pages/public/screenshots/tar-list.png)
 
 ### 5. URL コピー / ダウンロード
 
@@ -135,7 +133,7 @@ Settings の接続一覧には、制限のかかっている接続に「制限: 
 
 各ディレクトリの上部に、そのディレクトリの `README.md` が **README** の欄として表示されます。**READMEを編集** (✎) で Markdown を書き (無ければ **READMEを作成**。エディタの上の **プレビュー** で保存前の見た目を確認できます)、**履歴** で過去のバージョンを確認できます (履歴のボタンは履歴があるときだけ出ます)。本文を空にして保存すると `README.md` を削除します。長い README は折りたたまれ、「すべて表示」で展開します。
 
-<img width="1310" height="825" alt="mosaic_20260524163749" src="https://github.com/user-attachments/assets/3cacc87c-d68c-412b-a2a6-f5a33609401b" />
+![左の一覧からリンクを挿入できるREADMEの編集画面](pages/public/screenshots/readme-edit.png)
 
 ### 7. 配下の集計と移送の見積もり
 
