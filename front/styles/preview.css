@@ -195,6 +195,10 @@
   background: transparent;
   cursor: zoom-in;
 }
+/* 原寸のダイアログを囲む、Esc を外へ伝えないための要素 (ImageView)。並びの中で箱も間隔も作らない。 */
+.image-actual-size-boundary {
+  display: contents;
+}
 /* 原寸のダイアログ。ほかのダイアログと同じ余白を残して画面いっぱいに広げ、画像は縮めずに
    枠の中で縦横にスクロールする (ダイアログごとスクロールすると、横のスクロールバーが
    画像の下端まで行かないと出ない)。 */
