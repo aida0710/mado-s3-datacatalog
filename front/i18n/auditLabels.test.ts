@@ -20,6 +20,14 @@ describe('監査の詳細の値', () => {
   it('接続の一覧を読めないあいだは、接続を ID のまま出す', () => {
     expect(formatAuditChangeValue({ ...tokenContext, connectionNames: null, field: 'connections', value: ['research'] })).toBe('research')
   })
+
+  it('「名前 (ID)」で残った接続は、今もあれば今の名前で、消していれば残っている名前に「見つかりません」を添えて出す', () => {
+    const value = ['Old research name (research)', 'Archive storage (読み取りのみ) (removed-id)']
+    expect(formatAuditChangeValue({ ...tokenContext, field: 'connections', value }))
+      .toBe('Research storage, Archive storage (読み取りのみ)（見つかりません）')
+    expect(formatAuditChangeValue({ ...tokenContext, connectionNames: null, field: 'connections', value }))
+      .toBe('Old research name, Archive storage (読み取りのみ)')
+  })
 })
 
 describe('監査の操作の種類', () => {

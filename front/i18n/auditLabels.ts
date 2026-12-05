@@ -2,7 +2,7 @@ import { INTERNAL_API_PERMISSIONS, type InternalApiPermission } from '../../api/
 import type { AuditCategory } from '../../api/shared/audit-categories'
 import { fmtDateTime } from '../lib/format'
 import { summarizeInternalPermissions } from './translateInternalPermission'
-import { tokenConnectionLabels } from './tokenConnectionLabels'
+import { tokenConnectionLabels, type TokenConnection } from './tokenConnectionLabels'
 import { roleName } from './userRoleOptions'
 import { translate } from './translate'
 
@@ -105,6 +105,15 @@ function isStringArray(values: unknown[]): values is string[] {
   return values.every(value => typeof value === 'string')
 }
 
+// API はトークンの許可する接続を「名前 (ID)」で残す (api/lib/access-token-audit.ts)。名前を引けなかった値と、
+// 名前を残す前の記録は ID だけ。ID は空白と括弧を含まないので、末尾の「 (ID)」で見分ける。
+const RECORDED_CONNECTION = /^(?<name>.+) \((?<id>[^()\s]+)\)$/s
+
+function recordedConnection(value: string): TokenConnection {
+  const groups = RECORDED_CONNECTION.exec(value)?.groups
+  return groups?.id ? { id: groups.id, recordedName: groups.name } : { id: value }
+}
+
 /** 変わった値を、その項目を編集する画面と同じ表記で出す。知らない項目は値をそのまま出す。 */
 export function formatAuditChangeValue(input: AuditValueContext & { field: string; value: unknown }): string {
   const { resourceType, field, value } = input
@@ -115,8 +124,8 @@ export function formatAuditChangeValue(input: AuditValueContext & { field: strin
     return summarizeInternalPermissions(values).join(', ')
   }
   if (field === 'roles') return values.map(role => roleName(String(role))).join(', ')
-  // 記録に残るのは接続の ID。今の接続の一覧で名前にし、消した接続は ID に「見つかりません」を添える。
-  if (field === 'connections' && isStringArray(values)) return tokenConnectionLabels(values, input.connectionNames)
+  // トークンの一覧と同じく今の接続の名前で出す。消した接続は、記録に残っている名前 (無ければ ID) に「見つかりません」を添える。
+  if (field === 'connections' && isStringArray(values)) return tokenConnectionLabels(values.map(recordedConnection), input.connectionNames)
   if (field === 'expiresAt' && typeof value === 'string') return fmtDateTime(value)
   if (field === 'status' && typeof value === 'string') return statusLabel(resourceType, value) ?? value
   return formatPlainValue(value)

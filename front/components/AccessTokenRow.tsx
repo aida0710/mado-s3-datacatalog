@@ -39,7 +39,7 @@ export function AccessTokenRow({ token, connectionNames, busy, onEdit, onRegener
         <div className="access-token-scope-list">
           {summarizeInternalPermissions(token.permissions).map(summary => <span className="chip" key={summary}>{summary}</span>)}
         </div>
-        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {tokenConnectionLabels(token.connections, connectionNames)}</p>}
+        {token.connections.length > 0 && <p className="muted">{translate('accessTokens.connections')}: {tokenConnectionLabels(token.connections.map(id => ({ id })), connectionNames)}</p>}
         <p className="muted">{translate('accessTokens.lastUsed')}: {token.lastUsedAt ? fmtDateTime(token.lastUsedAt) : translate('accessTokens.neverUsed')}</p>
         <p className="muted">{translate('accessTokens.expiresAt')}: {token.expiresAt ? fmtDateTime(token.expiresAt) : translate('accessTokens.noExpiry')}</p>
       </div>
