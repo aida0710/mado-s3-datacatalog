@@ -220,7 +220,7 @@ export function StorageBrowser({
 
   const tagsByPath = useMemo(() => ({ ...dirTags, ...fileTags }), [dirTags, fileTags])
 
-  // 絞り込みチップの候補: 今表示中の行に実際に出現するタグと、選択中のタグ。
+  // タグの絞り込みの候補: 今表示中の行に実際に出現するタグと、選択中のタグ。
   // 選択中のタグはページを送って行が無くなっても残す。消えると、何で絞っているのか見えないまま一覧が空になる。
   const visibleTagIds = useMemo(() => new Set(Object.values(tagsByPath).flat()), [tagsByPath])
   const filterCandidates = useMemo(
