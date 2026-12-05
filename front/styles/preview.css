@@ -621,8 +621,10 @@
   padding: 6px 0;
   scrollbar-width: thin;
 }
+/* min-width: 0 は、折り返さない長い行のテキストでカードが横に広がらないように (本文の中で横にスクロールする)。 */
 .pinned-grid > * {
   flex: 0 0 320px;
+  min-width: 0;
 }
 .pinned-grid > .pinned-card-wide {
   flex-basis: 560px;
