@@ -132,7 +132,7 @@ describe('TagPicker', () => {
     expect(screen.getByText(/タグがまだありません/)).toBeInTheDocument()
   })
 
-  it('閉じるボタンで onClose が呼ばれる', () => {
+  it('右上の × (題に合わせた「タグ付けを閉じる」) と下の「閉じる」のどちらでも onClose が呼ばれる', () => {
     const onClose = vi.fn()
     render(
       <SignedInAs role="curator"><MemoryRouter>
@@ -143,8 +143,9 @@ describe('TagPicker', () => {
         />
       </MemoryRouter></SignedInAs>,
     )
+    fireEvent.click(screen.getByRole('button', { name: 'タグ付けを閉じる' }))
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
-    expect(onClose).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it('タグを付け外しできないユーザーには、今のタグを見せるだけにして変えさせない', async () => {

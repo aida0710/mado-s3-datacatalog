@@ -38,7 +38,7 @@ describe('ConnectionRestrictionsNotice', () => {
   it('英語の画面でも、操作を並べて 1 つの文にする', () => {
     setLocale('en')
     renderNotice({ preview: false, download: false, archive: false })
-    expect(screen.getByText('This connection does not allow file previews, downloads, and opening archives.')).toBeInTheDocument()
+    expect(screen.getByText('Disabled for this connection: file previews, downloads, and opening archives.')).toBeInTheDocument()
   })
 
   it('接続を管理できる人にだけ、接続設定へのリンクを添える', () => {

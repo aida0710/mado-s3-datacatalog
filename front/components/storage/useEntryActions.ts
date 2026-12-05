@@ -2,13 +2,13 @@ import { useCallback, useState } from 'react'
 import { api } from '../../lib/api/client'
 import { classify } from '../../lib/api/mime'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
-import { canPinFile } from '../../lib/canPinFile'
 import { absoluteUrl, encPath } from '../../lib/route'
 import { usePlayerDeck } from '../../lib/playerDeck'
 import { usePinnedPreviews } from '../../lib/pinnedPreviews'
 import { useCapabilities } from '../../lib/useCapabilities'
 import { useCanEditTagAssignments } from '../../lib/useCanEditTagAssignments'
 import type { MenuItem } from '../CopyMenu'
+import { urlCopyItem } from '../urlCopyItem'
 import type { SelectFile } from './EntryTable'
 import { useLocalizedMemo } from '../../i18n/useLocalizedMemo'
 import { useLocale } from '../../i18n/useLocale'
@@ -44,7 +44,7 @@ function assignedTags({ allTags, tagIds, tagsEnabled }: EntryTagProps): Tag[] {
   return tagsEnabled ? allTags.filter(t => tagIds.includes(t.id)) : []
 }
 
-/** 行のメニューのボタンの名前。どの行も「アクション」だけだと、読み上げでどのエントリの操作か分からない。 */
+/** 行のメニューのボタンの名前。どの行も「操作」だけだと、読み上げでどのエントリの操作か分からない。 */
 function menuLabelOf(tail: string): string {
   return translate('copyMenu.actionsFor', { value0: tail })
 }
@@ -66,7 +66,7 @@ export function useDirectoryEntryActions({
   const webUrl = absoluteUrl(href)
   const items = useLocalizedMemo<MenuItem[]>(() => [
     ...(showsTagPicker ? [assignTagsItem(() => setPickerOpen(true))] : []),
-    { kind: 'copy', label: translate('common.copyWebUrl'), value: webUrl },
+    urlCopyItem({ label: translate('common.copyWebUrl'), url: webUrl }),
     { kind: 'copy', label: translate('common.copyS3Url'), value: s3Url },
   ], [webUrl, s3Url, showsTagPicker])
   const tail = tailOf(directory, prefix)
@@ -121,9 +121,10 @@ export function useFileEntryActions({
         label: filename, connectionId, bucket, key: file.key,
       }),
     }] : []),
-    // ドロワーと同じ判定 (canPinFile) で出す。テキストかどうかは中身を見るまで分からないので、
-    // テキストの拡張子に限らず出す。バイナリをピンしてもカードに「プレビュー非対応」と出るだけで実害はない。
-    ...(canPinFile({ key: file.key, viewable: previewable }) ? [{
+    // ドロワーと同じく、見せられるものがあるファイルにだけ出す (留めても理由しか出ないカードを増やさない)。
+    // テキストかどうかは中身を見るまで分からないので、テキストの拡張子に限らず出す。バイナリをピンしても
+    // カードに「プレビュー非対応」と出るだけで実害はない。tar はカードに中身の一覧が出る。
+    ...(previewable ? [{
       kind: 'action' as const,
       label: translate('common.pin'),
       onSelect: () => pinned.addPin({ connectionId, bucket, key: file.key }),
@@ -132,8 +133,8 @@ export function useFileEntryActions({
     ...(capabilities.download
       ? [{ kind: 'download' as const, label: translate('useEntryActions.downloadThisFile'), href: downloadUrl, filename }]
       : []),
-    { kind: 'copy',     label: translate('common.copyWebUrl'),           value: webUrl },
-    { kind: 'copy',     label: translate('common.copyS3Url'),            value: s3Url },
+    urlCopyItem({ label: translate('common.copyWebUrl'), url: webUrl }),
+    { kind: 'copy', label: translate('common.copyS3Url'), value: s3Url },
   ], [
     isAudio, capabilities.preview, capabilities.download, previewable, showsTagPicker, deck, pinned,
     connectionId, bucket, file.key, downloadUrl, webUrl, s3Url, filename,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type DialogHTMLAttributes, type ReactNode } from 'react'
 import { Dialog } from '@mado/design-system/react'
 import { basename, fmtSize } from '../lib/format'
 import { useImageObjectUrl } from '../lib/useImageObjectUrl'
@@ -14,6 +14,13 @@ interface Props {
   actions?: ReactNode
   /** 対象が無い (404) と分かったときに呼ぶ。ドロワーは帯のピン留めとダウンロードを引っ込める。 */
   onMissing?: () => void
+}
+
+// React は、ネイティブでは泡立たない cancel (Esc) も、React の木の上の onCancel へ伝える。tar のエントリの
+// モーダル (これもダイアログ) の中で原寸を開いたとき、Esc 1 回でモーダルまで閉じないよう、原寸の外へ出さない。
+// @types/react は onCancel を <dialog> にだけ置いているので、囲む要素へは props を広げて渡す。
+const keepCancelInside: Pick<DialogHTMLAttributes<HTMLElement>, 'onCancel'> = {
+  onCancel: event => event.stopPropagation(),
 }
 
 /**
@@ -76,19 +83,21 @@ export function ImageView({ src, name, actions, onMissing }: Props) {
         />
       </button>
       {showsActualSize && (
-        <Dialog
-          title={basename(name)}
-          subtitle={info}
-          onClose={() => setShowsActualSize(false)}
-          closeLabel={translate('common.close')}
-          className="image-actual-size-dialog"
-          // 見るだけのダイアログなので、背景のクリックでも閉じる。
-          closesOnBackdropClick
-        >
-          <div className="image-actual-size">
-            <img src={image.objectUrl} alt={name} />
-          </div>
-        </Dialog>
+        <div className="image-actual-size-boundary" {...keepCancelInside}>
+          <Dialog
+            title={basename(name)}
+            subtitle={info}
+            onClose={() => setShowsActualSize(false)}
+            closeLabel={translate('common.close')}
+            className="image-actual-size-dialog"
+            // 見るだけのダイアログなので、背景のクリックでも閉じる。
+            closesOnBackdropClick
+          >
+            <div className="image-actual-size">
+              <img src={image.objectUrl} alt={name} />
+            </div>
+          </Dialog>
+        </div>
       )}
     </>
   )

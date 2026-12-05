@@ -15,6 +15,8 @@ const LISTING_OPERATIONS = [
 /**
  * 接続で止められている操作を、一覧の上に 1 回だけ書く帯。
  * 行やメニューは通常の接続と同じ見た目なので、書かないと、ファイルを開いて初めてできないと分かる。
+ * 英語は否定の文 (does not allow) にせず「Disabled …: A, B, and C」で受ける。否定の文では or で並べる
+ * ことになり、日本語の「A、B、Cが無効」と並べ方 (Intl.ListFormat の type) がそろわないため。
  */
 export function ConnectionRestrictionsNotice({ connectionId }: { connectionId: string }) {
   useLocale()
@@ -25,7 +27,7 @@ export function ConnectionRestrictionsNotice({ connectionId }: { connectionId: s
     .format(disabled.map(operation => operation.label()))
   return (
     <p className="notice connection-restrictions">
-      <span>{translate('previewDisabledNotice.operationDisabled', { value0: operations })}</span>
+      <span>{translate('connectionRestrictionsNotice.disabledOperations', { value0: operations })}</span>
       <ConnectionSettingsLink connectionId={connectionId} />
     </p>
   )

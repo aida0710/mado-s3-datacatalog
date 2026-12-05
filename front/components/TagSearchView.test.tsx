@@ -258,6 +258,27 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'x.txt', tagId: 't9' }))
   })
 
+  it('取り込みで作ったタグは、ページを読み直さなくてもチップに出る', async () => {
+    const createdTag = { id: 't9', name: '新タグ', color: '#123456' }
+    vi.spyOn(api, 'tags').mockResolvedValueOnce(tags).mockResolvedValue([...tags, createdTag])
+    vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+    vi.spyOn(api, 'createTag').mockResolvedValue(createdTag)
+    vi.spyOn(api, 'assignTag').mockResolvedValue(undefined)
+    stubStorage(['bkt'], ['s3://bkt/x.txt'])
+    renderView()
+    await screen.findByLabelText('タグ割り当てをインポート')
+    expect(screen.queryByRole('button', { name: '新タグ' })).not.toBeInTheDocument()
+
+    await pickFile({
+      mado: 'tag-assignments', version: 1,
+      tags: [{ name: '新タグ', color: '#123456' }],
+      assignments: [{ tag: '新タグ', target: 's3://bkt/x.txt' }],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '作成して取り込む' }))
+
+    expect(await screen.findByRole('button', { name: '新タグ' })).toBeInTheDocument()
+  })
+
   it('作成しないを選ぶとそのタグの割り当ては入らない', async () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])

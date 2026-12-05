@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@mado/design-system/http'
@@ -8,6 +9,7 @@ import { AUTH_FIXTURE } from '../lib/auth-fixture'
 import { ConnectionContext } from '../lib/connectionContext'
 import { connectionFixture } from '../tests/connectionFixture'
 import StorageIndex from './StorageIndex'
+import { STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -50,6 +52,25 @@ describe('StorageIndex - バケットの一覧を取れないとき', () => {
     mountWithBucketsFailure(ACCESS_DENIED, { canManageConnections: false })
     expect(await screen.findByText(ACCESS_DENIED.message)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '接続設定を開く' })).toBeNull()
+  })
+
+  it('キーが通らないと、README の検索・S3 パス・容量とタグ検索のリンクを出さず、エラーだけにする', async () => {
+    mountWithBucketsFailure(ACCESS_DENIED)
+    await screen.findByText(ACCESS_DENIED.message)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'バケット容量メトリクスを見る' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'タグ検索' })).toBeNull()
+  })
+
+  it('S3 に届かないなど送り直せば直りうる失敗では、再試行で取り直す', async () => {
+    mountWithBucketsFailure(new ApiError({ status: 500, code: 'internal', message: 'internal error' }))
+    expect(await screen.findByText('internal error')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    vi.mocked(api.buckets).mockResolvedValue({ buckets: [{ name: 'example-bucket', creationDate: null }], cache: STORAGE_CACHE_FIXTURE })
+    await userEvent.click(screen.getByRole('button', { name: '再試行' }))
+    expect(await screen.findByRole('link', { name: 'example-bucket' })).toBeInTheDocument()
+    expect(screen.queryByText('internal error')).toBeNull()
   })
 
   it('S3 が止まっているだけなら、接続設定へは案内しない', async () => {

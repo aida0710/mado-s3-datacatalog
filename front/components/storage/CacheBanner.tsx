@@ -30,7 +30,8 @@ interface Props {
   /** 再読み込みを押したとき。キャッシュを破棄してサーバーごと取り直す。 */
   onRefresh: () => void
   /** 狭い見出しの中に収める形。帯を敷かず、文言を落として時刻だけにする。
-   *  README / バケット一覧 / tar プレビューで使う。 */
+   *  README / バケット一覧 / tar プレビューで使う。時刻は日付を省かず、同じ画面の一覧の帯と同じ形で出す
+   *  (「10:13(今)」と「2026-12-05 10:10(3分前)」が並ぶと、同じ日か読み替えることになる)。 */
   compact?: boolean
   /** 右端に差し込む内容。一覧では配下の集計の要約が入る。
    *  CacheBanner 自体は走査を知らない (差し込む側の責務)。 */
@@ -44,7 +45,7 @@ export function CacheBanner({ fetchedAt, revalidating, onRefresh, compact, trail
   const age = fetchedAt ? cacheAgeLevel(fetchedAt, now) : null
   const timestamp = fetchedAt && age && (
     <time dateTime={fetchedAt.toISOString()} className="cache-banner-at" data-age={age.level} title={age.label}>
-      {fmtCacheAge(fetchedAt, now, { compact })}
+      {fmtCacheAge(fetchedAt, now)}
     </time>
   )
 

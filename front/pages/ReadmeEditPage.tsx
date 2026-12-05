@@ -7,8 +7,8 @@
 //
 // 保存後は元の StorageBucket ページに戻る。
 
-import { useRef } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useRef, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ErrorNotice, LoadingMessage, useQuery } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import { fmtDateTime } from '../lib/format'
@@ -83,59 +83,42 @@ export default function ReadmeEditPage({ connectionId }: Props) {
     })),
   ]
   const title = translate('common.editReadme')
+  // README のあるディレクトリの一覧。保存・取り消しのあとと、編集を始められないときに戻る先。
+  const directoryHref = bucketHref + encPath(prefix)
+  // 編集を始められないときの画面。理由だけだと戻る手段がパンくずしか無いので、一覧へ戻るボタンを添える。
+  const blocked = (reason: ReactNode) => (
+    <EditorBlockedPage title={title} crumbs={crumbs} directoryHref={directoryHref}>{reason}</EditorBlockedPage>
+  )
 
   // 導線は ReadmeView 側で隠しているが、URL を直に開かれた場合の受け皿。
   // 実際の遮断は API 側 (PUT が 403) が担う。
-  if (!canWriteReadme) {
-    return (
-      <>
-        <EditorPageHeader title={title} crumbs={crumbs} />
-        <PermissionRequiredNotice permission="readmes:write" />
-      </>
-    )
-  }
+  if (!canWriteReadme) return blocked(<PermissionRequiredNotice permission="readmes:write" />)
   if (!caps.readmeWrite) {
-    return (
-      <>
-        <EditorPageHeader title={title} crumbs={crumbs} />
-        <p className="state-message">{translate('readmeEditPage.readmeEditingIsDisabledForThisConnection')}</p>
-      </>
-    )
+    return blocked(<p className="state-message">{translate('readmeEditPage.readmeEditingIsDisabledForThisConnection')}</p>)
   }
   if (readme.error) {
-    return (
-      <>
-        <EditorPageHeader title={title} crumbs={crumbs} />
-        <ErrorNotice
-          message={loadFailedMessage({ subject: 'README', error: readme.error })}
-          retry={canRetryReadmeLoad(readme.error) ? readme.reload : undefined}
-          retryLabel={translate('common.retry')}
-          detail={translate('common.editingIsDisabledUntilTheContentLoadsTo')}
-        />
-      </>
+    return blocked(
+      <ErrorNotice
+        message={loadFailedMessage({ subject: 'README', error: readme.error })}
+        retry={canRetryReadmeLoad(readme.error) ? readme.reload : undefined}
+        retryLabel={translate('common.retry')}
+        detail={translate('common.editingIsDisabledUntilTheContentLoadsTo')}
+      />,
     )
   }
   // 読み込むバージョンが別の場所の README のものなら、ここで編集を始めない (取り違えて上書きしないため)。
   const versionIsForAnotherReadme = version.value !== undefined
     && (version.value.bucket !== bucket || version.value.prefix !== prefix)
   if (!versionIdIsValid || versionIsForAnotherReadme) {
-    return (
-      <>
-        <EditorPageHeader title={title} crumbs={crumbs} />
-        <p className="notice error" role="alert">{translate('readmeEditPage.theVersionIsNotForThisReadme')}</p>
-      </>
-    )
+    return blocked(<p className="notice error" role="alert">{translate('readmeEditPage.theVersionIsNotForThisReadme')}</p>)
   }
   if (version.error) {
-    return (
-      <>
-        <EditorPageHeader title={title} crumbs={crumbs} />
-        <ErrorNotice
-          message={loadFailedMessage({ subject: translate('readmeEditPage.theVersion'), error: version.error })}
-          retry={canRetryReadmeLoad(version.error) ? version.reload : undefined}
-          retryLabel={translate('common.retry')}
-        />
-      </>
+    return blocked(
+      <ErrorNotice
+        message={loadFailedMessage({ subject: translate('readmeEditPage.theVersion'), error: version.error })}
+        retry={canRetryReadmeLoad(version.error) ? version.reload : undefined}
+        retryLabel={translate('common.retry')}
+      />,
     )
   }
   const data = readme.value
@@ -158,10 +141,7 @@ export default function ReadmeEditPage({ connectionId }: Props) {
     editor.insertAtCursor(linkInsertionText(link, editor.isCursorAtLineStart()))
   }
 
-  const goBack = () => {
-    const back = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/${encPath(prefix)}`
-    navigate(back)
-  }
+  const goBack = () => navigate(directoryHref)
 
   return (
     <EditorShell
@@ -196,5 +176,24 @@ export default function ReadmeEditPage({ connectionId }: Props) {
         />
       )}
     </EditorShell>
+  )
+}
+
+/** 編集を始められないときの画面。見出しと理由に、README のあるディレクトリの一覧へ戻るボタンを添える。 */
+function EditorBlockedPage({ title, crumbs, directoryHref, children }: {
+  title: string
+  crumbs: Crumb[]
+  directoryHref: string
+  children: ReactNode
+}) {
+  useLocale()
+  return (
+    <>
+      <EditorPageHeader title={title} crumbs={crumbs} />
+      {children}
+      <p>
+        <Link className="button" to={directoryHref}>{translate('readmeEditPage.backToList')}</Link>
+      </p>
+    </>
   )
 }

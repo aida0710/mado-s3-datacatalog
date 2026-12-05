@@ -45,8 +45,8 @@ describe('バケット一覧のキーボード操作', () => {
     expect(rowOf('bucket-b')).toHaveAttribute('tabindex', '-1')
     expect(within(rowOf('bucket-a')).getByRole('checkbox')).toHaveAttribute('tabindex', '0')
     expect(within(rowOf('bucket-b')).getByRole('checkbox')).toHaveAttribute('tabindex', '-1')
-    expect(screen.getByRole('button', { name: 'bucket-aのアクション' })).toHaveAttribute('tabindex', '0')
-    expect(screen.getByRole('button', { name: 'bucket-bのアクション' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('button', { name: 'bucket-aの操作' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: 'bucket-bの操作' })).toHaveAttribute('tabindex', '-1')
     expect(screen.getByRole('link', { name: 'bucket-a' })).toHaveAttribute('tabindex', '-1')
   })
 

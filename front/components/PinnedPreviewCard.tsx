@@ -4,10 +4,11 @@ import { classify, classifyEntry } from '../lib/api/mime'
 import { basename, fullEntryLabel } from '../lib/format'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { useSniffedText } from '../lib/useSniffedText'
+import type { Capabilities } from '../lib/api/types'
 import { usePinnedPreviews, type PinnedItem } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { previewItemTitle, type PreviewItemContext } from '../lib/previewItemContext'
-import { useCapabilities } from '../lib/useCapabilities'
+import { useLoadedCapabilities } from '../lib/useCapabilities'
 import { CopyablePath } from './CopyablePath'
 import { ImageView } from './ImageView'
 import { PreviewImage } from './PreviewImage'
@@ -39,12 +40,11 @@ function PinnedTextBody({ name, url }: { name: string; url: string }) {
   )
 }
 
-function PinnedPreviewBody({ item }: { item: PinnedItem }) {
+function PinnedPreviewBody({ item, capabilities }: { item: PinnedItem; capabilities: Capabilities }) {
   useLocale()
   const { connectionId, bucket, key, entryPath } = item
   // ドロワーと同じ判定で出し分ける。本文を取れなくても見せられるものがあるのは、解析だけが
   // 許された音声で、PreviewAudio が波形と情報を出して再生の場所に理由を書く。
-  const capabilities = useCapabilities(connectionId)
   const access = previewAccess(item, capabilities)
   if (!hasViewablePreview(access)) return <PreviewDisabledNotice capability={access.contentCapability} />
   if (!access.content) {
@@ -90,7 +90,9 @@ export function PinnedPreviewCard({ item, context }: { item: PinnedItem; context
   const { removePin } = usePinnedPreviews()
   const { connectionId, bucket, key, entryPath } = item
   // ピンカードは <Routes> の外 (BottomDock) に居るので connectionId を明示して引く。
-  const caps = useCapabilities(connectionId)
+  // 許可を読み終えるまでは中身を取りに行かない。全許可として取りに行くと、許されていない接続では
+  // 403 になり、エラーが一瞬出てから理由の文に替わる。
+  const caps = useLoadedCapabilities(connectionId)
   const fullPath = fullEntryLabel({ bucket, key, entryPath })
   const filename = basename(entryPath ?? key)
   const downloadUrl = entryPath != null
@@ -102,7 +104,7 @@ export function PinnedPreviewCard({ item, context }: { item: PinnedItem; context
       <header className="pinned-card-header">
         <CopyablePath text={filename} fullPath={fullPath} title={previewItemTitle(context, fullPath)} />
         {/* tar エントリのダウンロードは archive 権限側 (中身の取り出し) が担当する。 */}
-        {(entryPath != null ? caps.archive : caps.download) && (
+        {caps && (entryPath != null ? caps.archive : caps.download) && (
           <a
             className="icon-button"
             href={downloadUrl}
@@ -125,7 +127,7 @@ export function PinnedPreviewCard({ item, context }: { item: PinnedItem; context
       </header>
       <PreviewItemContextLine context={context} />
       <div className="pinned-card-body">
-        <PinnedPreviewBody item={item} />
+        {caps ? <PinnedPreviewBody item={item} capabilities={caps} /> : <p className="muted">{translate('common.loading')}</p>}
       </div>
     </div>
   )

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@mado/design-system/http'
+import { Dialog } from '@mado/design-system/react'
 import { ImageView } from './ImageView'
 
 vi.mock('../lib/api/http', () => ({
@@ -54,6 +55,23 @@ describe('ImageView', () => {
     expect(within(dialog).getByRole('heading', { name: 'large.png' })).toBeInTheDocument()
     expect(within(dialog).getByText('3840×2160 · 2.0 KiB')).toBeInTheDocument()
     expect(within(dialog).getByRole('img', { name: 'samples/large.png' })).toHaveAttribute('src', OBJECT_URL)
+  })
+
+  it('ダイアログの中で開いた原寸を Esc で閉じても、囲むダイアログは閉じない', async () => {
+    respondWithImage(2048)
+    const closeOuter = vi.fn()
+    render(
+      <Dialog title="./sample.png" onClose={closeOuter} closeLabel="閉じる">
+        <ImageView src="/image" name="./sample.png" />
+      </Dialog>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'sample.pngを原寸で見る' }))
+    const actualSize = screen.getByRole('heading', { name: 'sample.png' }).closest('dialog')
+    if (!actualSize) throw new Error('原寸のダイアログが無い')
+    // Esc はブラウザが一番上のダイアログにだけ cancel を送る (泡立たない)。
+    fireEvent(actualSize, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('heading', { name: 'sample.png' })).toBeNull()
+    expect(closeOuter).not.toHaveBeenCalled()
   })
 
   it('取得に失敗したら API の文を出し、無い画像には操作を出さない', async () => {

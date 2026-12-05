@@ -47,6 +47,16 @@ describe('previewItemContexts', () => {
     ])).toEqual(['Research storage / example-bucket / shards/a.tar › audio'])
   })
 
+  it('tar のエントリ名の先頭の「./」は、場所に出さない', () => {
+    expect(contextTexts([
+      item({ connectionId: 'research', bucket: 'example-bucket', key: 'shards/a.tar', entryPath: './u1.wav' }),
+      item({ connectionId: 'research', bucket: 'example-bucket', key: 'shards/b.tar', entryPath: './audio/u2.wav' }),
+    ])).toEqual([
+      'Research storage / example-bucket / shards/a.tar',
+      'Research storage / example-bucket / shards/b.tar › audio',
+    ])
+  })
+
   it('接続名を読めていない間とバケット直下では、その部分を出さない', () => {
     const target = item({ connectionId: 'unknown', bucket: 'example-bucket', key: 'top.wav' })
     expect(contextTexts([target])).toEqual(['example-bucket'])

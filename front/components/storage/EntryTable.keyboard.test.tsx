@@ -62,7 +62,7 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
     setup({ dirs: ['audio/'], files: ['a.txt', 'b.txt'] })
     const tabbable = [...document.querySelectorAll<HTMLElement>('table a, table button, table [tabindex]')]
       .filter(element => element.tabIndex >= 0)
-    expect(tabbable).toEqual([rowOf('audio/'), screen.getByRole('button', { name: 'audio/のアクション' })])
+    expect(tabbable).toEqual([rowOf('audio/'), screen.getByRole('button', { name: 'audio/の操作' })])
   })
 
   it('↓ ↑ Home End で行を移り、端では止まる', () => {
@@ -88,8 +88,8 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
     fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowDown' })
     expect(rowOf('b.txt')).toHaveAttribute('tabindex', '0')
     expect(rowOf('a.txt')).toHaveAttribute('tabindex', '-1')
-    expect(screen.getByRole('button', { name: 'b.txtのアクション' })).toHaveAttribute('tabindex', '0')
-    expect(screen.getByRole('button', { name: 'a.txtのアクション' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('button', { name: 'b.txtの操作' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: 'a.txtの操作' })).toHaveAttribute('tabindex', '-1')
   })
 
   it('プレビューを開いた行が、Tab で入る行になる', () => {
@@ -109,8 +109,8 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
   it('行のメニューのボタンの名前には、どのエントリの操作かが入る', () => {
     setViewportStacked(false)
     setup({ dirs: ['audio/'], files: ['config.yaml'] })
-    expect(screen.getByRole('button', { name: 'audio/のアクション' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'config.yamlのアクション' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'audio/の操作' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'config.yamlの操作' })).toBeInTheDocument()
   })
 })
 

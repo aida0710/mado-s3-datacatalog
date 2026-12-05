@@ -78,10 +78,10 @@ describe('更新ボタン', () => {
 })
 
 describe('compact', () => {
-  it('文言を落として時刻だけにする (狭いヘッダ行用)', () => {
+  it('文言を落として時刻だけにし、時刻は一覧の帯と同じく日付から出す (狭いヘッダ行用)', () => {
     render(<CacheBanner fetchedAt={AT} revalidating={false} onRefresh={noop} compact />)
     expect(screen.queryByText(/に取得した情報です/)).toBeNull()
-    expect(screen.getByText(/^\d{2}-\d{2} \d{2}:\d{2}\(|^\d{2}:\d{2}\(/)).toBeInTheDocument()
+    expect(screen.getByText(/^2026-08-17 22:13\(/)).toBeInTheDocument()
   })
 
   it('compact でも再読み込みは同じ形で出る', () => {

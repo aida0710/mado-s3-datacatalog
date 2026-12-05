@@ -19,11 +19,14 @@ import { ConnectionContext } from './connectionContext'
 //    取りに行く (セッション内でメモ化するので実際の fetch は 1 回)。
 
 let connectionsPromise: Promise<Connection[]> | null = null
+// 読み終えた接続の一覧。2 枚目以降のピンのカードが、最初の描画から接続の許可を使えるように持つ。
+let loadedConnections: Connection[] | null = null
 
 function loadConnections(): Promise<Connection[]> {
   // async IIFE: api 層が同期 throw しても reject に変換して、呼び出し側の
   // .catch で拾えるようにする。失敗はメモしない (次のマウントで再試行する)。
   connectionsPromise ??= (async () => api.listConnections())()
+    .then(list => { loadedConnections = list; return list })
     .catch((e: unknown) => { connectionsPromise = null; throw e })
   return connectionsPromise
 }
@@ -31,17 +34,36 @@ function loadConnections(): Promise<Connection[]> {
 /** 接続の作成 / 更新 / 削除の後に呼ぶ。次回の参照で読み直す。 */
 export function invalidateCapabilitiesCache(): void {
   connectionsPromise = null
+  loadedConnections = null
 }
 
-export function useCapabilities(connectionId?: string): Capabilities {
+// 一覧に無い接続 (消した接続など) は全許可として扱い、止めるのは API の 403・404 に任せる。
+function capabilitiesIn(list: Connection[], connectionId: string): Capabilities {
+  return list.find(c => c.id === connectionId)?.capabilities ?? ALL_CAPABILITIES_ON
+}
+
+interface FetchedCapabilities {
+  connectionId: string
+  capabilities: Capabilities
+}
+
+/**
+ * 接続の許可。ConnectionContext に無い接続は、接続の一覧を読み終えるまで null を返す。
+ * 読み終える前に全許可として中身を取りに行くと、許されていない操作が 403 になり、エラーの表示が
+ * 一瞬出てから理由の文に替わるので、ピンのカードはこれで待つ。一覧を読めなかったときは全許可を返す。
+ */
+export function useLoadedCapabilities(connectionId?: string): Capabilities | null {
   const ctx = use(ConnectionContext)
   const fromContext = ctx && (connectionId === undefined || ctx.id === connectionId)
     ? ctx.capabilities
     : null
 
   const [fetched, dispatch] = useReducer(
-    (_: Capabilities | null, next: Capabilities | null) => next,
+    (_: FetchedCapabilities | null, next: FetchedCapabilities) => next,
     null,
+    () => connectionId !== undefined && loadedConnections
+      ? { connectionId, capabilities: capabilitiesIn(loadedConnections, connectionId) }
+      : null,
   )
 
   useEffect(() => {
@@ -49,13 +71,21 @@ export function useCapabilities(connectionId?: string): Capabilities {
     let cancelled = false
     loadConnections()
       .then(list => {
-        const found = list.find(c => c.id === connectionId)
-        if (!cancelled && found) dispatch(found.capabilities)
+        if (!cancelled) dispatch({ connectionId, capabilities: capabilitiesIn(list, connectionId) })
       })
-      // 失敗時は全許可のまま。API 側が 403 で止めるので実害はない。
-      .catch(() => { /* 何もしない */ })
+      // 読めなければ全許可にする。API 側が 403 で止めるので実害はない。
+      .catch(() => {
+        if (!cancelled) dispatch({ connectionId, capabilities: ALL_CAPABILITIES_ON })
+      })
     return () => { cancelled = true }
   }, [connectionId, fromContext])
 
-  return fromContext ?? fetched ?? ALL_CAPABILITIES_ON
+  if (fromContext) return fromContext
+  if (connectionId === undefined) return ALL_CAPABILITIES_ON
+  return fetched?.connectionId === connectionId ? fetched.capabilities : null
+}
+
+/** 接続の許可。読み終える前は全許可 (表示上のゲートなので、押しても API が 403 で止める)。 */
+export function useCapabilities(connectionId?: string): Capabilities {
+  return useLoadedCapabilities(connectionId) ?? ALL_CAPABILITIES_ON
 }

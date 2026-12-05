@@ -50,7 +50,7 @@ function rowOf(name: string): HTMLElement {
 }
 
 function menuLabels(entryName: string): string[] {
-  fireEvent.click(screen.getByRole('button', { name: `${entryName}のアクション` }))
+  fireEvent.click(screen.getByRole('button', { name: `${entryName}の操作` }))
   return screen.getAllByRole('menuitem').map(item => item.firstChild?.textContent ?? '')
 }
 
@@ -78,8 +78,13 @@ describe('EntryTable プレビューが無効な接続', () => {
 })
 
 describe('EntryTable 行のメニュー', () => {
-  it('tar アーカイブにはピン留めを出さない (ドロワーと同じく、中のエントリを留める)', () => {
+  it('tar アーカイブにもピン留めを出す (カードに中身の一覧が出る)', () => {
     setup({ files: ['dataset-00001.tar'] })
+    expect(menuLabels('dataset-00001.tar')).toContain('ピン留め')
+  })
+
+  it('アーカイブを開けない接続では、tar にピン留めを出さない', () => {
+    setup({ capabilities: { archive: false }, files: ['dataset-00001.tar'] })
     expect(menuLabels('dataset-00001.tar')).not.toContain('ピン留め')
   })
 
