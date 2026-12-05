@@ -120,9 +120,10 @@ tr.selected .storage-meter {
   max-width: 300px;
   gap: 8px;
 }
+/* 「Connection」の見出し。値 (接続名) との違いは色で付け、文字は 12px を下回らせない。 */
 .connection-switcher-label {
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .connection-switcher-name {
   min-width: 0;
@@ -145,7 +146,7 @@ tr.selected .storage-meter {
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .connection-switcher-list {
   flex: 1 1 auto;
@@ -1187,10 +1188,11 @@ tr.est-detail:hover > td {
   padding: 14px 16px;
   background: var(--surface);
 }
+/* 欄名は値との違いを色で付け、文字は説明文と同じ大きさにする。11px では 1440 の画面でも読みにくい。 */
 .capacity-summary dt,
 .capacity-metrics dt {
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .capacity-summary dd {
   margin: 4px 0 0;
