@@ -140,6 +140,17 @@ describe('GET /storage/:connectionId/preview/text', () => {
     expect(res.status).toBe(502)
     expect(await res.json()).toEqual({ error: 'storage service error', code: 'storage_unavailable' })
   })
+
+  // 500 の internal_error だと、mado の不具合に見える。
+  it('ストレージにつながらなければ、500 ではなく storage_unavailable で 502 にし、理由を書く', async () => {
+    storageMock.on(GetObjectCommand).rejects(
+      Object.assign(new Error('connect ECONNREFUSED 192.0.2.10:9000'), { code: 'ECONNREFUSED', $metadata: { attempts: 1, totalRetryDelay: 0 } }),
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await app.request(`/storage/${TEST_CONN_ID}/preview/text?bucket=b&key=a.txt`)
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ error: 'could not connect to the endpoint (ECONNREFUSED)', code: 'storage_unavailable' })
+  })
 })
 
 describe('GET /storage/:connectionId/preview/raw', () => {

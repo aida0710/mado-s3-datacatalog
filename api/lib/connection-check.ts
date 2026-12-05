@@ -3,6 +3,7 @@ import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { Agent as HttpAgent } from 'node:http'
 import { Agent as HttpsAgent } from 'node:https'
 import { lookupAllowedAddress } from './endpoint-policy.js'
+import { describeTransportFailure } from './storageError.js'
 import type { ConnectionCheckResult } from '../shared/schemas/connection-check.js'
 import { S3_CONNECT_TIMEOUT_MS, S3_SOCKET_TIMEOUT_MS } from '../storage.js'
 
@@ -20,7 +21,6 @@ export interface ConnectionCheckTarget {
 
 interface CheckErrorLike {
   name?: string
-  code?: unknown
   message?: string
   $metadata?: { httpStatusCode?: number }
 }
@@ -43,22 +43,8 @@ export function describeCheckFailure(error: unknown): Extract<ConnectionCheckRes
   if (status !== undefined) {
     return { ok: false, reason: 'storage_error', message: `the storage returned HTTP ${status}${errorName} to ListBuckets` }
   }
-  if (failure.code === 'EADDRNOTALLOWED') {
-    return {
-      ok: false,
-      reason: 'blocked_endpoint',
-      message: 'the endpoint host resolves only to addresses that connections are not allowed to use',
-    }
-  }
-  if (failure.code === 'ENOTFOUND' || failure.code === 'EAI_AGAIN') {
-    return { ok: false, reason: 'unreachable', message: `could not resolve the endpoint host (${failure.code})` }
-  }
-  if (typeof failure.code === 'string') {
-    return { ok: false, reason: 'unreachable', message: `could not connect to the endpoint (${failure.code})` }
-  }
-  if (failure.name === 'TimeoutError') {
-    return { ok: false, reason: 'unreachable', message: 'the endpoint did not respond in time' }
-  }
+  const transport = describeTransportFailure(error)
+  if (transport) return { ok: false, ...transport }
   // S3 ではない HTTP サーバー (Web の画面など) を指すと、応答を XML として読めずに失敗する。
   if (failure.message?.includes('Deserialization') || failure.message?.includes('Expected closing tag')) {
     return { ok: false, reason: 'storage_error', message: 'the endpoint did not answer like an S3 server; check the endpoint URL' }

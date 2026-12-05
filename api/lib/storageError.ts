@@ -6,9 +6,17 @@ import type { ApiErrorCode } from '../shared/api-error-codes.js'
 
 interface SdkErrorLike {
   name?: string
+  /** Node のエラーコード (ECONNREFUSED など)。HTTP の応答が届く前に失敗したときに付く。 */
+  code?: unknown
   message?: string
   $metadata?: { httpStatusCode?: number; requestId?: string }
   $response?: unknown
+}
+
+/** HTTP の応答が届く前の失敗。blocked_endpoint は、名前を解決したアドレスがどれも接続に使えないもの。 */
+export interface TransportFailure {
+  reason: 'blocked_endpoint' | 'unreachable'
+  message: string
 }
 
 export interface ExplainedError {
@@ -42,6 +50,26 @@ const INVALID_INPUT_MESSAGES = new Map([
 const OTHER_ACCESS_DENIED_MESSAGE =
   "the storage refused this request (HTTP 403); check this connection's access key in the connection settings and the key's permissions on the storage"
 
+/**
+ * 名前を解決できない・つながらない・時間内に応答が無いなど、HTTP の応答が届く前の失敗の理由。応答が届いた失敗なら null。
+ * 接続の確認 (connection-check.ts) と、一覧・走査・計測の失敗 (explainStorageError) で同じ文にする。
+ * 生の message は接続先のアドレスを含むので返さず、Node のエラーコードだけを添える。
+ */
+export function describeTransportFailure(error: unknown): TransportFailure | null {
+  const failure = error as SdkErrorLike
+  if (failure.$metadata?.httpStatusCode != null) return null
+  if (failure.code === 'EADDRNOTALLOWED') {
+    return { reason: 'blocked_endpoint', message: 'the endpoint host resolves only to addresses that connections are not allowed to use' }
+  }
+  if (failure.code === 'ENOTFOUND' || failure.code === 'EAI_AGAIN') {
+    return { reason: 'unreachable', message: `could not resolve the endpoint host (${failure.code})` }
+  }
+  // 応答を待つ間に切れた (ECONNRESET) ときは、SDK が name を TimeoutError にしてコードも付けるので、コードを先に見る。
+  if (typeof failure.code === 'string') return { reason: 'unreachable', message: `could not connect to the endpoint (${failure.code})` }
+  if (failure.name === 'TimeoutError') return { reason: 'unreachable', message: 'the endpoint did not respond in time' }
+  return null
+}
+
 // 我々が返す status。upstream の失敗は 502 に寄せる (404 だけは素通し) —
 // クライアントから見て「mado の不具合」と「ストレージ側の応答」を
 // 取り違えないようにするため。403 も 502 にする: 403 で返すと mado 自身が断ったように読める。
@@ -56,6 +84,12 @@ export function explainStorageError(e: unknown): ExplainedError | null {
   if (e instanceof BlockedEndpointError) return { status: 409, code: 'blocked_endpoint', message: BLOCKED_ENDPOINT_MESSAGE }
   const err = e as SdkErrorLike
   const upstream = err.$metadata?.httpStatusCode
+  // SDK は応答が届く前の失敗にも $metadata (試行の回数) を付ける。$metadata で見分けるのは、
+  // DB への接続の失敗など、ストレージと関係の無い ECONNREFUSED を 502 にしないため。
+  const transport = err.$metadata != null && upstream == null ? describeTransportFailure(err) : null
+  if (transport?.reason === 'blocked_endpoint') return { status: 409, code: 'blocked_endpoint', message: BLOCKED_ENDPOINT_MESSAGE }
+  // 接続先に届かないのはストレージ側か経路の問題で、mado の不具合ではない。少し待てば直ることもある。
+  if (transport) return { status: 502, code: 'storage_unavailable', message: transport.message }
   // XML パースに失敗した場合、SDK はパーサの例外文をそのまま message に
   // 入れてくる ($metadata が付かないこともある)。それも S3 由来として扱う。
   const parseFailed =

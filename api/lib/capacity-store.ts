@@ -141,9 +141,6 @@ const PARTIAL_SCAN_MESSAGE = 'the scan stopped partway; the result covers only t
  * (lib/storageError.ts)。鍵が断られたときは、どの設定を直すかまで書く。
  */
 function publicError(error: unknown): string {
-  const name = typeof error === 'object' && error !== null && 'name' in error
-    ? String((error as { name?: unknown }).name) : ''
-  if (name === 'TimeoutError' || name === 'NetworkingError') return 'the connection to the storage timed out'
   return explainStorageError(error)?.message ?? 'capacity measurement failed'
 }
 

@@ -209,7 +209,9 @@ describe('createCapacityStore', () => {
     await store.recordError(CONNECTION_ID, 'archive', Object.assign(new Error('Access Denied'), {
       name: 'AccessDenied', $metadata: { httpStatusCode: 403 },
     }))
-    await store.recordError(CONNECTION_ID, 'data', Object.assign(new Error('socket timeout'), { name: 'TimeoutError' }))
+    await store.recordError(CONNECTION_ID, 'data', Object.assign(new Error('socket timeout'), {
+      name: 'TimeoutError', $metadata: { attempts: 1, totalRetryDelay: 0 },
+    }))
     await store.recordPartial(CONNECTION_ID, 'logs')
     const targets = await pools.ro.query<{ bucket: string; last_status: string; last_error: string }>(
       `SELECT bucket, last_status, last_error FROM storage_capacity_targets
@@ -219,7 +221,7 @@ describe('createCapacityStore', () => {
         bucket: 'archive', last_status: 'error',
         last_error: "the storage denied this request (AccessDenied); check that this connection's access key is allowed to access this bucket",
       },
-      { bucket: 'data', last_status: 'error', last_error: 'the connection to the storage timed out' },
+      { bucket: 'data', last_status: 'error', last_error: 'the endpoint did not respond in time' },
       {
         bucket: 'logs', last_status: 'partial',
         last_error: 'the scan stopped partway; the result covers only the objects counted before it stopped',
