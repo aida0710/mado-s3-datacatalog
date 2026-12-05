@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
 import {createPortal, flushSync} from 'react-dom'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
-import {Gauge, Tags} from 'lucide-react'
+import {Gauge, Pin, Tags} from 'lucide-react'
 import {ErrorNotice} from '@mado/design-system/react'
 import {api} from '../lib/api/client'
 import {ConnectionSwitcher} from '../components/ConnectionSwitcher'
@@ -154,14 +154,14 @@ export default function StorageIndex({connectionId}: Props) {
         setBucketTags(prev => ({ ...prev, [bucketName]: tagIds }))
     }, [])
 
-    // 使用中を切り替えると、行が別の表へ移ってチェックボックスが作り直され、フォーカスが
-    // body へ落ちる。チェックボックスにフォーカスがあったときは、移った先の同じバケットのものへ戻す。
-    // 失敗して元の表へ戻すときに、ほかへ移ったフォーカスを奪わないよう、チェックボックスにあったときだけにする。
+    // 使用中を切り替えると、行が別の表へ移ってピンのボタンが作り直され、フォーカスが
+    // body へ落ちる。ピンにフォーカスがあったときは、移った先の同じバケットのピンへ戻す。
+    // 失敗して元の表へ戻すときに、ほかへ移ったフォーカスを奪わないよう、ピンにあったときだけにする。
     const moveBucketBetweenSections = (nextFavorites: Set<string>, bucketName: string) => {
-        const checkboxId = inUseCheckboxId(bucketName)
-        const hadFocus = document.activeElement?.id === checkboxId
+        const toggleId = inUseToggleId(bucketName)
+        const hadFocus = document.activeElement?.id === toggleId
         flushSync(() => setLoadedFavorites(nextFavorites))
-        if (hadFocus) document.getElementById(checkboxId)?.focus()
+        if (hadFocus) document.getElementById(toggleId)?.focus()
     }
 
     const toggleFavorite = async (name: string) => {
@@ -188,7 +188,7 @@ export default function StorageIndex({connectionId}: Props) {
     }
     const hasBucketsInUse = favoriteRows.length > 0
     // 使用中を入れることも外すこともできない人には、上の表の見出しの下に、見るだけであることを書く。
-    // 灰色のチェックボックスだけでは、壊れているのか許されていないのかが分からない。
+    // 押せないピンだけでは、壊れているのか許されていないのかが分からない。
     const inUseViewOnly = !canAddToInUse && !canRemoveFromInUse
 
     // タグ検索は ?view=tags で表現する。固定セグメント
@@ -296,11 +296,11 @@ export default function StorageIndex({connectionId}: Props) {
             )}
 
             {/* 使用中が 0 件のときに「その他の」と書くと、何に対するその他か分からない。
-                そのときは「バケット」とし、チェックすると上にまとまることと、チェックが全員で共有されることを添える。 */}
+                そのときは「バケット」とし、ピン留めすると上にまとまることと、ピン留めが全員で共有されることを添える。 */}
             {otherRows.length > 0 && (
                 <BucketSection
                     title={translate(hasBucketsInUse ? 'storageIndex.otherBuckets' : 'storageIndex.buckets')}
-                    note={hasBucketsInUse ? undefined : translate('storageIndex.checkInUseToGroupBucketsAtTheTop')}
+                    note={hasBucketsInUse ? undefined : translate('storageIndex.pinnedBucketsAreGroupedAtTheTop')}
                     viewOnly={inUseViewOnly && !hasBucketsInUse}
                     buckets={otherRows}
                     renderRow={bucketRow(false)}
@@ -313,7 +313,7 @@ export default function StorageIndex({connectionId}: Props) {
 /**
  * バケットの表 1 つ分 (見出し + 共通の表)。使っているもの・その他で 2 つ並ぶ。
  * キーボードでは表ごとに 1 つの Tab の止まり先で、↑↓ Home End で行を移り、Enter でバケットを開く
- * (ディレクトリの一覧と同じ)。Tab で止まるのは今の行と、その行の使用中のチェックと「⋯」だけ。
+ * (ディレクトリの一覧と同じ)。Tab で止まるのは今の行と、その行の使用中のピンと「⋯」だけ。
  */
 function BucketSection({title, note, viewOnly = false, buckets, renderRow}: {
     title: string
@@ -337,7 +337,7 @@ function BucketSection({title, note, viewOnly = false, buckets, renderRow}: {
                 <table className="bucket-table">
                     <thead>
                     <tr>
-                        {/* 行を選ぶチェックに見えないよう、何のチェックかを見出しに出す。 */}
+                        {/* ピンが何を表すか (使用中) を見出しに出す。 */}
                         <th scope="col" className="bucket-col-use">{translate('storageIndex.inUse')}</th>
                         <th scope="col">{translate('common.bucket')}</th>
                         <th scope="col" className="bucket-col-date">{translate('storageIndex.createdAt')}</th>
@@ -353,21 +353,21 @@ function BucketSection({title, note, viewOnly = false, buckets, renderRow}: {
     )
 }
 
-/** 使用中のチェックボックスの id。表を移ったあとにフォーカスを戻す先を探すのにも使う。 */
-function inUseCheckboxId(bucketName: string): string {
+/** 使用中のピン (切り替えのボタン) の id。表を移ったあとにフォーカスを戻す先を探すのにも使う。 */
+function inUseToggleId(bucketName: string): string {
     return `use-${bucketName}`
 }
 
 // 行の中で、それ自身の操作を持つもの (とその列)。ここを押したときは行を開かない。
-// チェックボックスや操作のメニューを押し損ねたときにバケットへ入ってしまわないよう、列ごと外す。
-const ROW_CONTROLS = 'a, button, input, label, .bucket-col-use, .bucket-col-actions'
+// ピンや操作のメニューを押し損ねたときにバケットへ入ってしまわないよう、列ごと外す。
+const ROW_CONTROLS = 'a, button, .bucket-col-use, .bucket-col-actions'
 
 function BucketTableRow({
                             connectionId, bucket, inUse, onToggle, canToggleInUse, allTags, tagIds, onTagsChange,
                             tagsEnabled, canEditTagAssignments, active, onRowFocus, onNavigationKey,
                         }: RowNavigationProps & {
     connectionId: string; bucket: BucketRow; inUse: boolean; onToggle: () => void
-    /** 今の状態から使用中を切り替える権限があるか。無ければチェックボックスを無効にする。 */
+    /** 今の状態から使用中を切り替える権限があるか。無ければピンを無効にする。 */
     canToggleInUse: boolean
     allTags: Tag[]; tagIds: string[]; onTagsChange: (bucketName: string, tagIds: string[]) => void
     tagsEnabled: boolean
@@ -376,7 +376,7 @@ function BucketTableRow({
   useLocale()
     const navigate = useNavigate()
     const [pickerOpen, setPickerOpen] = useState(false)
-    const checkboxId = inUseCheckboxId(bucket.name)
+    const toggleId = inUseToggleId(bucket.name)
     const tags = tagsEnabled ? allTags.filter(t => tagIds.includes(t.id)) : []
     // バケット直下を指す URL。パンくず (prefix='') と同じ形に揃えるので
     // S3 URL は末尾スラッシュ付き `s3://<bucket>/` になる。
@@ -396,7 +396,7 @@ function BucketTableRow({
     // 行のどこを押してもバケットへ入れるようにする (名前の文字列だけが当たり判定だと
     // 狭くて押しづらい)。名前の列は <a> の当たり判定を列全体へ広げ (after:inset-0)、
     // 中クリックや「新しいタブで開く」が効く本物のリンクのまま保つ。ほかの列 (作成日)
-    // はここで拾う。チェックボックスと操作のメニューはそれぞれの操作のまま。
+    // はここで拾う。ピンと操作のメニューはそれぞれの操作のまま。
     const openFromRow = (event: MouseEvent<HTMLTableRowElement>) => {
         if ((event.target as Element).closest(ROW_CONTROLS)) return
         navigate(bucketHref)
@@ -418,21 +418,21 @@ function BucketTableRow({
                 onKeyDown={onKeyDown}
             >
                 <td className="bucket-col-use">
-                    <label
-                        className="bucket-use"
-                        htmlFor={checkboxId}
+                    {/* 押した状態は aria-pressed で伝えるので、名前は状態で変えない (変えると「外す、押されている」と二重に読まれる)。
+                        押すと表を移ることは title で見せる。 */}
+                    <button
+                        id={toggleId}
+                        type="button"
+                        className="icon-button bucket-mark"
+                        aria-pressed={inUse}
+                        aria-label={translate('storageIndex.pinBucket', {value0: bucket.name})}
                         title={inUseTitle}
+                        tabIndex={tabIndex}
+                        disabled={!canToggleInUse}
+                        onClick={onToggle}
                     >
-                        <input
-                            id={checkboxId}
-                            type="checkbox"
-                            tabIndex={tabIndex}
-                            disabled={!canToggleInUse}
-                            checked={inUse}
-                            onChange={onToggle}
-                            aria-label={translate(inUse ? 'storageIndex.removeBucketFromBucketsInUse' : 'storageIndex.addBucketToBucketsInUse', { value0: bucket.name })}
-                        />
-                    </label>
+                        <Pin size={17} fill={inUse ? 'currentColor' : 'none'} aria-hidden="true"/>
+                    </button>
                 </td>
                 <td className="bucket-col-name">
                     <div className="bucket-name">

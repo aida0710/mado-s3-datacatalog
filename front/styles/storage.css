@@ -1039,12 +1039,12 @@ tr.est-detail:hover > td {
 .bucket-table {
   table-layout: fixed;
 }
-/* 幅は見出しの「使用中」「In use」が 1 行に収まる分。900px 未満の押しやすい大きさのチェックボックスも入る。 */
+/* 幅は見出しの「使用中」「In use」が 1 行に収まる分。900px 未満の押しやすい大きさのピンのボタンも入る。 */
 .bucket-table .bucket-col-use {
   width: 64px;
   padding: 4px 4px 4px 10px;
 }
-/* 見出しはほかの列の見出しと同じ高さに文字を置く (行のチェックボックスの詰めた余白を使わない)。 */
+/* 見出しはほかの列の見出しと同じ高さに文字を置く (行のピンの詰めた余白を使わない)。 */
 .bucket-table th.bucket-col-use {
   padding-block: 10px;
 }
@@ -1076,13 +1076,12 @@ tr.est-detail:hover > td {
 .bucket-row:focus-visible > td:last-child {
   box-shadow: inset -2px 0 var(--accent), var(--bucket-row-focus-edges);
 }
-.bucket-use {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  cursor: pointer;
+.bucket-mark {
+  color: var(--muted);
+}
+/* ピン留めしたバケットは塗ったピン (StorageIndex が fill を切り替える) をアクセントの色で出す。 */
+.bucket-mark[aria-pressed='true'] {
+  color: var(--accent);
 }
 .bucket-name {
   display: flex;
@@ -1506,8 +1505,7 @@ tr.capacity-trend-row:hover > td {
 /* 900px 未満はタッチ前提: 押す物は --tap-target 以上。 */
 @media (width < 900px) {
   .cache-banner-refresh,
-  .storage-pager-nav .icon-button,
-  .bucket-use {
+  .storage-pager-nav .icon-button {
     width: var(--tap-target);
     height: var(--tap-target);
   }
