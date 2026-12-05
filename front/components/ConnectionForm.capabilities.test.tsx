@@ -26,7 +26,7 @@ async function fillRequiredFields() {
   vi.spyOn(api, 'checkConnection').mockResolvedValue({ ok: true, bucketCount: 1 })
   await userEvent.type(screen.getByRole('textbox', { name: '名前' }), 'new')
   await userEvent.type(screen.getByRole('textbox', { name: 'エンドポイント' }), 'https://s3.example.com')
-  await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキー ID' }), 'AKIAEXAMPLE12345')
+  await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキーID' }), 'AKIAEXAMPLE12345')
   await userEvent.type(screen.getByLabelText(/^シークレットアクセスキー/), 'secret-value')
 }
 
@@ -71,7 +71,7 @@ describe('ConnectionForm の権限トグル', () => {
     await userEvent.click(list)
     await userEvent.click(list)
     expect(screen.getByRole('checkbox', { name: 'ファイルのダウンロード' })).not.toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'ファイルのプレビュー (テキスト / 画像 / 音声 / 動画)' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'ファイルのプレビュー（テキスト / 画像 / 音声 / 動画）' })).toBeChecked()
   })
 
   it('編集では変えたトグルだけを差分で送る', async () => {
@@ -89,10 +89,10 @@ describe('ConnectionForm の権限トグル', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     render(<ConnectionForm mode={{ kind: 'edit', current: connection, onSubmit }} onClose={() => {}} />)
 
-    const write = screen.getByRole('checkbox', { name: 'README の編集' })
+    const write = screen.getByRole('checkbox', { name: 'READMEの編集' })
     expect(write).not.toBeDisabled()
 
-    await userEvent.click(screen.getByRole('checkbox', { name: 'README の読み込み' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'READMEの読み込み' }))
     expect(write).toBeDisabled()
     expect(write).not.toBeChecked()
 
@@ -115,7 +115,7 @@ describe('ConnectionForm の権限トグル', () => {
       />,
     )
     expect(screen.getByRole('checkbox', { name: 'ファイルのダウンロード' })).not.toBeChecked()
-    expect(screen.getByRole('checkbox', { name: '圧縮ファイル (tar / tar.gz / tar.xz) を開く' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '圧縮ファイル（tar / tar.gz / tar.xz）を開く' })).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'バケット / オブジェクトの一覧' })).toBeChecked()
   })
 

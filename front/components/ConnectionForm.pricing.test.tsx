@@ -56,7 +56,7 @@ describe('ConnectionForm の見積もり設定', () => {
     render(<ConnectionForm mode={{ kind: 'create', onSubmit }} onClose={() => {}} />)
     await userEvent.type(screen.getByRole('textbox', { name: '名前' }), 'archive')
     await userEvent.type(screen.getByRole('textbox', { name: 'エンドポイント' }), 'https://s3.ap-northeast-1.amazonaws.com')
-    await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキー ID' }), 'AKIAEXAMPLE12345')
+    await userEvent.type(screen.getByRole('textbox', { name: 'アクセスキーID' }), 'AKIAEXAMPLE12345')
     await userEvent.type(screen.getByLabelText(/^シークレットアクセスキー/), 'secret-value')
 
     expect(screen.getByLabelText('プロバイダ')).toHaveValue('')
@@ -116,12 +116,12 @@ describe('ConnectionForm の見積もり設定', () => {
     expect(screen.getByText(/費用のかからない接続として計算します。/)).toBeInTheDocument()
   })
 
-  it('カタログに単価が無ければ「0 だが無料ではない」と伝える', () => {
+  it('カタログに単価が無ければ「0だが無料ではない」と伝える', () => {
     renderEdit({
       ...awsConn,
       pricing: { ...awsConn.pricing, ratesResolved: false, region: 'moon-base-1' },
     })
-    expect(screen.getByText(/moon-base-1 の単価が料金カタログにありません/)).toBeInTheDocument()
+    expect(screen.getByText(/moon-base-1の単価が料金カタログにありません/)).toBeInTheDocument()
     expect(screen.getByText(/無料という意味ではありません/)).toBeInTheDocument()
   })
 

@@ -39,10 +39,10 @@ describe('TagsSettings', () => {
     const row = (await screen.findByText('重要')).closest('tr')
     expect(row).toHaveTextContent('12')
 
-    fireEvent.click(screen.getByRole('button', { name: '重要 を削除' }))
+    fireEvent.click(screen.getByRole('button', { name: '重要を削除' }))
     expect(screen.getByRole('dialog', { name: 'タグを削除' })).toHaveTextContent('タグ「重要」を削除します。12件の割り当てが外れます。')
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
-    fireEvent.click(screen.getByRole('button', { name: '未使用 を削除' }))
+    fireEvent.click(screen.getByRole('button', { name: '未使用を削除' }))
     expect(screen.getByRole('dialog', { name: 'タグを削除' })).toHaveTextContent('タグ「未使用」を削除します。このタグはどこにも付いていません。')
   })
 
@@ -91,7 +91,7 @@ describe('TagsSettings', () => {
     render(<SignedInAs role="curator"><TagsSettings /></SignedInAs>)
     await screen.findByText('重要')
 
-    fireEvent.click(screen.getByRole('button', { name: '重要 を削除' }))
+    fireEvent.click(screen.getByRole('button', { name: '重要を削除' }))
     fireEvent.click(screen.getByRole('button', { name: '削除' }))
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('t1'))
