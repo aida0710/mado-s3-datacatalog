@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PREVIEW_DRAWER_ID } from '../lib/previewFocus'
-import { CopyMenu } from './CopyMenu'
+import { ActionMenu } from './ActionMenu'
 import { PreviewDrawer } from './PreviewDrawer'
 
 // 本文は関心外。閉じ方とフォーカスの戻り先だけを見る。本文には、Escape を自分で使う部品
@@ -48,7 +48,7 @@ function ListAndDrawer({ onClose }: { onClose: () => void }) {
           <tr tabIndex={-1} data-testid="other-row"><td>a.txt</td></tr>
           <tr tabIndex={0} aria-current="true" data-testid="opened-row">
             <td>config.yaml</td>
-            <td><CopyMenu items={[{ kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/config.yaml' }]} /></td>
+            <td><ActionMenu items={[{ kind: 'copy', label: 'S3 URLをコピー', value: 's3://b/config.yaml' }]} /></td>
           </tr>
         </tbody>
       </table>

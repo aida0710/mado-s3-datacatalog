@@ -1,5 +1,5 @@
 import { decodePathForDisplay } from '../lib/route'
-import type { MenuItem } from './CopyMenu'
+import type { MenuItem } from './ActionMenu'
 
 /**
  * URL (Web URL・生データの URL) をコピーするメニューの項目。URL は日本語などのファイル名をパーセント符号に

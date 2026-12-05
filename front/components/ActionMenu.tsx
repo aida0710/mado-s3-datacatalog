@@ -61,9 +61,9 @@ const stopRowKeys = (e: KeyboardEvent) => {
 // モーダルのダイアログ (tar の中身) の中から開いても、ダイアログの外として操作できなくならない。
 //
 // memo でラップ: 一覧の各行は items を useMemo で安定化して渡すので、親の再レンダ時
-// (loading フラグ更新等) に各 CopyMenu を再描画しなくて済む。
-export const CopyMenu = memo(function CopyMenu({
-  items, trigger, ariaLabel = translate('copyMenu.actions'), tabIndex,
+// (loading フラグ更新等) に各 ActionMenu を再描画しなくて済む。
+export const ActionMenu = memo(function ActionMenu({
+  items, trigger, ariaLabel = translate('actionMenu.actions'), tabIndex,
 }: Props) {
   useLocale()
   const [open, setOpen] = useState(false)
@@ -128,7 +128,7 @@ export const CopyMenu = memo(function CopyMenu({
   }
 
   return (
-    <div ref={rootRef} className="copy-menu" onBlur={menuButton.closeWhenFocusLeaves}>
+    <div ref={rootRef} className="action-menu" onBlur={menuButton.closeWhenFocusLeaves}>
       <button
         ref={triggerRef}
         type="button"
@@ -163,7 +163,7 @@ export const CopyMenu = memo(function CopyMenu({
           ref={menuRef}
           role="menu"
           popover="manual"
-          className="popover menu anchored-popover copy-menu-list"
+          className="popover menu anchored-popover action-menu-list"
           aria-label={ariaLabel}
           onKeyDown={e => { stopRowKeys(e); menuButton.onMenuKeyDown(e) }}
           style={{

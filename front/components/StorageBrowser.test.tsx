@@ -306,7 +306,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     renderBrowser('voice/')
     await screen.findByRole('link', { name: /jp\// })
 
-    // 行は 1 件 (dir のみ)。CopyMenu の trigger ボタンを開く
+    // 行は 1 件 (dir のみ)。ActionMenu の trigger ボタンを開く
     await user.click(screen.getByRole('button', { name: 'jp/の操作' }))
 
     // Web URL 項目 (jsdom の origin は http://localhost なので
@@ -315,7 +315,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
 
     // S3 URL の値が trailing slash 入りで s3://b1/voice/jp/ になっていること
-    // (CopyMenu は item の value を title 属性 + 小さなプレビュー文字列に出す)
+    // (ActionMenu は item の value を title 属性 + 小さなプレビュー文字列に出す)
     const s3Item = screen.getByRole('menuitem', { name: /S3 URLをコピー/ })
     expect(s3Item).toHaveAttribute('title', 's3://b1/voice/jp/')
   })

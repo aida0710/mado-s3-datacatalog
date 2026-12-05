@@ -21,7 +21,7 @@ import {useHasPermission} from '../lib/useHasPermission'
 import {useCanEditTagAssignments} from '../lib/useCanEditTagAssignments'
 import {ViewOnlyNote} from '../components/PermissionNotice'
 import {translateInternalPermission} from '../i18n/translateInternalPermission'
-import {CopyMenu, type MenuItem} from '../components/CopyMenu'
+import {ActionMenu, type MenuItem} from '../components/ActionMenu'
 import {urlCopyItem} from '../components/urlCopyItem'
 import {absoluteUrl} from '../lib/route'
 import {fmtDateTime} from '../lib/format'
@@ -449,9 +449,9 @@ function BucketTableRow({
                 </td>
                 <td className="bucket-col-date mono">{bucket.creationDate ? fmtDateTime(bucket.creationDate) : ''}</td>
                 <td className="bucket-col-actions">
-                    <CopyMenu
+                    <ActionMenu
                         items={items}
-                        ariaLabel={translate('copyMenu.actionsFor', {value0: bucket.name})}
+                        ariaLabel={translate('actionMenu.actionsFor', {value0: bucket.name})}
                         tabIndex={tabIndex}
                     />
                 </td>

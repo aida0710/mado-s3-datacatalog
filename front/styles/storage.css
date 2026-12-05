@@ -187,10 +187,10 @@ tr.selected .storage-meter {
   border-top: 1px solid var(--border);
 }
 
-/* ── 操作のメニュー (CopyMenu) ─────────────────────────────────────
-   メニューは共通の部品の .popover.menu と .menu-item。位置 (fixed) と幅の上限は CopyMenu.tsx が
+/* ── 操作のメニュー (ActionMenu) ─────────────────────────────────────
+   メニューは共通の部品の .popover.menu と .menu-item。位置 (fixed) と幅の上限は ActionMenu.tsx が
    トリガーの座標から決め、popover 属性でトップレイヤーに出す。 */
-.copy-menu {
+.action-menu {
   display: inline-flex;
 }
 /* コピーの項目は、名前の下にコピーする値を小さく出す。 */
@@ -200,7 +200,7 @@ tr.selected .storage-meter {
   gap: 2px;
 }
 /* 入りきらない値 (長い URL) は先頭を「…」にして末尾を残す。どのファイルの URL かは末尾で分かるため。
-   右から左の向きにすると省略が左端に付く。中身は CopyMenu.tsx が dir="ltr" で包み、左から右に描く。 */
+   右から左の向きにすると省略が左端に付く。中身は ActionMenu.tsx が dir="ltr" で包み、左から右に描く。 */
 .copy-menu-value {
   display: block;
   max-width: 100%;
@@ -214,7 +214,7 @@ tr.selected .storage-meter {
   text-align: left;
 }
 /* コピーした結果の吹き出し。地と文字を反転させ、どちらのテーマでも目に入るようにする。
-   popover の既定の枠と位置 (inset: 0) は外し、CopyMenu.tsx が書く right と top / bottom で置く。 */
+   popover の既定の枠と位置 (inset: 0) は外し、ActionMenu.tsx が書く right と top / bottom で置く。 */
 .copy-menu-feedback {
   position: fixed;
   inset: auto;
@@ -571,7 +571,7 @@ tr.selected .storage-meter {
   padding: 4px 10px 4px 6px;
   text-align: right;
 }
-.entry-cell-actions .copy-menu {
+.entry-cell-actions .action-menu {
   vertical-align: middle;
 }
 .entry-cell-empty {

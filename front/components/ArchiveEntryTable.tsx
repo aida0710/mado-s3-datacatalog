@@ -9,7 +9,7 @@ import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { usePlayerDeck } from '../lib/playerDeck'
 import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
 import { isOwnRowKey, useTableRowNavigation, type RowNavigationProps } from '../lib/useTableRowNavigation'
-import { CopyMenu, type MenuItem } from './CopyMenu'
+import { ActionMenu, type MenuItem } from './ActionMenu'
 import { urlCopyItem } from './urlCopyItem'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -141,9 +141,9 @@ function FileRow({
       <td className="preview-archive-name mono">{entry.name}</td>
       <td className="numeric nowrap muted">{fmtSize(entry.size)}</td>
       <td className="preview-archive-actions">
-        <CopyMenu
+        <ActionMenu
           items={items}
-          ariaLabel={translate('copyMenu.actionsFor', { value0: entry.name })}
+          ariaLabel={translate('actionMenu.actionsFor', { value0: entry.name })}
           tabIndex={active ? 0 : -1}
         />
       </td>
