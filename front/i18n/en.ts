@@ -812,7 +812,6 @@ export const englishMessages = {
   "tagsSettings.thisIsNotAMadoTagExportFile": "This is not a mado S3 Data Catalog tag export file.",
   "tarEntryModal.closeEntry": "Close entry",
   "tarEntryModal.copyUrl": "Copy URL",
-  "tarEntryModal.addedToPlayer": "Added to player",
   "textPreview.copyShownPart": "Copy the shown {value0}",
   "textPreview.emptyFile": "This file is empty ({value0}).",
   "textPreview.lines": "{value0} lines",

@@ -190,6 +190,8 @@ describe('TarEntryModal - 📌 ピン留め', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ピン留め' }))
     const pinned = screen.getByRole('button', { name: 'ピン留め済み' })
     expect(pinned).toBeDisabled()
+    // ドロワーの帯と同じ「済み」の印。押せないボタンの薄い見た目にしない (preview.css)。
+    expect(pinned).toHaveAttribute('data-added', 'true')
     expect(screen.getByTestId('count').textContent).toBe('1')
   })
 })
@@ -214,6 +216,12 @@ describe('TarEntryModal - 同期プレイヤー', () => {
     fireEvent.click(screen.getByRole('button', { name: '同期プレイヤーに追加' }))
     expect(screen.getByTestId('tracks').textContent).toBe('a.tar:./take-01.wav')
     expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toBeDisabled()
+  })
+
+  it('積んだトラックは、ドロワーの帯と同じ「済み」の印 (data-added) になる', () => {
+    renderAudioEntry()
+    fireEvent.click(screen.getByRole('button', { name: '同期プレイヤーに追加' }))
+    expect(screen.getByRole('button', { name: '同期プレイヤーに追加済み' })).toHaveAttribute('data-added', 'true')
   })
 
   it('音声でないエントリには同期プレイヤーのボタンを出さない', async () => {

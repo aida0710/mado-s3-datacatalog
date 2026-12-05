@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
-import { Check, Download, Headphones, Link, Pin } from 'lucide-react'
+import { Download, Link, Pin } from 'lucide-react'
 import { Dialog } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import { classifyEntry } from '../lib/api/mime'
 import { fmtSize } from '../lib/format'
 import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
-import { usePlayerDeck } from '../lib/playerDeck'
 import { previewItemId, type PreviewItemTarget } from '../lib/previewItemId'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { useSniffedText } from '../lib/useSniffedText'
+import { AddToPlayerButton } from './AddToPlayerButton'
 import { CopyMenu, type MenuItem } from './CopyMenu'
 import { urlCopyItem } from './urlCopyItem'
 import { ImageView } from './ImageView'
@@ -45,14 +45,11 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
   // テキスト判定は先頭だけで足りる。head モードでサーバーに 100MB を解凍させない。
   const headUrl = api.tarEntryUrl({ connectionId, bucket, key: archiveKey, entry: entry.name, maxBytes: TEXT_HEAD_BYTES })
   const { pins, addPin } = usePinnedPreviews()
-  const deck = usePlayerDeck()
   const target: PreviewItemTarget = { connectionId, bucket, key: archiveKey, entryPath: entry.name }
-  // ピンとトラックの ID と同じ作り方で、このエントリが積んであるかを見る。
-  const targetId = previewItemId(target)
   // 留めたカードは背面の暗いドックに出て見えにくいので、ボタンの側で留めたことを示す。
-  const alreadyPinned = pins.some(pin => pin.id === targetId)
+  // ピンの ID と同じ作り方で、このエントリを留めてあるかを見る。
+  const alreadyPinned = pins.some(pin => pin.id === previewItemId(target))
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
-  const addedToPlayer = deck.tracks.some(track => track.id === targetId)
   // 人に送る用 (このエントリを開いた状態で復元される) と、curl / VLC 用の生データ。
   // どちらもクリップボードに載せるので絶対 URL にする (相対のままだと受け取った
   // 側でホストが分からない)。
@@ -63,27 +60,18 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
     }),
     urlCopyItem({ label: translate('common.copyRawDataUrl'), url: absoluteUrl(url) }),
   ]
-  // エントリの操作。本文の種別によらず、本文の上の帯の右端に並べる。
+  // エントリの操作。本文の種別によらず、本文の上の帯の右端に並べる。ボタンの形と「済み」の見た目は
+  // ドロワーの帯とそろえる。
   const actions = (
     <>
       {/* 聞き比べたいと思ったその場で、同期プレイヤーへ送れるようにする。 */}
-      {kind === 'audio' && (
-        <button
-          type="button"
-          className="button small"
-          onClick={() => deck.addTrack({ ...target, label: entry.name })}
-          disabled={addedToPlayer}
-        >
-          {addedToPlayer ? <Check size={14} aria-hidden="true" /> : <Headphones size={14} aria-hidden="true" />}
-          {addedToPlayer ? translate('tarEntryModal.addedToPlayer') : translate('common.addToPlayer')}
-        </button>
-      )}
+      {kind === 'audio' && <AddToPlayerButton target={target} />}
       <button
         type="button"
         className="icon-button"
         onClick={() => addPin(target)}
         disabled={alreadyPinned}
-        data-pinned={alreadyPinned ? 'true' : undefined}
+        data-added={alreadyPinned ? 'true' : undefined}
         aria-label={pinLabel}
         title={pinLabel}
       >
