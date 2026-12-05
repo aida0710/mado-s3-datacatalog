@@ -6,7 +6,7 @@ export const BOTTOM_DOCK_HEIGHT_STORAGE_KEY = 'mado.ui.bottomDockHeight'
 export const BOTTOM_DOCK_MIN_HEIGHT_PX = 96
 /** 高さの上限 (画面の高さに対する割合)。広げても一覧の上のほうが残る高さ。 */
 export const BOTTOM_DOCK_MAX_HEIGHT_RATIO = 0.8
-/** 上下の矢印キー 1 回で変える量。ドロワーの幅やサイドバーの幅のキーの量と同じくらい。 */
+/** 上下の矢印キー 1 回で変える量。サイドバーの幅の境目 (DS の NAVIGATION_WIDTH.keyboardStep) と同じ。 */
 export const BOTTOM_DOCK_KEYBOARD_STEP_PX = 16
 
 /** 下限と、今の画面での上限のあいだに収めた高さ。 */
