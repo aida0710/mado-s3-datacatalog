@@ -324,9 +324,7 @@ describe('PreviewArchive - 読み込みの進み具合', () => {
     vi.mocked(api.tarPreview).mockImplementationOnce(({ onMode, onEntry, onProgress }) => {
       onMode?.('stream')
       onEntry?.({ name: 'a.txt', size: 1, type: 'file' })
-      // API は totalBytes を送るが、TarPreviewCallbacks の型にはまだ無いので、変数にして渡す。
-      const progress = { bytes: 12 * 1024 * 1024, totalBytes: 30 * 1024 * 1024 }
-      onProgress?.(progress)
+      onProgress?.({ bytes: 12 * 1024 * 1024, totalBytes: 30 * 1024 * 1024 })
       return new Promise(() => {})
     })
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.gz" />)

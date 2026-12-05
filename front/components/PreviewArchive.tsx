@@ -165,13 +165,14 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
 
     api.tarPreview({
       connectionId, bucket, key: k, limit: pageSize, offset,
-      onMode: (mode: 'range' | 'stream') => {
+      // 引数の型は api.tarPreview の TarPreviewCallbacks から決まる。ここで書き直すと、API が送る欄を足したときにずれる。
+      onMode: mode => {
         if (!cancelled) dispatch({ type: 'setMode', mode })
       },
       onEntry: () => {
         if (!cancelled) dispatch({ type: 'incEntry' })
       },
-      onProgress: ({ bytes, requests, totalBytes }: { bytes: number; requests?: number; totalBytes?: number }) => {
+      onProgress: ({ bytes, requests, totalBytes }) => {
         if (!cancelled) dispatch({ type: 'progress', bytes, requests, totalBytes })
       },
     })
