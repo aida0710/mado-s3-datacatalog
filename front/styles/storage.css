@@ -565,20 +565,20 @@ tr.selected .storage-meter {
   /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
   width: 160px;
 }
-/* 拡張子の列。「jsonl」「parquet」程度 (6 文字) が収まる幅。それより長い拡張子は「…」で切り、
-   全部はツールチップ (title) で出す。 */
+/* 拡張子の列。等幅の 7 文字 (parquet、約 49px) と左右の余白が収まる幅。それより長い拡張子
+   (safetensors など) は「…」で切り、全部はツールチップ (title) で出す。 */
 .entry-table .entry-col-extension {
-  width: 72px;
+  width: 80px;
 }
 .entry-cell-extension {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 640px 未満は名前の列に幅を残すよう、左右の余白を詰めて 6 文字分にする。 */
+/* 640px 未満は名前の列に幅を残すよう、左右の余白を詰める (7 文字は収める)。 */
 .entry-table.compact .entry-col-extension,
 .entry-table.compact .entry-cell-extension {
-  width: 56px;
+  width: 64px;
   padding-inline: 6px;
 }
 .entry-table .entry-col-actions,
