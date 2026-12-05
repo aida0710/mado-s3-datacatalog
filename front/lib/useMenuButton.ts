@@ -40,9 +40,14 @@ interface MenuButtonOptions {
 export function useMenuButton({ rootRef, triggerRef, isOpen, onOpen, onClose, isReady }: MenuButtonOptions) {
   const itemToFocusOnOpen = useRef<ItemToFocus | null>(null)
 
-  // キーボードで開いたときは、項目にフォーカスを移せるようになってから移す。
+  // キーボードで開いたときは、項目にフォーカスを移せるようになってから移す。移す前に閉じたら忘れる
+  // (接続の一覧を読み込む間に Escape で閉じ、次にマウスで開いたときに項目へ飛ばないように)。
   useEffect(() => {
-    if (!isOpen || !isReady || itemToFocusOnOpen.current === null) return
+    if (!isOpen) {
+      itemToFocusOnOpen.current = null
+      return
+    }
+    if (!isReady || itemToFocusOnOpen.current === null) return
     focusMenuItem(rootRef.current, itemToFocusOnOpen.current)
     itemToFocusOnOpen.current = null
   }, [isOpen, isReady, rootRef])

@@ -258,6 +258,21 @@ describe('ConnectionSwitcher - キーボード', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('一覧を読み込む間にキーボードで開いて閉じたら、次にマウスで開いたときは項目へ移らない', async () => {
+    const pending = deferred<Connection[]>()
+    const user = userEvent.setup()
+    renderSwitcher('/storage/c1/')
+    vi.mocked(api.listConnections).mockReturnValue(pending.promise)
+    trigger().focus()
+    await user.keyboard('{Enter}')
+    await user.keyboard('{Escape}')
+    await act(async () => pending.resolve([archive, research]))
+
+    await user.click(trigger())
+    await screen.findByRole('menuitemradio', { name: /Archive storage/ })
+    expect(trigger()).toHaveFocus()
+  })
+
   it('今の接続を選ぶと、メニューを閉じてボタンへフォーカスを戻す', async () => {
     const user = userEvent.setup()
     renderSwitcher('/storage/c1/example-bucket/')
