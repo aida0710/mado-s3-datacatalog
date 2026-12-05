@@ -5,12 +5,15 @@ import {
   ACCOUNT_PROFILE_FIELDS, validateAccountProfile, type AccountProfileErrors, type AccountProfileField,
 } from '../lib/accountProfileValidation'
 import { FormField } from './FormField'
+import { FormResultMessage, type FormResult } from './FormResultMessage'
 import { fieldInputProps } from './formFieldAttributes'
-import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
-/** 表示名・ユーザー ID・署名の編集。空欄や使えない文字は、送る前に欄の下へ出す。 */
+/**
+ * 表示名・ユーザー ID・署名の編集。空欄や使えない文字は、送る前に欄の下へ出す。
+ * 保存できなかった理由 (API の誤り) は保存のボタンの下に出し、そこまで送ってフォーカスを移す。
+ */
 export function AccountProfileForm() {
   useLocale()
   const auth = useAuth()
@@ -23,7 +26,7 @@ export function AccountProfileForm() {
   const [fieldErrors, setFieldErrors] = useState<AccountProfileErrors>({})
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<FormResult | null>(null)
   const inputId = (field: AccountProfileField) => `${idPrefix}-${field}`
 
   const change = (field: AccountProfileField, value: string) => {
@@ -54,7 +57,7 @@ export function AccountProfileForm() {
       setValues(next)
       setSaved(true)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : translate('signatureSettings.couldNotSaveAccount'))
+      setError({ kind: 'error', message: cause instanceof Error ? cause.message : translate('signatureSettings.couldNotSaveAccount') })
     } finally {
       setSaving(false)
     }
@@ -114,7 +117,7 @@ export function AccountProfileForm() {
         <button type="submit" className="button primary" disabled={saving}>{saving ? translate('common.saving') : translate('common.save')}</button>
         {saved && <span className="form-submit-row__status" role="status">{translate('signatureSettings.saved')}</span>}
       </div>
-      {error && <p className="notice error" role="alert">{localizeMessage(error)}</p>}
+      <FormResultMessage result={error} />
     </form>
   )
 }

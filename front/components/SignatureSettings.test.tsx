@@ -142,7 +142,7 @@ describe('SignatureSettings', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('パスワードの変更で API が断ったら、変更のボタンの下に出す', async () => {
+  it('パスワードの変更で API が断ったら、変更のボタンの下に出してフォーカスを移す', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
       JSON.stringify({ code: 'invalid_credentials', error: 'current password is incorrect' }),
       { status: 400, headers: { 'Content-Type': 'application/json' } },
@@ -158,6 +158,8 @@ describe('SignatureSettings', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('current password is incorrect')
     expect(alert.closest('details')).not.toBeNull()
+    // ボタンが画面の下端にあると誤りは画面の外になるので、そこまで送ってフォーカスを移す。
+    expect(alert).toHaveFocus()
   })
 
   it('自分のロールと、そのロールでできることを出す', () => {
