@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Dialog } from '@mado/design-system/react'
 import { basename, fmtSize } from '../lib/format'
 import { useImageObjectUrl } from '../lib/useImageObjectUrl'
@@ -12,15 +12,21 @@ interface Props {
   name: string
   /** 帯の右端に足す操作 (tar のエントリのピン留めなど)。対象が無いときは出さない。 */
   actions?: ReactNode
+  /** 対象が無い (404) と分かったときに呼ぶ。ドロワーは帯のピン留めとダウンロードを引っ込める。 */
+  onMissing?: () => void
 }
 
 /**
  * 画像のプレビュー。帯に解像度と大きさを出し、画像を押すと原寸で見るダイアログを開く。
  * ドロワーの幅に縮めた画像だけでは細部を確かめられないため。
  */
-export function ImageView({ src, name, actions }: Props) {
+export function ImageView({ src, name, actions, onMissing }: Props) {
   useLocale()
   const image = useImageObjectUrl(src)
+  const missing = image.status === 'error' && image.notFound
+  useEffect(() => {
+    if (missing) onMissing?.()
+  }, [missing, onMissing])
   // どの blob の寸法かと一緒に持ち、別の画像に変わった直後に前の寸法を出さない。
   const [dimensions, setDimensions] = useState<{ objectUrl: string; width: number; height: number } | null>(null)
   const [showsActualSize, setShowsActualSize] = useState(false)

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
+import { TranslatedMessage } from '../../i18n/TranslatedMessage'
 
 interface Props {
   pageIdx: number
@@ -83,8 +84,11 @@ export function Pager({
       {cursorStuck && (
         <p className="notice warning">
           <span>
-            {translate('pager.cannotAdvanceTheServerReturnedTheSameCursor')}{' '}<strong>{translate('common.listObjectsApiVersion')}</strong>{' '}
-            {translate('pager.to')}{' '}<span className="mono">v1</span> {translate('pager.inSettingsThisCanHappenWithV1Only')}</span>
+            <TranslatedMessage
+              message="pager.cursorStuck"
+              values={{ value0: <strong>{translate('common.listObjectsApiVersion')}</strong>, value1: <span className="mono">v1</span> }}
+            />
+          </span>
         </p>
       )}
     </>

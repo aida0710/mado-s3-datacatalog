@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PreviewDrawer } from './PreviewDrawer'
 import { PinnedPreviewsProvider } from '../lib/pinnedPreviews'
+import { previewHeadOf } from '../tests/previewHead'
 
 vi.mock('../lib/api/client', () => ({
   api: {
@@ -10,7 +11,7 @@ vi.mock('../lib/api/client', () => ({
     textPreviewUrl: vi.fn(() => 'http://x/text'),
     // unknown 拡張子もスニッフ経由でテキスト判定される。NUL を返してバイナリ扱いにし、
     // 「プレビュー非対応」表示のままにする (このテストの関心はピン留めボタンの有無)。
-    readHead: vi.fn(async () => new Uint8Array([0x00])),
+    readHead: vi.fn(async () => previewHeadOf(new Uint8Array([0x00]))),
     // tar (アーカイブ) 用の PreviewArchive がマウントされた際に呼ばれる。
     // ピン留めボタンの有無だけを見るテストなので中身は解決させず放置してよい。
     tarPreview: vi.fn(() => new Promise(() => {})),

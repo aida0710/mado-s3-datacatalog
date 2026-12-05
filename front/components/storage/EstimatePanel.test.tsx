@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EstimatePanel } from './EstimatePanel'
 import { api } from '../../lib/api/client'
 import { AuthContext } from '../../lib/auth-context'
+import { SignedInAs } from '../../tests/SignedInAs'
+import type { BuiltInRole } from '../../tests/authAsRole'
 import { AUTH_FIXTURE } from '../../lib/auth-fixture'
 import type { TransferCandidate, TransferEstimate } from '../../lib/api/types'
 
@@ -59,11 +61,14 @@ function estimate(candidates: TransferCandidate[], over: Partial<TransferEstimat
   }
 }
 
-function renderPanel(onStartScan = vi.fn()) {
+// 単価の更新 (pricing:refresh) は、組み込みのロールでは jobs:operate を持つ operator と admin ができる。
+function renderPanel({ onStartScan = vi.fn(), role = 'operator' }: { onStartScan?: () => void; role?: BuiltInRole } = {}) {
   return {
     onStartScan,
     ...render(
-      <EstimatePanel connectionId="src" bucket="b" prefix="d/" onStartScan={onStartScan} />,
+      <SignedInAs role={role}>
+        <EstimatePanel connectionId="src" bucket="b" prefix="d/" scanStart={{ start: onStartScan }} />
+      </SignedInAs>,
     ),
   }
 }
@@ -162,7 +167,7 @@ describe('EstimatePanel', () => {
     render(
       <AuthContext.Provider value={AUTH_FIXTURE}>
         <MemoryRouter>
-          <EstimatePanel connectionId="src" bucket="b" prefix="d/" onStartScan={vi.fn()} />
+          <EstimatePanel connectionId="src" bucket="b" prefix="d/" scanStart={{ start: vi.fn() }} />
         </MemoryRouter>
       </AuthContext.Provider>,
     )
@@ -310,6 +315,18 @@ describe('EstimatePanel', () => {
     expect(await screen.findByText(/単価が古くなっています/)).toBeInTheDocument()
   })
 
+  it('単価の更新の権限が無い人には「単価を更新」を出さず、単価が古いという表示だけを出す', async () => {
+    vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()], {
+      catalog: {
+        asOf: '2026-08-22', awsPublishedAt: null,
+        source: 'bundled', fetchedAt: null, stale: true, manualFacts: MANUAL_FACTS,
+      },
+    }))
+    renderPanel({ role: 'curator' })
+    expect(await screen.findByText('単価が古くなっています。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '単価を更新' })).toBeNull()
+  })
+
   it('単価を更新すると、完了後に見積もりを取り直す', async () => {
     vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
     vi.mocked(api.refreshPricing).mockResolvedValue({ jobId: 7 })
@@ -362,7 +379,11 @@ describe('EstimatePanel', () => {
     vi.mocked(api.estimate).mockResolvedValue(estimate([candidate()]))
     vi.mocked(api.refreshPricing).mockResolvedValue({ jobId: 7 })
     vi.mocked(api.getJob).mockResolvedValue({ id: 7, status: 'error', result: null, error: 'pricing failed' })
-    render(<StrictMode><EstimatePanel connectionId="src" bucket="b" prefix="d/" onStartScan={vi.fn()} /></StrictMode>)
+    render(
+      <StrictMode>
+        <SignedInAs role="operator"><EstimatePanel connectionId="src" bucket="b" prefix="d/" scanStart={{ start: vi.fn() }} /></SignedInAs>
+      </StrictMode>,
+    )
     fireEvent.click(await screen.findByRole('button', { name: '単価を更新' }))
     expect(await screen.findByText('pricing failed', {}, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '単価を更新' })).toBeEnabled()

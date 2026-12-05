@@ -21,13 +21,14 @@ function streamOf(chunks: number[][]) {
   }
 }
 
-function res(chunks: number[][], init: { ok?: boolean; status?: number; statusText?: string } = {}) {
+function res(chunks: number[][], init: { ok?: boolean; status?: number; statusText?: string; headers?: Record<string, string> } = {}) {
   const s = streamOf(chunks)
   return {
     fake: {
       ok: init.ok ?? true,
       status: init.status ?? 200,
       statusText: init.statusText ?? 'OK',
+      headers: new Headers(init.headers),
       body: s.body,
       json: async () => ({}),
     } as unknown as Response,
@@ -42,7 +43,9 @@ describe('api.readHead', () => {
 
     const head = await api.readHead('/x', 4)
 
-    expect([...head]).toEqual([1, 2, 3, 4])
+    expect([...head.bytes]).toEqual([1, 2, 3, 4])
+    // 上限より多く届いたので、続きがあると分かる。
+    expect(head.truncated).toBe(true)
     expect(cancel).toHaveBeenCalled()
   })
 
@@ -52,14 +55,15 @@ describe('api.readHead', () => {
 
     const head = await api.readHead('/x', 1024)
 
-    expect([...head]).toEqual([1, 2, 3])
+    expect([...head.bytes]).toEqual([1, 2, 3])
+    expect(head.truncated).toBe(false)
   })
 
   it('空レスポンスは空の Uint8Array', async () => {
     const { fake } = res([])
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(fake)
 
-    expect((await api.readHead('/x', 1024)).length).toBe(0)
+    expect((await api.readHead('/x', 1024)).bytes.length).toBe(0)
   })
 
   it('total が maxBytes ちょうどでも打ち切り、cancel する', async () => {
@@ -68,7 +72,9 @@ describe('api.readHead', () => {
 
     const head = await api.readHead('/x', 3)
 
-    expect([...head]).toEqual([1, 2, 3])
+    expect([...head.bytes]).toEqual([1, 2, 3])
+    // ちょうどの長さで読むのをやめたときは、続きがあるかは API のヘッダーで決まる (ここでは無い)。
+    expect(head.truncated).toBe(false)
     expect(cancel).toHaveBeenCalled()
   })
 
@@ -76,6 +82,7 @@ describe('api.readHead', () => {
     const fake = {
       ok: true,
       statusText: 'OK',
+      headers: new Headers(),
       body: null,
       arrayBuffer: async () => new Uint8Array([1, 2, 3, 4, 5]).buffer,
       json: async () => ({}),
@@ -84,7 +91,29 @@ describe('api.readHead', () => {
 
     const head = await api.readHead('/x', 3)
 
-    expect([...head]).toEqual([1, 2, 3])
+    expect([...head.bytes]).toEqual([1, 2, 3])
+    expect(head.truncated).toBe(true)
+  })
+
+  it('API のヘッダーから、先頭だけを返したことと全体の大きさを読む', async () => {
+    const { fake } = res([[1, 2]], { headers: { 'X-Preview-Truncated': '1', 'X-Preview-Total-Bytes': '204800' } })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(fake)
+
+    expect(await api.readHead('/x', 1024)).toEqual({ bytes: new Uint8Array([1, 2]), truncated: true, totalBytes: 204800 })
+  })
+
+  it('ちょうど上限で読むのをやめても、全体の大きさのほうが大きければ続きがあるとする', async () => {
+    const { fake } = res([[1, 2, 3], [4, 5]], { headers: { 'X-Preview-Total-Bytes': '5' } })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(fake)
+
+    expect(await api.readHead('/x', 3)).toEqual({ bytes: new Uint8Array([1, 2, 3]), truncated: true, totalBytes: 5 })
+  })
+
+  it('全体の大きさのヘッダーが数でないときは、分からないものとして null にする', async () => {
+    const { fake } = res([[1]], { headers: { 'X-Preview-Total-Bytes': 'unknown' } })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(fake)
+
+    expect((await api.readHead('/x', 1024)).totalBytes).toBeNull()
   })
 
   it('4xx / 5xx は statusText で throw する', async () => {

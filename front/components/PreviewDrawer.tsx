@@ -1,5 +1,5 @@
 import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { ArrowUp, Download, Pin, RotateCcw, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronUp, Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
 import { canPinFile } from '../lib/canPinFile'
@@ -20,6 +20,15 @@ import { AddToPlayerButton } from './AddToPlayerButton'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
+/**
+ * 一覧で前後に並ぶ、見せられるファイルへ移る操作。一覧の行の ↑↓ と同じ並びで、端では undefined
+ * (ボタンを押せなくする)。
+ */
+export interface PreviewFileNavigation {
+  onPrevious?: () => void
+  onNext?: () => void
+}
+
 interface Props {
   connectionId: string
   bucket: string
@@ -37,10 +46,12 @@ interface Props {
   // アーカイブ以外の種別では意味を持たないので単に無視される。
   entry?: string | null
   onEntryChange?: (entryPath: string | null) => void
+  /** 開いているファイルが一覧に無い (別のページ・URL から直に開いた) ときは渡さない。前後のボタンを出さない。 */
+  fileNavigation?: PreviewFileNavigation
 }
 
 /**
- * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (幅を戻す・同期プレイヤーに追加・
+ * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (前後のファイル・幅を戻す・同期プレイヤーに追加・
  * ピン留め・ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。
  *
  * Escape (ドロワーの中か一覧の中で押したとき) と閉じるボタンで閉じ、開いた行へフォーカスを戻す。
@@ -49,7 +60,7 @@ interface Props {
 export function PreviewDrawer({
   connectionId, bucket, k, onClose,
   onResizeStart, onResizeKeyDown, onResetWidth, widthCustomized,
-  entry, onEntryChange,
+  entry, onEntryChange, fileNavigation,
 }: Props) {
   useLocale()
   const { pins, addPin } = usePinnedPreviews()
@@ -108,6 +119,7 @@ export function PreviewDrawer({
         {/* 開いている行でもう一度 Enter を押すと、ここへフォーカスが移る (EntryTable)。 */}
         <h2 className="drawer-path mono" ref={headingRef} id={PREVIEW_HEADING_ID} tabIndex={-1}>{k}</h2>
         <div className="drawer-actions">
+          {fileNavigation && <FileNavigationButtons navigation={fileNavigation} />}
           {onResetWidth && widthCustomized && (
             <button
               type="button"
@@ -168,9 +180,11 @@ export function PreviewDrawer({
             PreviewAudio が波形と情報を出し、再生の場所に理由を書く。 */}
         {!viewable && <PreviewDisabledNotice capability={access.contentCapability} />}
         {kind === 'unknown' && access.content && (
-          <PreviewText key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
+          <PreviewText key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} onMissing={reportMissing} />
         )}
-        {kind === 'image' && access.content && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
+        {kind === 'image' && access.content && (
+          <PreviewImage connectionId={connectionId} bucket={bucket} k={k} onMissing={reportMissing} />
+        )}
         {kind === 'audio' && viewable && (
           <PreviewAudio
             key={`${connectionId}|${bucket}|${k}`}
@@ -181,7 +195,13 @@ export function PreviewDrawer({
           />
         )}
         {kind === 'video' && access.content && (
-          <PreviewVideo key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
+          <PreviewVideo
+            key={`${connectionId}|${bucket}|${k}`}
+            connectionId={connectionId}
+            bucket={bucket}
+            k={k}
+            onMissing={reportMissing}
+          />
         )}
         {kind === 'archive' && access.content && (
           <PreviewArchive
@@ -198,5 +218,35 @@ export function PreviewDrawer({
         )}
       </div>
     </aside>
+  )
+}
+
+/** 一覧の前後の見せられるファイルへ移るボタン。音声は再生ボタンを押すまで鳴らない (↑↓ と同じ)。 */
+function FileNavigationButtons({ navigation }: { navigation: PreviewFileNavigation }) {
+  useLocale()
+  const { onPrevious, onNext } = navigation
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-button"
+        onClick={onPrevious}
+        disabled={!onPrevious}
+        aria-label={translate('previewDrawer.previousFile')}
+        title={translate('previewDrawer.previousFile')}
+      >
+        <ChevronUp size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="icon-button"
+        onClick={onNext}
+        disabled={!onNext}
+        aria-label={translate('previewDrawer.nextFile')}
+        title={translate('previewDrawer.nextFile')}
+      >
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+    </>
   )
 }

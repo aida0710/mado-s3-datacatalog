@@ -27,7 +27,7 @@ vi.mock('../lib/api/client', () => ({
     // 「生データ URL のコピーに origin が付いていない」バグを見逃す。
     tarEntryUrl: vi.fn(() => '/api/internal/storage/c/preview/tar-entry?bucket=b&key=a.tar&entry=x'),
     // モーダル本文はスニッフ経由で取得される。
-    readHead: vi.fn(async () => new TextEncoder().encode('entry body')),
+    readHead: vi.fn(async () => previewHeadOf('entry body')),
   },
 }))
 vi.mock('@mado/design-system/clipboard', () => ({
@@ -36,6 +36,7 @@ vi.mock('@mado/design-system/clipboard', () => ({
 
 import { copyText } from '@mado/design-system/clipboard'
 import { api } from '../lib/api/client'
+import { previewHeadOf } from '../tests/previewHead'
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -51,7 +52,7 @@ async function openMenuFor(entryName: string) {
   const nameCell = await screen.findByText(entryName)
   const row = nameCell.closest('tr')
   if (!row) throw new Error(`row not found for ${entryName}`)
-  const trigger = within(row).getByRole('button', { name: 'アクション' })
+  const trigger = within(row).getByRole('button', { name: `${entryName}のアクション` })
   await userEvent.click(trigger)
   return row
 }
@@ -148,7 +149,7 @@ describe('PreviewArchive - 行の ⋯ アクションメニュー', () => {
     const nameCell = await screen.findByText('notes.json')
     const row = nameCell.closest('tr')
     if (!row) throw new Error('row not found')
-    const trigger = within(row).getByRole('button', { name: 'アクション' })
+    const trigger = within(row).getByRole('button', { name: 'notes.jsonのアクション' })
     trigger.focus()
     // 行 (<tr>) の onKeyDown は Enter で setOpenedEntry する。⋯ の keydown が
     // 伝播すると誤ってモーダルが開くので、伝播しないこと (dialog 非出現) を検証。
@@ -313,7 +314,7 @@ describe('PreviewArchive - ディレクトリの行', () => {
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar" onEntryChange={onEntryChange} />)
     const directoryRow = (await screen.findByText('./')).closest('tr')!
     expect(directoryRow).not.toHaveAttribute('role', 'button')
-    expect(within(directoryRow).queryByRole('button', { name: 'アクション' })).not.toBeInTheDocument()
+    expect(within(directoryRow).queryByRole('button', { name: /のアクション$/ })).not.toBeInTheDocument()
     await userEvent.click(directoryRow)
     expect(onEntryChange).not.toHaveBeenCalled()
   })
@@ -324,9 +325,7 @@ describe('PreviewArchive - 読み込みの進み具合', () => {
     vi.mocked(api.tarPreview).mockImplementationOnce(({ onMode, onEntry, onProgress }) => {
       onMode?.('stream')
       onEntry?.({ name: 'a.txt', size: 1, type: 'file' })
-      // API は totalBytes を送るが、TarPreviewCallbacks の型にはまだ無いので、変数にして渡す。
-      const progress = { bytes: 12 * 1024 * 1024, totalBytes: 30 * 1024 * 1024 }
-      onProgress?.(progress)
+      onProgress?.({ bytes: 12 * 1024 * 1024, totalBytes: 30 * 1024 * 1024 })
       return new Promise(() => {})
     })
     render(<PreviewArchive connectionId="c" bucket="b" k="a.tar.gz" />)

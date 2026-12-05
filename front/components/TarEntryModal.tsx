@@ -7,6 +7,7 @@ import { fmtSize } from '../lib/format'
 import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { usePlayerDeck } from '../lib/playerDeck'
+import { previewItemId, type PreviewItemTarget } from '../lib/previewItemId'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { useSniffedText } from '../lib/useSniffedText'
 import { CopyMenu, type MenuItem } from './CopyMenu'
@@ -29,13 +30,6 @@ interface Props {
   onClose: () => void
 }
 
-/** ピン留めと同期プレイヤーのトラックは、どちらも接続・バケット・キー・エントリで 1 つに決まる。 */
-interface EntryTarget { connectionId: string; bucket: string; key: string; entryPath?: string }
-
-function isSameTarget(a: EntryTarget, b: EntryTarget): boolean {
-  return a.connectionId === b.connectionId && a.bucket === b.bucket && a.key === b.key && a.entryPath === b.entryPath
-}
-
 /**
  * tar の中の 1 エントリのプレビュー。プレビューのドロワーやピン留めの上に重ねるダイアログ。
  * 見出しはエントリ名、その下にどのアーカイブの中か (とサイズ) を出す。
@@ -51,11 +45,13 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
   const headUrl = api.tarEntryUrl({ connectionId, bucket, key: archiveKey, entry: entry.name, maxBytes: TEXT_HEAD_BYTES })
   const { pins, addPin } = usePinnedPreviews()
   const deck = usePlayerDeck()
-  const target: EntryTarget = { connectionId, bucket, key: archiveKey, entryPath: entry.name }
+  const target: PreviewItemTarget = { connectionId, bucket, key: archiveKey, entryPath: entry.name }
+  // ピンとトラックの ID と同じ作り方で、このエントリが積んであるかを見る。
+  const targetId = previewItemId(target)
   // 留めたカードは背面の暗いドックに出て見えにくいので、ボタンの側で留めたことを示す。
-  const alreadyPinned = pins.some(pin => isSameTarget(pin, target))
+  const alreadyPinned = pins.some(pin => pin.id === targetId)
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
-  const addedToPlayer = deck.tracks.some(track => isSameTarget(track, target))
+  const addedToPlayer = deck.tracks.some(track => track.id === targetId)
   // 人に送る用 (このエントリを開いた状態で復元される) と、curl / VLC 用の生データ。
   // どちらもクリップボードに載せるので絶対 URL にする (相対のままだと受け取った
   // 側でホストが分からない)。
@@ -150,7 +146,7 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
           </>
         )}
         {kind !== 'image' && kind !== 'audio' && kind !== 'video' && (
-          <EntryText url={headUrl} name={entry.name} totalBytes={entry.size} actions={actions} />
+          <EntryText url={headUrl} name={entry.name} actions={actions} />
         )}
       </div>
     </Dialog>
@@ -166,17 +162,16 @@ function EntryToolbar({ children }: { children: ReactNode }) {
   )
 }
 
-function EntryText({ url, name, totalBytes, actions }: {
+function EntryText({ url, name, actions }: {
   url: string
   name: string
-  totalBytes?: number
   actions: ReactNode
 }) {
   useLocale()
   const sniffed = useSniffedText(url)
 
   if (sniffed.status === 'text') {
-    return <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={totalBytes} actions={actions} />
+    return <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} actions={actions} />
   }
   // 読み込み中・バイナリ・取得の失敗でも、ピン留めとダウンロードは使えるよう帯は出す。
   // ただしエントリが無いときは、留めても落としても「無い」だけなので出さない。

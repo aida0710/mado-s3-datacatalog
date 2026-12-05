@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setLocale } from '../i18n/locale'
-import { fmtCacheAge, fmtDateTime, fmtDateTimeWithSeconds, fmtDurationRange, fmtSize, fmtUsd, prettyPrintJson } from './format'
+import { fmtCacheAge, fmtDateTime, fmtDateTimeWithSeconds, fmtDurationRange, fmtMonthDay, fmtSize, fmtTime, fmtUsd, prettyPrintJson } from './format'
 
 describe('prettyPrintJson', () => {
   it('.json は minify されていても整形する', () => {
@@ -179,5 +179,13 @@ describe('fmtDateTimeWithSeconds', () => {
   it('解釈できない値は fmtDateTime と同じく、文字列ならそのまま返す', () => {
     expect(fmtDateTimeWithSeconds('not a date')).toBe('not a date')
     expect(fmtDateTimeWithSeconds(Number.NaN)).toBe('')
+  })
+})
+
+describe('fmtMonthDay と fmtTime', () => {
+  it('ほかの日時と同じ ISO の並びで、月日だけ・時分だけを 0 埋めして出す', () => {
+    const value = new Date(2026, 8, 8, 3, 5).getTime()
+    expect(fmtMonthDay(value)).toBe('09-08')
+    expect(fmtTime(value)).toBe('03:05')
   })
 })

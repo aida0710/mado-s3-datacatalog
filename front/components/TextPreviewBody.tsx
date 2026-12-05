@@ -21,8 +21,8 @@ interface Props {
   /** 読み込んだ先頭 (useSniffedText)。 */
   text: string
   truncated: boolean
-  /** ファイル全体のバイト数。分かるとき (一覧に載っている tar のエントリ) だけ渡す。 */
-  totalBytes?: number
+  /** ファイル全体のバイト数 (useSniffedText)。API が返さず分からなければ null。 */
+  totalBytes: number | null
   /** 帯の右端に足す操作 (tar のエントリのピン留めなど)。 */
   actions?: ReactNode
 }

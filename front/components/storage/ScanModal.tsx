@@ -18,6 +18,7 @@ import { Dialog } from '@mado/design-system/react'
 import { EstimatePanel } from './EstimatePanel'
 import { ShareBar } from './ShareBar'
 import type { DirectoryScan } from './useDirectoryScan'
+import type { ScanAccess } from './useScanAccess'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -28,8 +29,8 @@ interface Props {
   prefix: string
   /** 一覧 (StorageBrowser) が見張っている走査。ダイアログを閉じても見張りは続き、帯の要約も同じ状態を見る。 */
   scan: DirectoryScan
-  /** 接続が配下の走査を許可しているか。許可していなければ走査の操作を出さず、理由を書く。 */
-  scanEnabled: boolean
+  /** 走査を始められるか・中止できるか (useScanAccess)。始められなければ走査の操作を出さず、理由を書く。 */
+  scanAccess: ScanAccess
   onClose: () => void
 }
 
@@ -145,8 +146,8 @@ function ScanResultView({ result }: { result: ScanResult }) {
   )
 }
 
-/** 内訳タブの下の帯。走査中は進み具合と中止、それ以外は走査した日時と (許可されていれば) 走査のボタン。 */
-function ScanFooter({ scan, scanEnabled }: { scan: DirectoryScan; scanEnabled: boolean }) {
+/** 内訳タブの下の帯。走査中は進み具合と (許可されていれば) 中止、それ以外は走査した日時と (許可されていれば) 走査のボタン。 */
+function ScanFooter({ scan, scanAccess }: { scan: DirectoryScan; scanAccess: ScanAccess }) {
   useLocale()
   const { result, scannedAt, running, start, cancel } = scan
   if (running) {
@@ -155,7 +156,9 @@ function ScanFooter({ scan, scanEnabled }: { scan: DirectoryScan; scanEnabled: b
         <span className="scan-dialog-status">
           <span className="storage-pulse-dot" aria-hidden="true" />
           {translate('scanModal.scanning')}</span>
-        <button type="button" className="button" onClick={cancel}>{translate('scanModal.cancel')}</button>
+        {scanAccess.canCancel && (
+          <button type="button" className="button" onClick={cancel}>{translate('scanModal.cancel')}</button>
+        )}
       </>
     )
   }
@@ -164,10 +167,10 @@ function ScanFooter({ scan, scanEnabled }: { scan: DirectoryScan; scanEnabled: b
       {scannedAt && (
         <span className="scan-dialog-status">{translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt)) })}</span>
       )}
-      {/* 走査済みの結果は読めるようにしたまま、走査を許可しない接続では始める操作を出さない。
+      {/* 走査済みの結果は読めるようにしたまま、走査を始められないときは始める操作を出さない。
           押してから API に断られるのでは、何ができないのかが後から分かる。 */}
-      {!scanEnabled ? (
-        result && <span className="scan-dialog-status">{translate('common.directoryScansAreNotAllowed')}</span>
+      {scanAccess.startBlockedReason !== null ? (
+        result && <span className="scan-dialog-status">{scanAccess.startBlockedReason}</span>
       ) : result ? (
         <button type="button" className="button" onClick={start}>
           <RefreshCw size={14} aria-hidden="true" />
@@ -179,14 +182,14 @@ function ScanFooter({ scan, scanEnabled }: { scan: DirectoryScan; scanEnabled: b
   )
 }
 
-export function ScanModal({ bucket, prefix, scan, scanEnabled, connectionId, onClose }: Props) {
+export function ScanModal({ bucket, prefix, scan, scanAccess, connectionId, onClose }: Props) {
   useLocale()
   const [tab, setTab] = useState<'breakdown' | 'estimate'>('breakdown')
   const { loaded, result, scannedAt, running, scannedCount, error, canceled, start } = scan
 
   // 走査の操作は内訳タブのときだけ下に出す (見積もりタブは自分の導線を持つ)。
   const footer = tab === 'breakdown' && (
-    <ScanFooter scan={scan} scanEnabled={scanEnabled} />
+    <ScanFooter scan={scan} scanAccess={scanAccess} />
   )
 
   return (
@@ -237,7 +240,9 @@ export function ScanModal({ bucket, prefix, scan, scanEnabled, connectionId, onC
               connectionId={connectionId}
               bucket={bucket}
               prefix={prefix}
-              onStartScan={scanEnabled ? () => { start(); setTab('breakdown') } : undefined}
+              scanStart={scanAccess.startBlockedReason === null
+                ? { start: () => { start(); setTab('breakdown') } }
+                : { blockedReason: scanAccess.startBlockedReason }}
             />
           </div>
         ) : (
@@ -283,7 +288,7 @@ export function ScanModal({ bucket, prefix, scan, scanEnabled, connectionId, onC
 
             {loaded && !result && !running && !error && !canceled && (
               <p className="state-message">
-                {translate(scanEnabled ? 'scanModal.notScannedYet' : 'common.directoryScansAreNotAllowed')}</p>
+                {scanAccess.startBlockedReason ?? translate('scanModal.notScannedYet')}</p>
             )}
           </div>
         )}

@@ -42,3 +42,8 @@ export function previewAccess(target: PreviewTarget, capabilities: Capabilities)
 export function hasViewablePreview(access: PreviewAccess): boolean {
   return access.content || access.audioInfo
 }
+
+/** 一覧のファイルの行で、プレビューに見せられるものがあるか。無い行は押しても開かない。 */
+export function canPreviewFile(key: string, capabilities: Capabilities): boolean {
+  return hasViewablePreview(previewAccess({ key }, capabilities))
+}

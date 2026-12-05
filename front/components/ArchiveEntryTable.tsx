@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { useCallback, type KeyboardEvent } from 'react'
 import { Folder } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
@@ -8,6 +8,7 @@ import { fmtSize } from '../lib/format'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { usePlayerDeck } from '../lib/playerDeck'
 import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
+import { isOwnRowKey, useTableRowNavigation, type RowNavigationProps } from '../lib/useTableRowNavigation'
 import { CopyMenu, type MenuItem } from './CopyMenu'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -20,9 +21,16 @@ interface Props {
   onOpen: (entry: TarEntry) => void
 }
 
-/** tar の中身の表。ファイルの行は押すとプレビューを開き、⋯ でピン留めやダウンロードを選べる。 */
+/**
+ * tar の中身の表。ファイルの行は押すとプレビューを開き、⋯ でピン留めやダウンロードを選べる。
+ * キーボードではディレクトリの一覧と同じく、表ごとに 1 つの Tab の止まり先で、↑↓ Home End で行を移り、
+ * Enter で開く。Tab で止まるのは今の行と、その行の「⋯」だけ。
+ */
 export function ArchiveEntryTable({ connectionId, bucket, archiveKey, entries, onOpen }: Props) {
   useLocale()
+  const { tbodyRef, activeRowId, onRowFocus, moveFocus } = useTableRowNavigation({ rowIds: entries.map(entry => entry.name) })
+  const onNavigationKey = useCallback((event: KeyboardEvent<HTMLTableRowElement>) => moveFocus(event) !== null, [moveFocus])
+  const navigationOf = (entry: TarEntry): RowNavigationProps => ({ active: entry.name === activeRowId, onRowFocus, onNavigationKey })
   return (
     <div className="table-scroll">
       <table className="preview-archive-table">
@@ -33,9 +41,10 @@ export function ArchiveEntryTable({ connectionId, bucket, archiveKey, entries, o
             <th></th>
           </tr>
         </thead>
-        <tbody>
+        {/* 並びは entries と同じにする (useTableRowNavigation が行の番号で引く)。 */}
+        <tbody ref={tbodyRef}>
           {entries.map(entry => isDirectoryEntry(entry)
-            ? <DirectoryRow key={entry.name} entry={entry} />
+            ? <DirectoryRow key={entry.name} entry={entry} {...navigationOf(entry)} />
             : (
               <FileRow
                 key={entry.name}
@@ -44,6 +53,7 @@ export function ArchiveEntryTable({ connectionId, bucket, archiveKey, entries, o
                 archiveKey={archiveKey}
                 entry={entry}
                 onOpen={onOpen}
+                {...navigationOf(entry)}
               />
             ))}
         </tbody>
@@ -53,9 +63,15 @@ export function ArchiveEntryTable({ connectionId, bucket, archiveKey, entries, o
 }
 
 // "./" のようなディレクトリの行。開いても「通常のファイルではない」と出るだけなので押せなくする。
-function DirectoryRow({ entry }: { entry: TarEntry }) {
+// ↑↓ で移る途中に止まれるよう、フォーカスだけは受ける (止まれないと、その先の行へ移れない)。
+function DirectoryRow({ entry, active, onRowFocus, onNavigationKey }: RowNavigationProps & { entry: TarEntry }) {
   return (
-    <tr className="preview-archive-directory">
+    <tr
+      className="preview-archive-directory"
+      tabIndex={active ? 0 : -1}
+      onFocus={() => onRowFocus(entry.name)}
+      onKeyDown={event => { if (isOwnRowKey(event)) onNavigationKey(event) }}
+    >
       <td className="preview-archive-name mono">
         <span className="preview-archive-directory-name">
           <Folder size={14} aria-hidden="true" />
@@ -68,7 +84,9 @@ function DirectoryRow({ entry }: { entry: TarEntry }) {
   )
 }
 
-function FileRow({ connectionId, bucket, archiveKey, entry, onOpen }: Omit<Props, 'entries'> & { entry: TarEntry }) {
+function FileRow({
+  connectionId, bucket, archiveKey, entry, onOpen, active, onRowFocus, onNavigationKey,
+}: Omit<Props, 'entries'> & RowNavigationProps & { entry: TarEntry }) {
   useLocale()
   const deck = usePlayerDeck()
   const { addPin } = usePinnedPreviews()
@@ -110,9 +128,11 @@ function FileRow({ connectionId, bucket, archiveKey, entry, onOpen }: Omit<Props
   return (
     <tr
       role="button"
-      tabIndex={0}
+      tabIndex={active ? 0 : -1}
       onClick={() => onOpen(entry)}
+      onFocus={() => onRowFocus(entry.name)}
       onKeyDown={(event: KeyboardEvent<HTMLTableRowElement>) => {
+        if (!isOwnRowKey(event) || onNavigationKey(event)) return
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
           onOpen(entry)
@@ -122,7 +142,11 @@ function FileRow({ connectionId, bucket, archiveKey, entry, onOpen }: Omit<Props
       <td className="preview-archive-name mono">{entry.name}</td>
       <td className="numeric nowrap muted">{fmtSize(entry.size)}</td>
       <td className="preview-archive-actions">
-        <CopyMenu items={items} />
+        <CopyMenu
+          items={items}
+          ariaLabel={translate('copyMenu.actionsFor', { value0: entry.name })}
+          tabIndex={active ? 0 : -1}
+        />
       </td>
     </tr>
   )

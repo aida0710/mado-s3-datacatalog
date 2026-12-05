@@ -1,19 +1,40 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { Gauge } from 'lucide-react'
 import { Breadcrumb } from '../components/Breadcrumb'
 import { StorageBrowser } from '../components/StorageBrowser'
 import { ReadmeView } from '../components/ReadmeView'
-import { PreviewDrawer } from '../components/PreviewDrawer'
+import { PreviewDrawer, type PreviewFileNavigation } from '../components/PreviewDrawer'
 import { StorageLocationUnavailable } from '../components/storage/StorageLocationUnavailable'
 import { isRetryable } from '../components/storage/listingFailure'
 import type { LocationListing } from '../components/storage/locationListing'
+import type { SelectFileOptions } from '../components/storage/EntryTable'
 import { fileLinkToDirRedirect } from '../lib/route'
 import { useDrawerResize } from '../lib/useDrawerResize'
+import { useLocationScopedReport } from '../lib/useLocationScopedReport'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
 interface Props { connectionId: string }
+
+/**
+ * ドロワーの前後のボタンの行き先。開いているファイルが一覧に無い (別のページ・絞り込みで隠れた・URL から
+ * 直に開いた) ときは前後が決まらないので、ボタンを出さない (undefined)。
+ */
+function fileNavigationOf({ selected, previewableKeys, open }: {
+  selected: string | null
+  previewableKeys: readonly string[] | null
+  open: (key: string) => void
+}): PreviewFileNavigation | undefined {
+  const index = selected && previewableKeys ? previewableKeys.indexOf(selected) : -1
+  if (!previewableKeys || index < 0) return undefined
+  const previous = previewableKeys[index - 1]
+  const next = previewableKeys[index + 1]
+  return {
+    onPrevious: previous !== undefined ? () => open(previous) : undefined,
+    onNext: next !== undefined ? () => open(next) : undefined,
+  }
+}
 
 export default function StorageBucket({ connectionId }: Props) {
   useLocale()
@@ -24,15 +45,10 @@ export default function StorageBucket({ connectionId }: Props) {
   // 検索語やタグの絞り込みを持ち越すと、移動先に一致する行が無いだけなのに空のディレクトリに見える。
   const locationKey = JSON.stringify([connectionId, bucket, prefix])
 
-  // 一覧から知らされた、この場所について分かったこと。場所ごとに持ち、別の場所へ移ったら捨てる。
-  // 残すと、元の場所へ戻ったときに取り直さず古い案内を出し、移った先では README の作成を誤って隠す。
-  const [reportedListing, setReportedListing] = useState<{ locationKey: string; listing: LocationListing } | null>(null)
-  if (reportedListing && reportedListing.locationKey !== locationKey) setReportedListing(null)
-  const listing = reportedListing?.locationKey === locationKey ? reportedListing.listing : null
-  const reportLocationListing = useCallback(
-    (next: LocationListing) => setReportedListing({ locationKey, listing: next }),
-    [locationKey],
-  )
+  // 一覧から知らされた、この場所について分かったこと。別の場所へ移ったら捨てる (古い案内を出さない)。
+  const [listing, reportLocationListing] = useLocationScopedReport<LocationListing>(locationKey)
+  // 一覧に並んでいる、プレビューで見せられるファイルの並び。ドロワーの前後のボタンの行き先にする。
+  const [previewableKeys, reportPreviewableKeys] = useLocationScopedReport<readonly string[]>(locationKey)
   // この場所を開けない失敗 (バケットが無い、キーが通らないなど) なら、README・検索・一覧をまとめて
   // 1 つの案内に置き換える。どれも同じ理由で失敗するので、同じ文を何度も並べない。
   const locationFailure = listing?.kind === 'unavailable' ? listing.failure : null
@@ -55,7 +71,9 @@ export default function StorageBucket({ connectionId }: Props) {
   const selected = searchParams.get('preview') || null
   const selectedEntry = searchParams.get('entry') || null
 
-  const setSelected = useCallback((key: string | null) => {
+  // 行を押して開くときは履歴を積み、戻るで閉じられるようにする。↑↓ や前後のボタンで隣のファイルへ
+  // 移るときは replace にする。積むと、順に聞いていったあとに戻るを移った回数だけ押すことになる。
+  const setSelected = useCallback((key: string | null, { replace = false }: SelectFileOptions = {}) => {
     setSearchParams(
       prev => {
         const next = new URLSearchParams(prev)
@@ -67,9 +85,10 @@ export default function StorageBucket({ connectionId }: Props) {
         next.delete('entry')
         return next
       },
-      { replace: false },
+      { replace },
     )
   }, [setSearchParams])
+  const fileNavigation = fileNavigationOf({ selected, previewableKeys, open: key => setSelected(key, { replace: true }) })
 
   // entry だけを出し入れする (preview は保持)。tar の中でエントリを開閉するのに使い、
   // push なので「開く = 履歴 1 段」「戻る = モーダルが閉じる」が自然に成立する。
@@ -143,6 +162,7 @@ export default function StorageBucket({ connectionId }: Props) {
               onSelectFile={setSelected}
               selectedKey={selected}
               onLocationListing={reportLocationListing}
+              onPreviewableKeys={reportPreviewableKeys}
             />
             <PreviewDrawer
               connectionId={connectionId}
@@ -155,6 +175,7 @@ export default function StorageBucket({ connectionId }: Props) {
               onResizeKeyDown={onResizeKeyDown}
               onResetWidth={resetWidth}
               widthCustomized={widthCustomized}
+              fileNavigation={fileNavigation}
             />
           </div>
         </>

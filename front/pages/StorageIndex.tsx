@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react'
+import {useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
 import {createPortal, flushSync} from 'react-dom'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {Gauge, Tags} from 'lucide-react'
@@ -14,10 +14,16 @@ import {TagPicker} from '../components/TagPicker'
 import {TagSearchView} from '../components/TagSearchView'
 import {ViewBreadcrumb} from '../components/ViewBreadcrumb'
 import {useTagsEnabled} from '../lib/useFeatureEnabled'
+import {useHasPermission} from '../lib/useHasPermission'
+import {useCanEditTagAssignments} from '../lib/useCanEditTagAssignments'
+import {ViewOnlyNote} from '../components/PermissionNotice'
+import {translateInternalPermission} from '../i18n/translateInternalPermission'
 import {CopyMenu, type MenuItem} from '../components/CopyMenu'
 import {absoluteUrl} from '../lib/route'
+import {fmtDateTime} from '../lib/format'
 import type {ListBuckets, Tag} from '../lib/api/types'
 import {createRevalidationReceiver} from '../lib/revalidationReceiver'
+import {isOwnRowKey, useTableRowNavigation, type RowNavigationProps} from '../lib/useTableRowNavigation'
 import { useLocalizedMemo } from '../i18n/useLocalizedMemo'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -107,6 +113,10 @@ export default function StorageIndex({connectionId}: Props) {
     }, [refresh])
 
     const tagsEnabled = useTagsEnabled()
+    // 使用中に入れるのは favorites:write、外すのは favorites:delete (API の検査と同じ)。
+    const canAddToInUse = useHasPermission('favorites:write')
+    const canRemoveFromInUse = useHasPermission('favorites:delete')
+    const canEditTagAssignments = useCanEditTagAssignments()
     const [allTags, setAllTags] = useState<Tag[]>([])
     const [bucketTags, setBucketTags] = useState<Record<string, string[]>>({})
 
@@ -166,6 +176,9 @@ export default function StorageIndex({connectionId}: Props) {
         (favorites.has(b.name) ? favoriteRows : otherRows).push(b)
     }
     const hasBucketsInUse = favoriteRows.length > 0
+    // 使用中を入れることも外すこともできない人には、上の表の見出しの下に、見るだけであることを書く。
+    // 灰色のチェックボックスだけでは、壊れているのか許されていないのかが分からない。
+    const inUseViewOnly = !canAddToInUse && !canRemoveFromInUse
 
     // タグ検索は ?view=tags で表現する。固定セグメント
     // (/storage/:connectionId/tags) にすると "tags" という名前のバケットが
@@ -181,17 +194,20 @@ export default function StorageIndex({connectionId}: Props) {
         )
     }
 
-    const bucketRow = (b: BucketRow, inUse: boolean) => (
+    const bucketRow = (inUse: boolean) => (b: BucketRow, navigation: RowNavigationProps) => (
         <BucketTableRow
             key={b.name}
             connectionId={connectionId}
             bucket={b}
             inUse={inUse}
             onToggle={() => toggleFavorite(b.name)}
+            canToggleInUse={inUse ? canRemoveFromInUse : canAddToInUse}
             allTags={allTags}
             tagIds={bucketTags[b.name] ?? []}
             onTagsChange={handleTagsChange}
             tagsEnabled={tagsEnabled}
+            canEditTagAssignments={canEditTagAssignments}
+            {...navigation}
         />
     )
 
@@ -245,9 +261,12 @@ export default function StorageIndex({connectionId}: Props) {
             )}
 
             {hasBucketsInUse && (
-                <BucketSection title={translate('storageIndex.bucketsInUse')}>
-                    {favoriteRows.map(b => bucketRow(b, true))}
-                </BucketSection>
+                <BucketSection
+                    title={translate('storageIndex.bucketsInUse')}
+                    viewOnly={inUseViewOnly}
+                    buckets={favoriteRows}
+                    renderRow={bucketRow(true)}
+                />
             )}
 
             {/* 使用中が 0 件のときに「その他の」と書くと、何に対するその他か分からない。
@@ -256,23 +275,38 @@ export default function StorageIndex({connectionId}: Props) {
                 <BucketSection
                     title={translate(hasBucketsInUse ? 'storageIndex.otherBuckets' : 'storageIndex.buckets')}
                     note={hasBucketsInUse ? undefined : translate('storageIndex.checkInUseToGroupBucketsAtTheTop')}
-                >
-                    {otherRows.map(b => bucketRow(b, false))}
-                </BucketSection>
+                    viewOnly={inUseViewOnly && !hasBucketsInUse}
+                    buckets={otherRows}
+                    renderRow={bucketRow(false)}
+                />
             )}
         </section>
     )
 }
 
-/** バケットの表 1 つ分 (見出し + 共通の表)。使っているもの・その他で 2 つ並ぶ。 */
-function BucketSection({title, note, children}: { title: string; note?: string; children: ReactNode }) {
+/**
+ * バケットの表 1 つ分 (見出し + 共通の表)。使っているもの・その他で 2 つ並ぶ。
+ * キーボードでは表ごとに 1 つの Tab の止まり先で、↑↓ Home End で行を移り、Enter でバケットを開く
+ * (ディレクトリの一覧と同じ)。Tab で止まるのは今の行と、その行の使用中のチェックと「⋯」だけ。
+ */
+function BucketSection({title, note, viewOnly = false, buckets, renderRow}: {
+    title: string
+    note?: string
+    /** 使用中を変えられないことを見出しの下に書くか。並ぶ表のうち上のものにだけ書く。 */
+    viewOnly?: boolean
+    buckets: BucketRow[]
+    renderRow: (bucket: BucketRow, navigation: RowNavigationProps) => ReactNode
+}) {
   useLocale()
+    const {tbodyRef, activeRowId, onRowFocus, moveFocus} = useTableRowNavigation({rowIds: buckets.map(b => b.name)})
+    const onNavigationKey = useCallback((event: KeyboardEvent<HTMLTableRowElement>) => moveFocus(event) !== null, [moveFocus])
     return (
         <section className="bucket-section">
             <div className="section-heading">
                 <h2>{title}</h2>
             </div>
             {note && <p className="muted bucket-section-note">{note}</p>}
+            {viewOnly && <ViewOnlyNote permission="favorites:write"/>}
             <div className="table-scroll">
                 <table className="bucket-table">
                     <thead>
@@ -284,7 +318,9 @@ function BucketSection({title, note, children}: { title: string; note?: string; 
                         <th scope="col" className="bucket-col-actions"><span className="sr-only">{translate('common.actions')}</span></th>
                     </tr>
                     </thead>
-                    <tbody>{children}</tbody>
+                    <tbody ref={tbodyRef}>
+                        {buckets.map(b => renderRow(b, {active: b.name === activeRowId, onRowFocus, onNavigationKey}))}
+                    </tbody>
                 </table>
             </div>
         </section>
@@ -301,11 +337,15 @@ function inUseCheckboxId(bucketName: string): string {
 const ROW_CONTROLS = 'a, button, input, label, .bucket-col-use, .bucket-col-actions'
 
 function BucketTableRow({
-                            connectionId, bucket, inUse, onToggle, allTags, tagIds, onTagsChange, tagsEnabled,
-                        }: {
+                            connectionId, bucket, inUse, onToggle, canToggleInUse, allTags, tagIds, onTagsChange,
+                            tagsEnabled, canEditTagAssignments, active, onRowFocus, onNavigationKey,
+                        }: RowNavigationProps & {
     connectionId: string; bucket: BucketRow; inUse: boolean; onToggle: () => void
+    /** 今の状態から使用中を切り替える権限があるか。無ければチェックボックスを無効にする。 */
+    canToggleInUse: boolean
     allTags: Tag[]; tagIds: string[]; onTagsChange: (bucketName: string, tagIds: string[]) => void
     tagsEnabled: boolean
+    canEditTagAssignments: boolean
 }) {
   useLocale()
     const navigate = useNavigate()
@@ -315,13 +355,17 @@ function BucketTableRow({
     // バケット直下を指す URL。パンくず (prefix='') と同じ形に揃えるので
     // S3 URL は末尾スラッシュ付き `s3://<bucket>/` になる。
     const bucketHref = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket.name)}/`
+    const showsTagPicker = tagsEnabled && canEditTagAssignments
     const items = useLocalizedMemo<MenuItem[]>(() => [
-        ...(tagsEnabled
+        ...(showsTagPicker
             ? [{kind: 'action' as const, label: translate('tagPicker.assignTags'), onSelect: () => setPickerOpen(true)}]
             : []),
         {kind: 'copy', label: translate('common.copyWebUrl'), value: absoluteUrl(bucketHref)},
         {kind: 'copy', label: translate('common.copyS3Url'), value: `s3://${bucket.name}/`},
-    ], [bucketHref, bucket.name, tagsEnabled])
+    ], [bucketHref, bucket.name, showsTagPicker])
+    const inUseTitle = !canToggleInUse
+        ? translate('permissionNotice.required', {value0: translateInternalPermission(inUse ? 'favorites:delete' : 'favorites:write')})
+        : translate(inUse ? 'storageIndex.removeFromBucketsInUse' : 'storageIndex.addToBucketsInUse')
 
     // 行のどこを押してもバケットへ入れるようにする (名前の文字列だけが当たり判定だと
     // 狭くて押しづらい)。名前の列は <a> の当たり判定を列全体へ広げ (after:inset-0)、
@@ -331,19 +375,33 @@ function BucketTableRow({
         if ((event.target as Element).closest(ROW_CONTROLS)) return
         navigate(bucketHref)
     }
+    const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+        if (!isOwnRowKey(event) || onNavigationKey(event) || event.key !== 'Enter') return
+        event.preventDefault()
+        navigate(bucketHref)
+    }
+    const tabIndex = active ? 0 : -1
 
     return (
         <>
-            <tr className="bucket-row" onClick={openFromRow}>
+            <tr
+                className="bucket-row"
+                tabIndex={tabIndex}
+                onClick={openFromRow}
+                onFocus={() => onRowFocus(bucket.name)}
+                onKeyDown={onKeyDown}
+            >
                 <td className="bucket-col-use">
                     <label
                         className="bucket-use"
                         htmlFor={checkboxId}
-                        title={inUse ? translate('storageIndex.removeFromBucketsInUse') : translate('storageIndex.addToBucketsInUse')}
+                        title={inUseTitle}
                     >
                         <input
                             id={checkboxId}
                             type="checkbox"
+                            tabIndex={tabIndex}
+                            disabled={!canToggleInUse}
                             checked={inUse}
                             onChange={onToggle}
                             aria-label={translate(inUse ? 'storageIndex.removeBucketFromBucketsInUse' : 'storageIndex.addBucketToBucketsInUse', { value0: bucket.name })}
@@ -352,7 +410,8 @@ function BucketTableRow({
                 </td>
                 <td className="bucket-col-name">
                     <div className="bucket-name">
-                        <Link to={bucketHref}>
+                        {/* キーボードでは行で Enter を押して開くので、リンクは Tab で止めない。 */}
+                        <Link to={bucketHref} tabIndex={-1}>
                             {bucket.name}
                         </Link>
                         {tags.length > 0 && (
@@ -362,9 +421,13 @@ function BucketTableRow({
                         )}
                     </div>
                 </td>
-                <td className="bucket-col-date mono">{bucket.creationDate?.slice(0, 10) ?? ''}</td>
+                <td className="bucket-col-date mono">{bucket.creationDate ? fmtDateTime(bucket.creationDate) : ''}</td>
                 <td className="bucket-col-actions">
-                    <CopyMenu items={items}/>
+                    <CopyMenu
+                        items={items}
+                        ariaLabel={translate('copyMenu.actionsFor', {value0: bucket.name})}
+                        tabIndex={tabIndex}
+                    />
                 </td>
             </tr>
             {/* 表の外 (body) に出す: <tbody> の中に <div> を作らず、ダイアログの中の

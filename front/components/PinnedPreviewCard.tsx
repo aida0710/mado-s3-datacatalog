@@ -34,7 +34,7 @@ function PinnedTextBody({ name, url }: { name: string; url: string }) {
   if (sniffed.status === 'binary') return <UnsupportedPreview />
   return (
     <div className="preview-stack pinned-text">
-      <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} />
+      <TextPreviewBody name={name} text={sniffed.text} truncated={sniffed.truncated} totalBytes={sniffed.totalBytes} />
     </div>
   )
 }

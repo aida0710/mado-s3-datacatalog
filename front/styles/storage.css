@@ -120,9 +120,10 @@ tr.selected .storage-meter {
   max-width: 300px;
   gap: 8px;
 }
+/* 「Connection」の見出し。値 (接続名) との違いは色で付け、文字は 12px を下回らせない。 */
 .connection-switcher-label {
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .connection-switcher-name {
   min-width: 0;
@@ -145,7 +146,7 @@ tr.selected .storage-meter {
   padding: 6px 14px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .connection-switcher-list {
   flex: 1 1 auto;
@@ -553,7 +554,8 @@ tr.selected .storage-meter {
   width: 112px;
 }
 .entry-table .entry-col-modified {
-  width: 112px;
+  /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
+  width: 160px;
 }
 .entry-table .entry-col-actions,
 .entry-table .entry-cell-actions {
@@ -1008,7 +1010,8 @@ tr.est-detail:hover > td {
   padding-block: 10px;
 }
 .bucket-table .bucket-col-date {
-  width: 120px;
+  /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
+  width: 160px;
   color: var(--muted);
 }
 .bucket-table .bucket-col-actions {
@@ -1018,6 +1021,21 @@ tr.est-detail:hover > td {
 }
 .bucket-row {
   cursor: pointer;
+}
+/* 行は ↑↓ で移る止まり先 (ディレクトリの一覧と同じ)。今の行に枠を出す。名前の欄は、リンクの押せる範囲を
+   広げるために position: relative で、行の outline の上に描かれて枠が切れる。そこで枠は欄ごとの内側の影で描く。 */
+.bucket-row:focus-visible {
+  outline: none;
+}
+.bucket-row:focus-visible > td {
+  --bucket-row-focus-edges: inset 0 2px var(--accent), inset 0 -2px var(--accent);
+  box-shadow: var(--bucket-row-focus-edges);
+}
+.bucket-row:focus-visible > td:first-child {
+  box-shadow: inset 2px 0 var(--accent), var(--bucket-row-focus-edges);
+}
+.bucket-row:focus-visible > td:last-child {
+  box-shadow: inset -2px 0 var(--accent), var(--bucket-row-focus-edges);
 }
 .bucket-use {
   display: inline-flex;
@@ -1170,10 +1188,11 @@ tr.est-detail:hover > td {
   padding: 14px 16px;
   background: var(--surface);
 }
+/* 欄名は値との違いを色で付け、文字は説明文と同じ大きさにする。11px では 1440 の画面でも読みにくい。 */
 .capacity-summary dt,
 .capacity-metrics dt {
   color: var(--muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 .capacity-summary dd {
   margin: 4px 0 0;

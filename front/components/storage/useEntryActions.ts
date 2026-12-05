@@ -7,7 +7,9 @@ import { absoluteUrl, encPath } from '../../lib/route'
 import { usePlayerDeck } from '../../lib/playerDeck'
 import { usePinnedPreviews } from '../../lib/pinnedPreviews'
 import { useCapabilities } from '../../lib/useCapabilities'
+import { useCanEditTagAssignments } from '../../lib/useCanEditTagAssignments'
 import type { MenuItem } from '../CopyMenu'
+import type { SelectFile } from './EntryTable'
 import { useLocalizedMemo } from '../../i18n/useLocalizedMemo'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
@@ -57,14 +59,16 @@ export function useDirectoryEntryActions({
 }: DirectoryEntryInput) {
   useLocale()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const canEditTagAssignments = useCanEditTagAssignments()
+  const showsTagPicker = tagsEnabled && canEditTagAssignments
   const href = `/storage/${encodeURIComponent(connectionId)}/${encodeURIComponent(bucket)}/${encPath(directory)}`
   const s3Url = `s3://${bucket}/${directory}`
   const webUrl = absoluteUrl(href)
   const items = useLocalizedMemo<MenuItem[]>(() => [
-    ...(tagsEnabled ? [assignTagsItem(() => setPickerOpen(true))] : []),
+    ...(showsTagPicker ? [assignTagsItem(() => setPickerOpen(true))] : []),
     { kind: 'copy', label: translate('common.copyWebUrl'), value: webUrl },
     { kind: 'copy', label: translate('common.copyS3Url'), value: s3Url },
-  ], [webUrl, s3Url, tagsEnabled])
+  ], [webUrl, s3Url, showsTagPicker])
   const tail = tailOf(directory, prefix)
   return {
     tail,
@@ -84,7 +88,7 @@ interface FileEntryInput extends EntryTagProps {
   bucket: string
   /** プレビューで見せられるものがあるか (hasViewablePreview)。ピン留めを出すかの判定に使う。 */
   previewable: boolean
-  onSelectFile?: (key: string) => void
+  onSelectFile?: SelectFile
 }
 
 export function useFileEntryActions({
@@ -94,6 +98,8 @@ export function useFileEntryActions({
   const deck = usePlayerDeck()
   const pinned = usePinnedPreviews()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const canEditTagAssignments = useCanEditTagAssignments()
+  const showsTagPicker = tagsEnabled && canEditTagAssignments
   const select = useCallback(() => onSelectFile?.(file.key), [onSelectFile, file.key])
   // Web URL は dashboard origin + 現在ナビゲーション + ?preview=<key>。
   // 別ユーザに送ると「直リンクで preview drawer が開く」共有 URL になる。
@@ -122,14 +128,14 @@ export function useFileEntryActions({
       label: translate('common.pin'),
       onSelect: () => pinned.addPin({ connectionId, bucket, key: file.key }),
     }] : []),
-    ...(tagsEnabled ? [assignTagsItem(() => setPickerOpen(true))] : []),
+    ...(showsTagPicker ? [assignTagsItem(() => setPickerOpen(true))] : []),
     ...(capabilities.download
       ? [{ kind: 'download' as const, label: translate('useEntryActions.downloadThisFile'), href: downloadUrl, filename }]
       : []),
     { kind: 'copy',     label: translate('common.copyWebUrl'),           value: webUrl },
     { kind: 'copy',     label: translate('common.copyS3Url'),            value: s3Url },
   ], [
-    isAudio, capabilities.preview, capabilities.download, previewable, tagsEnabled, deck, pinned,
+    isAudio, capabilities.preview, capabilities.download, previewable, showsTagPicker, deck, pinned,
     connectionId, bucket, file.key, downloadUrl, webUrl, s3Url, filename,
   ])
   const tail = tailOf(file.key, prefix)

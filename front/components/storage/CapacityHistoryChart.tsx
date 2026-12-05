@@ -8,8 +8,7 @@ import type { CapacityPoint } from '../../lib/api/types'
 import {
   capacityByteTicks, capacityChartData, capacityTimeDomain, capacityTimeTicks, type CapacityChartPoint,
 } from '../../lib/capacityChart'
-import { fmtSize, fmtCount, fmtDateTimeWithSeconds } from '../../lib/format'
-import { getIntlLocale } from '../../i18n/locale'
+import { fmtSize, fmtCount, fmtDateTime, fmtMonthDay, fmtTime } from '../../lib/format'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
@@ -39,18 +38,17 @@ function CapacityTooltip({ active, payload, label }: {
   if (!active || !point || point.totalBytes == null) return null
   return (
     <div className="capacity-tooltip">
-      <p className="muted">{fmtDateTimeWithSeconds(Number(label))}</p>
+      <p className="muted">{fmtDateTime(Number(label))}</p>
       <p className="capacity-tooltip-value">{fmtSize(point.totalBytes)}</p>
       <p className="muted">{point.objectCount == null ? null : fmtCount(point.objectCount)} {translate('capacityHistoryChart.objects', { count: point.objectCount ?? 0 })}</p>
     </div>
   )
 }
 
+// 目盛りもほかの日時と同じ ISO の並び (09-18・03:40) にする。言語ごとの書き方 (9/18) に任せると、
+// 同じ画面の表やツールチップの日時と形がそろわない。
 function formatTimeTick(value: number, unit: 'time' | 'date'): string {
-  const date = new Date(value)
-  return unit === 'time'
-    ? date.toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    : date.toLocaleDateString(getIntlLocale(), { month: 'numeric', day: 'numeric' })
+  return unit === 'time' ? fmtTime(value) : fmtMonthDay(value)
 }
 
 /** バケット、またはバケット直下のディレクトリの容量推移。label は読み上げと表の見出しに使う。
@@ -112,7 +110,7 @@ export default function CapacityHistoryChart({ points, days, label }: {
         <thead><tr><th>{translate('capacityHistoryChart.retrievedAt')}</th><th>{translate('common.capacity')}</th><th>{translate('common.objectCount')}</th></tr></thead>
         <tbody>{points.map(point => (
           <tr key={point.collectedAt}>
-            <td>{fmtDateTimeWithSeconds(point.collectedAt)}</td>
+            <td>{fmtDateTime(point.collectedAt)}</td>
             <td>{fmtSize(point.totalBytes)}</td>
             <td>{fmtCount(point.objectCount)}</td>
           </tr>

@@ -15,8 +15,8 @@ function scanOf(overrides: Partial<SummaryScan>): SummaryScan {
   return { result: null, scannedAt: null, running: false, scannedCount: 0, error: null, ...overrides }
 }
 
-function renderSummary(overrides: Partial<SummaryScan>, { scanEnabled = true, onOpen = () => {} } = {}) {
-  return render(<ScanSummary scan={scanOf(overrides)} scanEnabled={scanEnabled} onOpen={onOpen} />)
+function renderSummary(overrides: Partial<SummaryScan>, { canStartScan = true, onOpen = () => {} } = {}) {
+  return render(<ScanSummary scan={scanOf(overrides)} canStartScan={canStartScan} onOpen={onOpen} />)
 }
 
 describe('ScanSummary', () => {
@@ -48,8 +48,8 @@ describe('ScanSummary', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
-  it('走査を許可しない接続で未走査なら、何も出さない', () => {
-    const { container } = renderSummary({}, { scanEnabled: false })
+  it('走査を始められないときに未走査なら、何も出さない', () => {
+    const { container } = renderSummary({}, { canStartScan: false })
     expect(container).toBeEmptyDOMElement()
   })
 

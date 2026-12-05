@@ -3,17 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
-import { fmtSize } from '../../lib/format'
-import { hasViewablePreview, previewAccess } from '../../lib/previewAccess'
+import { fmtDateTime, fmtSize } from '../../lib/format'
 import { focusPreviewHeading, PREVIEW_DRAWER_ID } from '../../lib/previewFocus'
 import { isRowActivation } from '../../lib/rowClick'
-import { useCapabilities } from '../../lib/useCapabilities'
 import { useIsCompact } from '../../lib/useIsCompact'
+import { isOwnRowKey, useTableRowNavigation, type RowNavigationProps } from '../../lib/useTableRowNavigation'
 import { CopyMenu } from '../CopyMenu'
 import { EntryLabel } from './EntryLabel'
 import { EntryTagPicker } from './EntryTagPicker'
 import { useDirectoryEntryActions, useFileEntryActions, type EntryTagProps } from './useEntryActions'
-import { useEntryRowNavigation } from './useEntryRowNavigation'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
@@ -24,22 +22,22 @@ import { translate } from '../../i18n/translate'
 // 640px 未満は列を Name と操作だけにし、サイズ・更新日は名前の下の 1 行に回す。
 //
 // キーボードでは表全体が 1 つの Tab の止まり先で、↑↓ Home End で行を移り、Enter で開く
-// (useEntryRowNavigation)。Tab で止まるのは今の行と、その行の「⋯」だけ。
+// (useTableRowNavigation)。Tab で止まるのは今の行と、その行の「⋯」だけ。
+
+export interface SelectFileOptions {
+  /** 履歴を積まずに今の項目を置き換える。↑↓ や前後のボタンで隣のファイルへ移るとき。 */
+  replace?: boolean
+}
+
+/** ファイルをプレビューで開く。 */
+export type SelectFile = (key: string, options?: SelectFileOptions) => void
 
 interface RowLayout {
   /** 640px 未満の形 (列を減らす)。 */
   compact: boolean
 }
 
-interface RowNavigation {
-  /** Tab で入る行か (roving tabindex)。この行と、その行のメニューだけを Tab の止まり先にする。 */
-  active: boolean
-  onRowFocus: (rowId: string) => void
-  /** 行を移るキー (↑↓ Home End) なら扱って true を返す。 */
-  onNavigationKey: (event: KeyboardEvent<HTMLTableRowElement>) => boolean
-}
-
-interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigation {
+interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigationProps {
   directory: string
   prefix: string
   connectionId: string
@@ -47,7 +45,7 @@ interface DirectoryEntryProps extends EntryTagProps, RowLayout, RowNavigation {
   onTagsChange?: (path: string, tagIds: string[]) => void
 }
 
-interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigation {
+interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigationProps {
   file: StorageFileEntry
   prefix: string
   connectionId: string
@@ -56,13 +54,8 @@ interface FileEntryProps extends EntryTagProps, RowLayout, RowNavigation {
   selected: boolean
   /** プレビューで見せられるものがあるか。無ければ行を押しても開かない。 */
   previewable: boolean
-  onSelectFile?: (key: string) => void
+  onSelectFile?: SelectFile
   onTagsChange?: (path: string, tagIds: string[]) => void
-}
-
-/** 行そのもので押したキーか。行の中のメニューで押したキーはメニューが自分で扱う。 */
-function isOwnRowKey(event: KeyboardEvent<HTMLTableRowElement>): boolean {
-  return event.target === event.currentTarget
 }
 
 // 行ごとに memo 化することで、StorageBrowser が loading フラグなどで再レンダしても、
@@ -121,7 +114,8 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
   } = props
   const entry = useFileEntryActions(props)
   const size = fmtSize(file.size)
-  const modified = file.lastModified?.slice(0, 10) ?? ''
+  // 日付だけを ISO の文字列から切り出すと UTC の日付になり、日本時間の 0〜9 時の更新は前の日に見える。
+  const modified = file.lastModified ? fmtDateTime(file.lastModified) : ''
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
     if (!isOwnRowKey(event) || onNavigationKey(event)) return
     if (!previewable || (event.key !== 'Enter' && event.key !== ' ')) return
@@ -172,9 +166,11 @@ interface Props {
   prefix: string
   connectionId: string
   bucket: string
-  onSelectFile?: (key: string) => void
+  onSelectFile?: SelectFile
   /** プレビューで開いているファイルのキー。その行を選択中にする。 */
   selectedKey?: string | null
+  /** プレビューで見せられるものがあるファイルのキー (StorageBrowser が接続の権限から決める)。ほかの行は押しても開かない。 */
+  previewableKeys: readonly string[]
   allTags?: Tag[]
   /** タグ機能の全体トグル (Settings → 機能)。false ならタグ関連の導線を出さない。 */
   tagsEnabled?: boolean
@@ -183,7 +179,7 @@ interface Props {
 }
 
 export function EntryTable({
-  dirs, files, prefix, connectionId, bucket, onSelectFile, selectedKey = null,
+  dirs, files, prefix, connectionId, bucket, onSelectFile, selectedKey = null, previewableKeys,
   allTags = [], tagsByPath = {}, onTagsChange, tagsEnabled = true,
 }: Props) {
   useLocale()
@@ -191,23 +187,20 @@ export function EntryTable({
   // 900px 未満はプレビューが一覧の下に積まれ、開いたファイルが変わるたびにプレビューへ送られる
   // (useStackedPreviewFocus)。↑↓ で開くファイルを追わせると一覧から引き離されるので、追うのは横に並ぶときだけ。
   const stacked = useMediaQuery(narrowerThan('md'))
-  const capabilities = useCapabilities(connectionId)
-  const previewableKeys = useMemo(
-    () => new Set(files.filter(f => hasViewablePreview(previewAccess({ key: f.key }, capabilities))).map(f => f.key)),
-    [files, capabilities],
-  )
+  const previewable = useMemo(() => new Set(previewableKeys), [previewableKeys])
   const rowIds = useMemo(() => [...dirs, ...files.map(f => f.key)], [dirs, files])
   const previewOpen = selectedKey != null
-  const { tbodyRef, activeRowId, onRowFocus, moveFocus } = useEntryRowNavigation({ rowIds, preferredRowId: selectedKey })
+  const { tbodyRef, activeRowId, onRowFocus, moveFocus } = useTableRowNavigation({ rowIds, preferredRowId: selectedKey })
   const onNavigationKey = useCallback((event: KeyboardEvent<HTMLTableRowElement>): boolean => {
     const index = moveFocus(event)
     if (index === null) return false
     // プレビューを開いている間は、移った先のファイルを開く (音声は再生ボタンを押すまで鳴らない)。
     // ディレクトリや見せられないファイルの行では、開いているファイルをそのままにする。
+    // 移るたびに履歴を積まない (積むと、一覧より前の画面へ戻るのに、戻るを移った回数だけ押すことになる)。
     const rowId = rowIds[index]
-    if (previewOpen && !stacked && rowId !== undefined && previewableKeys.has(rowId)) onSelectFile?.(rowId)
+    if (previewOpen && !stacked && rowId !== undefined && previewable.has(rowId)) onSelectFile?.(rowId, { replace: true })
     return true
-  }, [moveFocus, rowIds, previewOpen, stacked, previewableKeys, onSelectFile])
+  }, [moveFocus, rowIds, previewOpen, stacked, previewable, onSelectFile])
   const shared = { prefix, connectionId, bucket, allTags, onTagsChange, tagsEnabled, compact, onRowFocus, onNavigationKey }
   return (
     <div className={compact ? 'table-scroll entry-table compact' : 'table-scroll entry-table'}>
@@ -221,7 +214,7 @@ export function EntryTable({
           </tr>
         </thead>
         <tbody ref={tbodyRef}>
-          {/* 並びは rowIds と同じにする (useEntryRowNavigation が行の番号で引く)。 */}
+          {/* 並びは rowIds と同じにする (useTableRowNavigation が行の番号で引く)。 */}
           {dirs.map(d => (
             <DirectoryRow key={d} directory={d} tagIds={tagsByPath[d] ?? []} active={d === activeRowId} {...shared} />
           ))}
@@ -231,7 +224,7 @@ export function EntryTable({
               file={f}
               tagIds={tagsByPath[f.key] ?? []}
               selected={f.key === selectedKey}
-              previewable={previewableKeys.has(f.key)}
+              previewable={previewable.has(f.key)}
               active={f.key === activeRowId}
               onSelectFile={onSelectFile}
               {...shared}

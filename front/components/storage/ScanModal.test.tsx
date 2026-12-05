@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScanModal } from './ScanModal'
 import { useDirectoryScan } from './useDirectoryScan'
+import type { ScanAccess } from './useScanAccess'
 import { api } from '../../lib/api/client'
 
 vi.mock('../../lib/api/client', () => ({
@@ -27,10 +28,12 @@ const mock = (fn: unknown): ReturnType<typeof vi.fn> => fn as ReturnType<typeof 
 
 beforeEach(() => vi.clearAllMocks())
 
+const FULL_SCAN_ACCESS: ScanAccess = { startBlockedReason: null, canCancel: true }
+
 /** 一覧と同じく、走査の見張りを持つ側からダイアログへ渡して描く。 */
-function ScanDialog({ scanEnabled = true }: { scanEnabled?: boolean }) {
+function ScanDialog({ scanAccess = FULL_SCAN_ACCESS }: { scanAccess?: ScanAccess }) {
   const scan = useDirectoryScan('c1', 'b1', 'p/')
-  return <ScanModal connectionId="c1" bucket="b1" prefix="p/" scan={scan} scanEnabled={scanEnabled} onClose={() => {}} />
+  return <ScanModal connectionId="c1" bucket="b1" prefix="p/" scan={scan} scanAccess={scanAccess} onClose={() => {}} />
 }
 
 describe('ScanModal', () => {
@@ -260,11 +263,25 @@ describe('ScanModal — 移送の見積もりタブ', () => {
   })
 })
 
-describe('走査を許可しない接続', () => {
-  it('未走査なら、走査する代わりに許可していないことを書く', async () => {
+describe('走査を始められないとき', () => {
+  const blocked: ScanAccess = { startBlockedReason: '始められない理由', canCancel: false }
+
+  it('未走査なら、走査する代わりに始められない理由を書く', async () => {
     mock(api.latestScan).mockResolvedValue(null)
-    render(<ScanDialog scanEnabled={false} />)
-    expect(await screen.findByText('この接続は配下の走査を許可していません。')).toBeInTheDocument()
+    render(<ScanDialog scanAccess={blocked} />)
+    expect(await screen.findByText('始められない理由')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '走査する' })).toBeNull()
+  })
+
+  it('ほかの人が始めた走査が走っていれば進み具合は出すが、中止できなければ中止のボタンを出さない', async () => {
+    mock(api.latestScan).mockResolvedValue({
+      id: 42, status: 'running', progress: { kind: 'count', done: 88000 }, result: null,
+    })
+    mock(api.getJob).mockResolvedValue({
+      id: 42, status: 'running', progress: { kind: 'count', done: 92000 }, result: null,
+    })
+    render(<ScanDialog scanAccess={blocked} />)
+    expect(await screen.findByText('走査済み')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '中止' })).toBeNull()
   })
 })

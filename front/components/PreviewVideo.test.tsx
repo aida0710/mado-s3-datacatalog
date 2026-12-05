@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PreviewVideo } from './PreviewVideo'
 
@@ -60,5 +60,40 @@ describe('PreviewVideo', () => {
     } as unknown as Response)
     render(<PreviewVideo connectionId="c" bucket="b" k="shard.tar.gz" entryPath="huge.mp4" />)
     expect(await screen.findByText(/entry exceeds preview limit/)).toBeInTheDocument()
+  })
+
+  it('単体の動画の再生に失敗し、先頭を取り直して無い (404) と分かったら、API の文を出して対象が無いと知らせる', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 404,
+      statusText: 'Not Found',
+      json: () => Promise.resolve({ error: 'object not found: gone.mp4', code: 'not_found' }),
+    } as unknown as Response)
+    const onMissing = vi.fn()
+    render(<PreviewVideo connectionId="c" bucket="b" k="gone.mp4" onMissing={onMissing} />)
+    expect(fetch).not.toHaveBeenCalled()
+
+    fireEvent.error(screen.getByLabelText('gone.mp4 の動画プレビュー'))
+
+    expect(await screen.findByText(/object not found: gone\.mp4/)).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/preview/video'),
+      expect.objectContaining({ headers: { Range: 'bytes=0-0' } }),
+    )
+    expect(onMissing).toHaveBeenCalledOnce()
+    expect(screen.queryByLabelText('gone.mp4 の動画プレビュー')).toBeNull()
+  })
+
+  it('取り直した先頭が取れたら (形式が再生できないだけ)、動画の表示のままにし、対象が無いとは知らせない', async () => {
+    const cancel = vi.fn(() => Promise.resolve())
+    vi.mocked(fetch).mockResolvedValue({ ok: true, status: 206, body: { cancel } } as unknown as Response)
+    const onMissing = vi.fn()
+    render(<PreviewVideo connectionId="c" bucket="b" k="clip.mkv" onMissing={onMissing} />)
+
+    fireEvent.error(screen.getByLabelText('clip.mkv の動画プレビュー'))
+
+    await waitFor(() => expect(cancel).toHaveBeenCalled())
+    expect(screen.getByLabelText('clip.mkv の動画プレビュー')).toBeInTheDocument()
+    expect(onMissing).not.toHaveBeenCalled()
   })
 })

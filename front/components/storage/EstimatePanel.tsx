@@ -17,7 +17,7 @@ import { api } from '../../lib/api/client'
 import type { EstimateWarning, TransferCandidate, TransferEstimate } from '../../lib/api/types'
 import { groupTransferWarnings } from '../../lib/transferWarningGroups'
 import { fmtCacheAge, fmtCount, fmtDurationRange, fmtSize, fmtUsd } from '../../lib/format'
-import { useCanManageConnections } from '../../lib/useCanManageConnections'
+import { useHasPermission } from '../../lib/useHasPermission'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { TranslatedMessage } from '../../i18n/TranslatedMessage'
 import { pricingNoteMessage, transferWarningMessage } from '../../i18n/noticeMessages'
@@ -29,9 +29,9 @@ interface Props {
   connectionId: string
   bucket: string
   prefix: string
-  /** 未走査のときの「走査する」。走査を始め、進み具合の出る内訳タブへ移る。
-   *  走査を許可しない接続では渡さない。ボタンの代わりに理由を出す。 */
-  onStartScan?: () => void
+  /** 未走査のときの「走査する」の動き (走査を始め、進み具合の出る内訳タブへ移る)。
+   *  走査を始められないときは、ボタンの代わりに出す理由。 */
+  scanStart: { start: () => void } | { blockedReason: string }
 }
 
 /** 現在地の行の、移さないので値の無い欄。 */
@@ -194,9 +194,10 @@ function CandidateRow({ c, expanded, onToggle }: {
   )
 }
 
-export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Props) {
+export function EstimatePanel({ connectionId, bucket, prefix, scanStart }: Props) {
   useLocale()
-  const canManageConnections = useCanManageConnections()
+  const canManageConnections = useHasPermission('connections:manage')
+  const canRefreshPricing = useHasPermission('pricing:refresh')
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [openId, setOpenId] = useState<string | null>(null)
   /** 候補を絞るプロバイダ。null なら全部。 */
@@ -288,9 +289,9 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
     return (
       <div className="state-message">
         {translate('estimatePanel.aDirectorySummaryIsRequiredForAnEstimate')}
-        {onStartScan
-          ? <button type="button" className="button small" onClick={onStartScan}>{translate('common.scan')}</button>
-          : translate('common.directoryScansAreNotAllowed')}
+        {'start' in scanStart
+          ? <button type="button" className="button small" onClick={scanStart.start}>{translate('common.scan')}</button>
+          : scanStart.blockedReason}
       </div>
     )
   }
@@ -370,9 +371,12 @@ export function EstimatePanel({ connectionId, bucket, prefix, onStartScan }: Pro
             // 「取得できていない」と「無料」を取り違えさせない。
             : translate('estimatePanel.bundledPricingFromNotYetUpdated', { value0: catalog.asOf })}
         </span>
-        <button type="button" className="button small" onClick={refreshPricing} disabled={refreshing}>
-          {refreshing ? translate('common.updating') : translate('estimatePanel.updatePricing')}
-        </button>
+        {/* 単価の更新はジョブを走らせるので、権限 (pricing:refresh) が無い人には出さない。古いという表示は誰にでも出す。 */}
+        {canRefreshPricing && (
+          <button type="button" className="button small" onClick={refreshPricing} disabled={refreshing}>
+            {refreshing ? translate('common.updating') : translate('estimatePanel.updatePricing')}
+          </button>
+        )}
         {/* 更新に失敗しても単価は古いままなので、古いという表示は消さない。 */}
         {catalog.stale && !refreshing && (
           <strong>{translate('estimatePanel.pricingIsOutOfDate')}</strong>

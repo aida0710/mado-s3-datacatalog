@@ -8,7 +8,7 @@ import { previewAccess } from '../lib/previewAccess'
 import { useAudioSrc } from '../lib/useAudioSrc'
 import { useElapsedSeconds } from '../lib/useElapsedSeconds'
 import { AudioTimeline } from './AudioTimeline'
-import { useCanManageConnections } from '../lib/useCanManageConnections'
+import { useHasPermission } from '../lib/useHasPermission'
 import { useCapabilities } from '../lib/useCapabilities'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -156,7 +156,7 @@ export function PreviewAudio({ connectionId, bucket, k, entryPath, onMissing }: 
 
 /** 再生が止められている接続で、再生の代わりに出す理由。設定の場所は、変えられる人にだけ書く。 */
 function PlaybackDisabledNotice() {
-  const canManageConnections = useCanManageConnections()
+  const canManageConnections = useHasPermission('connections:manage')
   return (
     <p className="muted">
       {translate(canManageConnections ? 'previewAudio.playbackDisabledChangeInSettings' : 'previewAudio.playbackDisabled')}

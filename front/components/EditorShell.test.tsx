@@ -31,6 +31,8 @@ function shellWith(props: {
   } = props
 
   const router = createMemoryRouter([
+    // パンくずで離れた先。離れたかどうかを、この文が出るかで見る。
+    { path: '/storage/c/example-bucket/docs/', element: <p>docs の一覧</p> },
     {
       path: '*',
       element: (
@@ -193,6 +195,30 @@ describe('EditorShell — 離脱の警告', () => {
     await user.click(screen.getByRole('button', { name: 'キャンセル' }))
     expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('本文を変えたままパンくずで離れようとすると確かめ、断れば編集を続ける', async () => {
+    const user = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(shellWith({ initialBody: 'hello' }))
+    await user.type(screen.getByLabelText('Markdown body'), '!')
+
+    await user.click(screen.getByRole('link', { name: 'docs' }))
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Markdown body')).toHaveValue('hello!')
+    expect(screen.queryByText('docs の一覧')).toBeNull()
+  })
+
+  it('保存した後の移動は確かめない', async () => {
+    const user = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    render(shellWith({ initialBody: 'hello' }))
+    await user.type(screen.getByLabelText('Markdown body'), '!')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    await user.click(screen.getByRole('link', { name: 'docs' }))
+    expect(await screen.findByText('docs の一覧')).toBeInTheDocument()
+    expect(confirmSpy).not.toHaveBeenCalled()
   })
 
   it('本文を変えている間だけ beforeunload を登録し、戻せば外す', async () => {

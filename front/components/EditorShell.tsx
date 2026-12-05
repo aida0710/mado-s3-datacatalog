@@ -8,15 +8,10 @@
 // 本文を空にして保存すると README を消す (API が DeleteObject する)。README がまだ無いときは
 // 空のまま保存できない (0 バイトの README を作らない)。
 //
-// 離脱警告:
-//   - dirty (= 本文が変わった) のとき、ブラウザ閉じ・リロード時に
-//     beforeunload 警告を出す
-//   - 同サイト内のクライアントナビゲーション (Link 押下、戻る/進む) も React Router の
-//     useBlocker で confirm ダイアログを挟む
-//   - 保存成功直後は justSavedRef で 1 度だけ素通しさせる (保存後の遷移を阻害しない)
+// 本文を変えたまま離れるときは確かめる (useUnsavedChangesGuard)。保存した直後と、キャンセルで確かめた後の移動は止めない。
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useBlocker } from 'react-router-dom'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, ChevronUp, Folder } from 'lucide-react'
 import { useAuth } from '../lib/auth-context'
 import type { Crumb } from './Breadcrumb'
@@ -25,6 +20,7 @@ import { localizeMessage } from '../i18n/localizeMessage'
 import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
+import { useUnsavedChangesGuard } from '../lib/useUnsavedChangesGuard'
 
 /** 署名を変える画面。 */
 const SIGNATURE_SETTINGS_PATH = '/settings/account'
@@ -103,49 +99,19 @@ export function EditorShell({
   // モバイル時の sidebar (= ファイル参照ペイン) の開閉。デスクトップでは CSS により
   // この state は無視され、常時表示になる。
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  // 「保存直後の onSaved → navigate」 を useBlocker で阻害しないためのフラグ。
-  // useState だと state 更新が次レンダーまで反映されず blocker 関数のクロージャに
-  // 古い値が残るので、ref で同期更新する。
-  const justSavedRef = useRef(false)
-
   const dirty = body !== (savedBody ?? '')
+  const { allowNextNavigation } = useUnsavedChangesGuard(dirty, translate('editorShell.youHaveUnsavedChangesLeaveThisPage'))
   const bodyIsBlank = body.trim() === ''
   // 空の本文の保存は README を消すことになる。無い README は消せないので保存させない。
   const savingDeletesReadme = savedBody !== null && bodyIsBlank
   const nothingToCreate = savedBody === null && bodyIsBlank
-
-  // 1. ブラウザレベル離脱 (タブ閉じ / リロード / 外部 URL 遷移)
-  useEffect(() => {
-    if (!dirty) return
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      // Chrome 等は returnValue を空文字でセットすると標準警告を出す
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [dirty])
-
-  // 2. クライアント側ナビゲーション (Link 押下、戻る/進む) を React Router で堰き止め
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
-    if (justSavedRef.current) return false
-    return dirty && currentLocation.pathname !== nextLocation.pathname
-  })
-
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      const ok = window.confirm(translate('editorShell.youHaveUnsavedChangesLeaveThisPage'))
-      if (ok) blocker.proceed()
-      else blocker.reset()
-    }
-  }, [blocker])
 
   const save = async () => {
     setSaving(true)
     setError(null)
     try {
       await onSave(body)
-      justSavedRef.current = true
+      allowNextNavigation()
       onSaved()
     } catch (e) {
       setError((e as Error).message)
@@ -157,7 +123,7 @@ export function EditorShell({
   // 失敗はダイアログの中に出す (DeleteConfirmDialog が受け取る)。
   const deleteReadme = async () => {
     await onSave('')
-    justSavedRef.current = true
+    allowNextNavigation()
     onSaved()
   }
 
@@ -168,7 +134,8 @@ export function EditorShell({
 
   const handleCancel = () => {
     if (dirty && !window.confirm(translate('editorShell.youHaveUnsavedChangesLeaveThisPage'))) return
-    justSavedRef.current = true  // confirm 済みなので blocker は素通し
+    // ここで確かめたので、続く移動でもう一度確かめない。
+    allowNextNavigation()
     onCancel()
   }
 

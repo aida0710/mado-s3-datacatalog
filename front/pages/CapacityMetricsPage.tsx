@@ -4,8 +4,8 @@ import { ArrowRight, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
-import { useCanManageConnections } from '../lib/useCanManageConnections'
-import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
+import { useHasPermission } from '../lib/useHasPermission'
+import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
 import { ALL_TIME_DAYS } from '../lib/capacityChart'
 import { ViewBreadcrumb } from '../components/ViewBreadcrumb'
@@ -42,7 +42,9 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
   const [startedScan, setStartedScan] = useState<{ bucketCount: number } | null>(null)
   const [clock, setClock] = useState(() => Date.now())
   const connection = useConnection()
-  const canManage = useCanManageConnections()
+  const canManageConnections = useHasPermission('connections:manage')
+  // 「今すぐ全バケットを計測」の API (POST /storage/:id/capacity/scan) が求める権限。
+  const canMeasureCapacity = useHasPermission('capacity:operate')
   const measuringNotAllowed = measuringNotAllowedReason(connection)
 
   const refresh = useCallback(async () => {
@@ -168,14 +170,14 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
         </div>
         <div className="capacity-toolbar-end">
           {/* 一覧を取れないとき (鍵の誤りなど) こそ直す場所が要るので、接続設定へのリンクは失敗しても出す。 */}
-          {(overview || canManage) && (
+          {(overview || canManageConnections) && (
             <p className="muted">
               {overview && trackingScheduleText(overview.tracking)}
-              {overview && canManage && ' · '}
-              {canManage && <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link>}
+              {overview && canManageConnections && ' · '}
+              {canManageConnections && <Link to={`/settings/connections/${encodeURIComponent(connectionId)}`}>{translate('capacityMetricsPage.connectionSettings')}</Link>}
             </p>
           )}
-          {canManage && (
+          {canMeasureCapacity && (
             <button
               type="button"
               className="button small"
@@ -344,7 +346,7 @@ function BucketMetrics({ connectionId, history, days, scanJob, focused, measurin
         <CompactMetric label={translate('capacityMetricsPage.currentCapacity')} value={latest ? fmtSize(latest.totalBytes) : '—'} />
         <CompactMetric label={translate('common.changeSincePrevious')} value={latest && previous ? fmtCapacityDelta({ current: latest.totalBytes, previous: previous.totalBytes }) : '—'} />
         <CompactMetric label={translate('common.objectCount')} value={latest ? fmtCount(latest.objectCount) : '—'} />
-        <CompactMetric label={translate('capacityMetricsPage.lastRetrieved')} value={latest ? fmtDateTimeWithSeconds(latest.collectedAt) : '—'} />
+        <CompactMetric label={translate('capacityMetricsPage.lastRetrieved')} value={latest ? fmtDateTime(latest.collectedAt) : '—'} />
       </dl>
       {history.lastError && !scanJob && <p className="notice error">{localizeMessage(history.lastError)}</p>}
       <div className="capacity-chart">
