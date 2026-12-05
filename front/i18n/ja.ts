@@ -494,7 +494,7 @@ export const japaneseMessages = {
   "editorShell.deleteTheReadme": "READMEを削除",
   "editorShell.setASignatureToSave": "保存するには、{value0}で署名を設定してください。",
   "editorShell.signedAs": "署名: {value0}（{value1}で変更）",
-  "editorShell.theContentIsEmptySavingDeletesTheReadme": "本文が空です。保存するとREADME.mdを削除します。よろしいですか?",
+  "editorShell.theContentIsEmptySavingDeletesTheReadme": "本文が空です。保存するとREADME.mdを削除します。よろしいですか？",
   "editorShell.writeSomethingToCreateTheReadme": "本文を書くと保存できます。",
   "editorShell.youHaveUnsavedChangesLeaveThisPage": "未保存の変更があります。本当に離れますか？",
   "entryTable.name": "Name",
