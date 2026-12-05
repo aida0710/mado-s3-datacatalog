@@ -707,6 +707,7 @@ export const englishMessages = {
   "scanModal.directorySummary": "Directory summary",
   "scanModal.extensions": "Extensions",
   "scanModal.notScannedYet": "Not scanned yet.",
+  "scanModal.scanRequiresPermission": "Scanning requires the “{value0}” permission.",
   "scanModal.objects": "Objects",
   "scanModal.otherExtensions": "Other extensions",
   "scanModal.partialAfterCounting": "An error occurred after {value0} objects were counted, so this summary is partial.",

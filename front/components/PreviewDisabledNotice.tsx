@@ -1,5 +1,5 @@
 import type { ContentCapability } from '../lib/previewAccess'
-import { useCanManageConnections } from '../lib/useCanManageConnections'
+import { useHasPermission } from '../lib/useHasPermission'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
@@ -10,7 +10,7 @@ import { translate } from '../i18n/translate'
  */
 export function PreviewDisabledNotice({ capability }: { capability: ContentCapability }) {
   useLocale()
-  const canManageConnections = useCanManageConnections()
+  const canManageConnections = useHasPermission('connections:manage')
   return (
     <p className="muted">
       {translate(canManageConnections ? 'previewDisabledNotice.operationDisabledChangeInSettings' : 'previewDisabledNotice.operationDisabled', {

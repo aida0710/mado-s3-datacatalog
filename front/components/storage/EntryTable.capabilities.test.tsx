@@ -7,18 +7,23 @@ import { connectionWithCapabilities } from '../../tests/connectionWithCapabiliti
 import { canPreviewFile } from '../../lib/previewAccess'
 import { EntryTable } from './EntryTable'
 import { itemAt } from '../../tests/itemAt'
+import { SignedInAs } from '../../tests/SignedInAs'
+import type { BuiltInRole } from '../../tests/authAsRole'
 
 afterEach(() => vi.restoreAllMocks())
 
-function setup({ capabilities = {}, dirs = [], files }: {
+// タグを付けるには tags:write か tags:delete が要る。組み込みのロールでは curator と admin が持つ。
+function setup({ capabilities = {}, dirs = [], files, role = 'curator' }: {
   capabilities?: Partial<Capabilities>
   dirs?: string[]
   files: string[]
+  role?: BuiltInRole
 }) {
   const onSelectFile = vi.fn()
   const connection = connectionWithCapabilities('c', capabilities)
   render(
     <MemoryRouter>
+      <SignedInAs role={role}>
       <ConnectionContext.Provider value={connection}>
         <EntryTable
           dirs={dirs}
@@ -32,6 +37,7 @@ function setup({ capabilities = {}, dirs = [], files }: {
           tagsEnabled
         />
       </ConnectionContext.Provider>
+      </SignedInAs>
     </MemoryRouter>,
   )
   return { onSelectFile }
@@ -87,5 +93,12 @@ describe('EntryTable 行のメニュー', () => {
   it('ディレクトリの行も同じ順 (タグ → コピー) に並ぶ', () => {
     setup({ dirs: ['train/'], files: [] })
     expect(menuLabels('train/')).toEqual(['タグを付ける', 'Web URL をコピー', 'S3 URL をコピー'])
+  })
+
+  it('タグを変える権限が無い人には、ファイルにもディレクトリにも「タグを付ける」を出さない', () => {
+    setup({ dirs: ['train/'], files: ['ch1.wav'], role: 'viewer' })
+    expect(menuLabels('ch1.wav')).not.toContain('タグを付ける')
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    expect(menuLabels('train/')).toEqual(['Web URL をコピー', 'S3 URL をコピー'])
   })
 })

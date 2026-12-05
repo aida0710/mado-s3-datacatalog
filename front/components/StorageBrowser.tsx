@@ -1,12 +1,12 @@
-import { use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ErrorNotice } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import type { Tag } from '../lib/api/types'
-import { ConnectionContext } from '../lib/connectionContext'
 import { EntryTable, type SelectFile } from './storage/EntryTable'
 import { CacheBanner } from './storage/CacheBanner'
 import { ScanModal } from './storage/ScanModal'
 import { ScanSummary } from './storage/ScanSummary'
+import { useScanAccess } from './storage/useScanAccess'
 import { useDirectoryScan } from './storage/useDirectoryScan'
 import { ConnectionRestrictionsNotice } from './storage/ConnectionRestrictionsNotice'
 import { Pager } from './storage/Pager'
@@ -50,8 +50,7 @@ export function StorageBrowser({
   useLocale()
   const tagsEnabled = useTagsEnabled()
   const capabilities = useCapabilities(connectionId)
-  // Storage の画面では StoragePage が接続を context に入れている。無いとき (部品だけを描くテスト) は許可として扱う。
-  const scanEnabled = use(ConnectionContext)?.scanEnabled ?? true
+  const scanAccess = useScanAccess()
   const [state, dispatch] = useReducer(storageBrowserReducer, initialStorageBrowserState)
   const { q, submittedQ, recursive, page, history, pageIdx, loading, failure, revalidating, refreshing } = state
 
@@ -339,7 +338,7 @@ export function StorageBrowser({
               revalidating={revalidating || refreshing}
               onRefresh={forceRefresh}
               trailing={
-                <ScanSummary scan={scan} scanEnabled={scanEnabled} onOpen={() => setScanOpen(true)} />
+                <ScanSummary scan={scan} canStartScan={scanAccess.startBlockedReason === null} onOpen={() => setScanOpen(true)} />
               }
             />
             <EntryTable
@@ -388,7 +387,7 @@ export function StorageBrowser({
           bucket={bucket}
           prefix={prefix}
           scan={scan}
-          scanEnabled={scanEnabled}
+          scanAccess={scanAccess}
           onClose={() => setScanOpen(false)}
         />
       )}

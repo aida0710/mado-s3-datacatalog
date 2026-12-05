@@ -15,13 +15,13 @@ import { translate } from '../../i18n/translate'
 
 interface Props {
   scan: Pick<DirectoryScan, 'result' | 'scannedAt' | 'running' | 'scannedCount' | 'error'>
-  /** 接続が配下の走査を許可しているか。許可していなければ集計を誘わず、走査済みの結果だけを出す。 */
-  scanEnabled: boolean
+  /** 走査を始められるか (useScanAccess)。始められなければ集計を誘わず、走査済みの結果だけを出す。 */
+  canStartScan: boolean
   /** 内訳ダイアログを開く。 */
   onOpen: () => void
 }
 
-export function ScanSummary({ scan, scanEnabled, onOpen }: Props) {
+export function ScanSummary({ scan, canStartScan, onOpen }: Props) {
   useLocale()
   // 走査した日時の相対表示 (「3日前」) を、開いたままでも古くしない。
   useMinuteTick()
@@ -45,7 +45,7 @@ export function ScanSummary({ scan, scanEnabled, onOpen }: Props) {
           {translate('scanSummary.scanFailed')}</button>
       )
     }
-    if (!scanEnabled) return null
+    if (!canStartScan) return null
     return (
       <button type="button" className="link-button" onClick={onOpen}>
         {translate('scanSummary.summarizeDirectory')}</button>

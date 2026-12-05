@@ -705,6 +705,7 @@ export const japaneseMessages = {
   "scanModal.directorySummary": "配下の集計",
   "scanModal.extensions": "拡張子",
   "scanModal.notScannedYet": "まだ走査していません。",
+  "scanModal.scanRequiresPermission": "配下の走査には「{value0}」の権限が必要です。",
   "scanModal.objects": "オブジェクト",
   "scanModal.otherExtensions": "そのほかの拡張子",
   "scanModal.partialAfterCounting": "{value0}件まで数えたところでエラーが出たため、集計は途中までです。",

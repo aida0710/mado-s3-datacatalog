@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StorageBrowser } from './StorageBrowser'
 import { ConnectionContext } from '../lib/connectionContext'
 import { connectionFixture } from '../tests/connectionFixture'
+import { SignedInAs } from '../tests/SignedInAs'
+import type { BuiltInRole } from '../tests/authAsRole'
 
 vi.mock('../lib/api/client', () => ({
   api: {
@@ -43,12 +45,15 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function renderBrowser({ scanEnabled = true } = {}) {
+// 走査を始める・中止するには jobs:operate が要る。組み込みのロールでは operator と admin が持つ。
+function renderBrowser({ scanEnabled = true, role = 'operator' }: { scanEnabled?: boolean; role?: BuiltInRole } = {}) {
   return render(
     <MemoryRouter>
-      <ConnectionContext.Provider value={{ ...connectionFixture('c1'), scanEnabled }}>
-        <StorageBrowser connectionId="c1" bucket="b1" prefix="p/" />
-      </ConnectionContext.Provider>
+      <SignedInAs role={role}>
+        <ConnectionContext.Provider value={{ ...connectionFixture('c1'), scanEnabled }}>
+          <StorageBrowser connectionId="c1" bucket="b1" prefix="p/" />
+        </ConnectionContext.Provider>
+      </SignedInAs>
     </MemoryRouter>,
   )
 }
@@ -160,5 +165,24 @@ describe('走査を許可しない接続', () => {
     await user.click(screen.getByRole('tab', { name: '移送の見積もり' }))
     await screen.findByText(/見積もりには配下の集計が要ります/)
     expect(screen.queryByRole('button', { name: '走査する' })).toBeNull()
+  })
+})
+
+describe('走査の権限 (jobs:operate) が無い人', () => {
+  it('未走査なら、帯に「配下を集計する」を出さない', async () => {
+    mock(api.latestScan).mockResolvedValue(null)
+    const { container } = renderBrowser({ role: 'viewer' })
+    await screen.findByText('a.wav')
+    await waitFor(() => expect(api.latestScan).toHaveBeenCalled())
+    expect(band(container)).toBeEmptyDOMElement()
+  })
+
+  it('走査済みの結果は読めるが、走査の操作の代わりに要る権限を書く', async () => {
+    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: null })
+    const user = userEvent.setup()
+    renderBrowser({ role: 'curator' })
+    await user.click(await screen.findByRole('button', { name: '内訳' }))
+    expect(await screen.findByText('配下の走査には「Jobs: 実行・停止」の権限が必要です。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '再走査' })).toBeNull()
   })
 })

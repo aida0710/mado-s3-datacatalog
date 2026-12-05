@@ -5,12 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import { STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
 import StorageIndex from './StorageIndex'
+import { SignedInAs } from '../tests/SignedInAs'
+import type { BuiltInRole } from '../tests/authAsRole'
 
 vi.mock('../components/ConnectionSwitcher', () => ({ ConnectionSwitcher: () => null }))
 
 afterEach(() => vi.restoreAllMocks())
 
-function renderIndex(favorites: string[]) {
+function renderIndex(favorites: string[], { role = 'curator' }: { role?: BuiltInRole } = {}) {
   vi.spyOn(api, 'buckets').mockResolvedValue({
     buckets: [{ name: 'bucket-a', creationDate: null }, { name: 'bucket-b', creationDate: null }],
     cache: STORAGE_CACHE_FIXTURE,
@@ -19,7 +21,7 @@ function renderIndex(favorites: string[]) {
   vi.spyOn(api, 'tags').mockResolvedValue([])
   vi.spyOn(api, 'tagAssignments').mockResolvedValue({})
   vi.spyOn(api, 'settings').mockResolvedValue({})
-  return render(<MemoryRouter><StorageIndex connectionId="c1" /></MemoryRouter>)
+  return render(<MemoryRouter><SignedInAs role={role}><StorageIndex connectionId="c1" /></SignedInAs></MemoryRouter>)
 }
 
 const section = (heading: string) => screen.getByRole('heading', { name: heading }).closest('section')!
@@ -85,5 +87,13 @@ describe('バケット一覧の使用中', () => {
     const restored = screen.getByRole('checkbox', { name: /bucket-a/ })
     expect(restored).not.toBeChecked()
     expect(restored).toHaveFocus()
+  })
+
+  it('使用中を変える権限が無い人には、チェックボックスを無効にし、表が見るだけであることを書く', async () => {
+    renderIndex(['bucket-a'], { role: 'viewer' })
+    await screen.findByRole('link', { name: 'bucket-a' })
+    expect(screen.getByRole('checkbox', { name: /bucket-a/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /bucket-b/ })).toBeDisabled()
+    expect(screen.getByText('表示のみです。変更には「Favorites: 編集」の権限が必要です。')).toBeInTheDocument()
   })
 })

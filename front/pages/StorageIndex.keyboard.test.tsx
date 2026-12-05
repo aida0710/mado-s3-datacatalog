@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import { STORAGE_CACHE_FIXTURE } from '../lib/api/fixtures'
 import StorageIndex from './StorageIndex'
+import { SignedInAs } from '../tests/SignedInAs'
 
 vi.mock('../components/ConnectionSwitcher', () => ({ ConnectionSwitcher: () => null }))
 
@@ -24,8 +25,10 @@ async function renderIndex(favorites: string[] = []) {
   vi.spyOn(api, 'settings').mockResolvedValue({})
   render(
     <MemoryRouter initialEntries={['/storage/c1/']}>
-      <StorageIndex connectionId="c1" />
-      <LocationSpy />
+      <SignedInAs role="curator">
+        <StorageIndex connectionId="c1" />
+        <LocationSpy />
+      </SignedInAs>
     </MemoryRouter>,
   )
   await screen.findByRole('link', { name: 'bucket-a' })

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useCanManageConnections } from '../../lib/useCanManageConnections'
+import { useHasPermission } from '../../lib/useHasPermission'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
@@ -14,7 +14,7 @@ interface Props {
  */
 export function ConnectionSettingsLink({ connectionId, className }: Props) {
   useLocale()
-  const canManageConnections = useCanManageConnections()
+  const canManageConnections = useHasPermission('connections:manage')
   if (!canManageConnections) return null
   return (
     <Link className={className} to={`/settings/connections/${encodeURIComponent(connectionId)}`}>
