@@ -22,17 +22,20 @@ function renderAt(path: string) {
 }
 
 describe('NotFoundPage', () => {
-  it('見出しと開こうとしたパスを出し、Storageのトップへのボタンを置く', () => {
+  it('見出し (h1) と開こうとしたパスを出し、Storageのトップへのボタンを置く', () => {
     renderAt('/storagex?view=tags')
 
-    expect(screen.getByRole('heading', { name: 'ページが見つかりません' })).toBeInTheDocument()
+    // ページの見出しが無い画面なので、この見出しが h1 になる。
+    expect(screen.getByRole('heading', { level: 1, name: 'ページが見つかりません' })).toBeInTheDocument()
     expect(screen.getByText('/storagex?view=tags')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Storageのトップへ' })).toHaveAttribute('href', '/storage')
   })
 
-  it('Settings の中では、戻る先を Settings のトップにする', () => {
+  it('Settings の中では、見出しを h2 にし、戻る先を Settings のトップにする', () => {
     renderAt('/settings/nope')
 
+    // Settings の見出し (h1) の下に出るので、h2 にする。
+    expect(screen.getByRole('heading', { level: 2, name: 'ページが見つかりません' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settingsのトップへ' })).toHaveAttribute('href', '/settings')
     expect(screen.queryByRole('link', { name: 'Storageのトップへ' })).toBeNull()
   })

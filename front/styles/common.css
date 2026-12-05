@@ -13,8 +13,8 @@
 }
 
 /* ── まだ何も無いときの案内 ─────────────────────────────────────────
-   見出し (h2)、説明、例の箇条書き、最初の操作のボタン (.button.primary) を中央に並べる。
-   一行で足りるときは共通の部品の .state-message を使う。 */
+   見出し (h2。ページの見出しが無い画面では h1)、説明、例の箇条書き、最初の操作のボタン (.button.primary) を
+   中央に並べる。一行で足りるときは共通の部品の .state-message を使う。 */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -26,6 +26,7 @@
   color: var(--muted);
   text-align: center;
 }
+.empty-state h1,
 .empty-state h2,
 .empty-state h3 {
   margin: 0;

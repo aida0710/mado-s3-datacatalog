@@ -10,8 +10,9 @@ import '../styles/notFound.css'
  * 開こうとしたパスと、戻る先のボタンを出す。案内の枠 (.empty-state の見出しとボタン) は、
  * 存在しない接続の画面 (StoragePage) にそろえる。
  *
- * Settings の中 (SettingsPage・AdminPage の Routes) でも使う。そのときは Settings の見出しとタブの
- * 下に出るので、戻る先も Settings のトップにする。呼び出し側は場所を渡さないので、URL で見分ける。
+ * Settings の中 (SettingsPage・AdminPage の Routes) でも使う。そのときは Settings の見出し (h1) とタブの
+ * 下に出るので、見出しは h2 にし、戻る先も Settings のトップにする。それ以外ではページの見出しが無いので、
+ * この見出しを h1 にする。呼び出し側は場所を渡さないので、URL で見分ける。
  */
 export default function NotFoundPage() {
   useLocale()
@@ -20,10 +21,11 @@ export default function NotFoundPage() {
   const isInSettings = location.pathname === '/settings' || location.pathname.startsWith('/settings/')
   // URL を直に開いたとき (履歴の最初) は、戻る先がこのアプリの外になるので「戻る」を出さない。
   const hasPreviousPage = location.key !== 'default'
+  const Heading = isInSettings ? 'h2' : 'h1'
 
   return (
     <div className="empty-state">
-      <h2>{translate('notFoundPage.pageNotFound')}</h2>
+      <Heading>{translate('notFoundPage.pageNotFound')}</Heading>
       <p>
         <TranslatedMessage
           message="notFoundPage.noPageAtPath"
