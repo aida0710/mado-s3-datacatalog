@@ -32,7 +32,7 @@ import { createOidcProvisioning } from './lib/auth-oidc-provisioning.js'
 import { sessionCookieName } from './lib/auth-types.js'
 import { createAuditWriter } from './lib/audit.js'
 import { auditActivity } from './lib/audit-activity.js'
-import { readConnectionName } from './lib/audit-targets.js'
+import { readConnectionName, readConnectionNames } from './lib/audit-targets.js'
 import { createServiceKeyAuthenticator } from './lib/service-key-authenticator.js'
 import { createOidcProvider } from './lib/auth-oidc.js'
 import { requirePasswordChangeComplete } from './lib/auth-middleware.js'
@@ -240,6 +240,7 @@ export function createInternalApplication(env: Env) {
   })
   const accessTokens = createAccessTokenStore(pools.rw)
   mountAccessTokenRoutes(api, { store: accessTokens, audit,
+    readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds),
     visibleConnections: principal => connectionIdsForPrincipal(pools.ro, principal) })
   mountAuditRoutes(api, { pool: pools.ro })
 

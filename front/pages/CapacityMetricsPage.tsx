@@ -181,8 +181,8 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
             <button
               type="button"
               className="button small"
-              // 一覧を取れていなければ、押しても計測するバケットが無い。
-              disabled={!overview || scanning || scanActive || measuringNotAllowed !== null}
+              // 一覧を取れていなければ、押しても計測するバケットが無い (計測も一覧から始める)。
+              disabled={!overview || overview.bucketListError !== null || scanning || scanActive || measuringNotAllowed !== null}
               title={measuringNotAllowed ?? undefined}
               onClick={() => void scanAll()}
             >
@@ -209,6 +209,7 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
           <ConnectionSettingsLink connectionId={connectionId} />
         </p>
       )}
+      {overview?.bucketListError && <BucketListFailure message={overview.bucketListError} />}
       {overview?.tracking.enabled && overview.tracking.lastStatus === 'error' && <TrackingFailure tracking={overview.tracking} />}
       {startedScan && (scanActive ? (
         <p className="notice">
@@ -218,7 +219,10 @@ export default function CapacityMetricsPage({ connectionId }: { connectionId: st
       ))}
       {error && <p className="notice error">{localizeMessage(error)}</p>}
       {loading && !overview && <p className="state-message">{translate('common.loading')}</p>}
-      {!loading && overview?.buckets.length === 0 && <p className="state-message">{translate('common.noBucketsFound')}</p>}
+      {/* 一覧を取れなかったときは、バケットが無いのか分からない。 */}
+      {!loading && overview?.buckets.length === 0 && overview.bucketListError === null && (
+        <p className="state-message">{translate('common.noBucketsFound')}</p>
+      )}
 
       {overview && (
         <div className="capacity-buckets" aria-busy={loading}>
@@ -246,6 +250,19 @@ function trackingScheduleText(tracking: CapacityTracking): string {
   if (tracking.nextRunAt) parts.push(translate('capacityMetricsPage.nextRun', { value0: fmtDateTime(tracking.nextRunAt) }))
   if (tracking.lastAttemptAt) parts.push(translate('capacityMetricsPage.lastAttempt', { value0: fmtDateTime(tracking.lastAttemptAt) }))
   return parts.join(' · ')
+}
+
+/** ストレージからバケットの一覧を取れなかったこと。出しているのは計測済みの値だと添え、理由は API の文をそのまま出す。 */
+function BucketListFailure({ message }: { message: string }) {
+  useLocale()
+  return (
+    <p className="notice error">
+      <span>
+        {translate('capacityMetricsPage.bucketListFailedShowingMeasuredValues')}
+        <span className="notice-detail">{localizeMessage(message)}</span>
+      </span>
+    </p>
+  )
 }
 
 /** 定期計測が失敗し続けていること。理由は API の文をそのまま出す。 */

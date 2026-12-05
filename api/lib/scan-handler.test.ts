@@ -87,8 +87,19 @@ describe('createScanHandler', () => {
       .rejects.toThrow(`the scan stopped before counting any object: ${explainStorageError(accessDenied)!.message}`)
   })
 
-  it('1 件も数えないうちに接続できなかったら、S3 の生の文を出さずに失敗にする', async () => {
-    storageMock.on(ListObjectsV2Command).rejectsOnce(new Error('connect ECONNREFUSED 192.0.2.1:9000'))
+  it('1 件も数えないうちに接続できなかったら、S3 の生の文を出さずに理由を書いて失敗にする', async () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 192.0.2.1:9000'), {
+      code: 'ECONNREFUSED', $metadata: { attempts: 1, totalRetryDelay: 0 },
+    })
+    storageMock.on(ListObjectsV2Command).rejectsOnce(refused)
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    const handler = createScanHandler(deps)
+    await expect(handler(ctx({ connectionId: 'c1', bucket: 'b', prefix: 'd/' })))
+      .rejects.toThrow('the scan stopped before counting any object: could not connect to the endpoint (ECONNREFUSED)')
+  })
+
+  it('ストレージの失敗と分からないエラーでも、生の文を出さずに失敗にする', async () => {
+    storageMock.on(ListObjectsV2Command).rejectsOnce(new Error('unexpected detail 192.0.2.1'))
     vi.spyOn(console, 'error').mockImplementationOnce(() => {})
     const handler = createScanHandler(deps)
     await expect(handler(ctx({ connectionId: 'c1', bucket: 'b', prefix: 'd/' })))

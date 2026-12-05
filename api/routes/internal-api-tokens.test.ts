@@ -16,6 +16,7 @@ import { mountAccessTokenRoutes } from './access-tokens.js'
 import { mountSettingsRoutes } from './settings.js'
 import { mountAdminUsersRoutes } from './admin-users.js'
 import { mountAuditRoutes } from './audit.js'
+import { readConnectionNames } from '../lib/audit-targets.js'
 
 const database = process.env.MDC_TEST_DATABASE_URL
 if (!database || !new URL(database).pathname.endsWith('_test')) throw new Error('An explicit isolated test database is required')
@@ -45,7 +46,7 @@ beforeEach(async () => {
   app.get('/storage/:connectionId/buckets', c => c.json([{ name: 'fixture-bucket' }]))
   mountSettingsRoutes(app, { pools })
   mountAuditRoutes(app, { pool: pools.ro })
-  mountAccessTokenRoutes(app, { store: tokens, audit })
+  mountAccessTokenRoutes(app, { store: tokens, audit, readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds) })
   mountAdminUsersRoutes(app, { users, credentials: { resetLocalPassword: vi.fn() }, audit, ssoRoleMapping: {} })
 })
 afterAll(() => closePools(pools))

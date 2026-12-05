@@ -11,6 +11,14 @@ export async function readConnectionName(db: Queryable, connectionId: string): P
   return r.rows[0]?.name ?? connectionId
 }
 
+/** 接続の ID から名前を引く。見つからない ID (同時に消されたなど) は含めない。 */
+export async function readConnectionNames(db: Queryable, connectionIds: string[]): Promise<Map<string, string>> {
+  if (connectionIds.length === 0) return new Map()
+  const r = await db.query<{ id: string; name: string }>(
+    'SELECT id, name FROM storage_connections WHERE id = ANY($1::text[])', [connectionIds])
+  return new Map(r.rows.map(row => [row.id, row.name]))
+}
+
 export interface StorageLocation {
   connectionName: string
   bucket: string

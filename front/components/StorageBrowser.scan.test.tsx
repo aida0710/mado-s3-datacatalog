@@ -27,6 +27,7 @@ vi.mock('../lib/api/client', () => ({
 }))
 
 import { api } from '../lib/api/client'
+import { latestScanJobs } from '../tests/latestScanJobs'
 
 const mock = (fn: unknown): ReturnType<typeof vi.fn> => fn as ReturnType<typeof vi.fn>
 
@@ -65,7 +66,7 @@ function band(container: HTMLElement): HTMLElement {
 
 describe('一覧の帯の配下の集計', () => {
   it('走査済みなら、件数と一緒に走査した日時を出す', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z' })
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ latestDone: { id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z' } }))
     const { container } = renderBrowser()
     const time = await within(await waitFor(() => band(container))).findByText(/に走査/)
     expect(time.tagName).toBe('TIME')
@@ -74,7 +75,7 @@ describe('一覧の帯の配下の集計', () => {
   })
 
   it('ダイアログで走査を始めて閉じても、帯を走査中にし、終わったら帯の数字を差し替える', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z' })
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ latestDone: { id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z' } }))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob)
       .mockResolvedValueOnce({ id: 9, status: 'running', progress: { kind: 'count', done: 500 } })
@@ -92,7 +93,7 @@ describe('一覧の帯の配下の集計', () => {
   })
 
   it('一覧を開いた時点で走査中なら、帯を走査中にする', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 42, status: 'running', progress: { kind: 'count', done: 88000 }, result: null })
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ active: { id: 42, status: 'running', progress: { kind: 'count', done: 88000 }, result: null } }))
     mock(api.getJob).mockResolvedValue({ id: 42, status: 'running', progress: { kind: 'count', done: 92000 }, result: null })
     const { container } = renderBrowser()
     expect(await within(await waitFor(() => band(container))).findByRole('button', { name: /配下を走査中… 92,000件/ })).toBeInTheDocument()
@@ -114,8 +115,8 @@ describe('一覧の帯の配下の集計', () => {
     expect(await screen.findByText('the scan stopped before counting any object')).toBeInTheDocument()
   })
 
-  it('再走査が失敗したら、帯は前回の結果に戻る', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z' })
+  it('再走査が失敗したら、帯は前回の結果に戻り、再走査に失敗したと添える', async () => {
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ latestDone: { id: 1, status: 'done', result: RESULT, finishedAt: '2026-08-18T07:00:00.000Z' } }))
     mock(api.startScan).mockResolvedValue({ jobId: 9 })
     mock(api.getJob).mockResolvedValue({ id: 9, status: 'error', result: null, error: 'storage service error' })
     const user = userEvent.setup()
@@ -127,11 +128,12 @@ describe('一覧の帯の配下の集計', () => {
     await user.click(screen.getByRole('button', { name: '閉じる' }))
 
     expect(band(container)).toHaveTextContent('1,234')
+    expect(band(container)).toHaveTextContent('再走査に失敗')
     expect(band(container)).not.toHaveTextContent('走査中')
   })
 
   it('検索欄に打っても、走査の対象は開いているディレクトリのまま', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: null })
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ latestDone: { id: 1, status: 'done', result: RESULT, finishedAt: null } }))
     const user = userEvent.setup()
     const { container } = renderBrowser()
     await waitFor(() => expect(band(container)).toHaveTextContent('1,234'))
@@ -155,7 +157,7 @@ describe('走査を許可しない接続', () => {
   })
 
   it('走査済みの結果は読めるが、ダイアログに走査の操作を出さず、理由を書く', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: null })
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ latestDone: { id: 1, status: 'done', result: RESULT, finishedAt: null } }))
     const user = userEvent.setup()
     renderBrowser({ scanEnabled: false })
     await user.click(await screen.findByRole('button', { name: '内訳' }))
@@ -178,7 +180,7 @@ describe('走査の権限 (jobs:operate) が無い人', () => {
   })
 
   it('走査済みの結果は読めるが、走査の操作の代わりに要る権限を書く', async () => {
-    mock(api.latestScan).mockResolvedValue({ id: 1, status: 'done', result: RESULT, finishedAt: null })
+    mock(api.latestScan).mockResolvedValue(latestScanJobs({ latestDone: { id: 1, status: 'done', result: RESULT, finishedAt: null } }))
     const user = userEvent.setup()
     renderBrowser({ role: 'curator' })
     await user.click(await screen.findByRole('button', { name: '内訳' }))

@@ -527,12 +527,13 @@ tr.selected .storage-meter {
   color: var(--error);
   cursor: help;
 }
-/* 走査した日時。帯の左の取得時刻と同じ書体にし、数字とは「·」で区切る。 */
+/* 走査した日時。帯の左の取得時刻と同じ書体にし、数字とは「·」で区切る。再走査の失敗の断りも同じく区切る。 */
 .scan-summary-at {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.scan-summary-at::before {
+.scan-summary-at::before,
+.scan-summary-rescan-failed::before {
   content: '·';
   margin-right: 4px;
 }
@@ -711,6 +712,16 @@ tr.selected .storage-meter {
 .dialog.scan-dialog {
   margin-block: 24px auto;
 }
+/* 再走査の間は前回の結果が残るぶん中身が高くなり、下のボタン (中止・再走査) がダイアログの下端より下へ出て、
+   スクロールしないと押せなかった。ボタンの行はダイアログの下端に留め、中身だけをその上でスクロールさせる。
+   留めた行の後ろを中身が通るので、余白も行の内側 (padding) に持たせて背景で覆う。 */
+.dialog.scan-dialog > footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: 16px 22px 22px;
+  background: var(--background);
+}
 .scan-tabs {
   margin-bottom: 18px;
 }
@@ -794,6 +805,21 @@ tr.selected .storage-meter {
 }
 .est-summary .muted {
   margin-left: 4px;
+}
+/* 列幅は見出しの行で決める。中身から決めると、行を開いて長い注意が出るたびに列幅が変わり、
+   名前の横の札が折り返して行の高さが動く。所要時間の欄は、英語のいちばん長い形 (1.7–2.5 seconds) が
+   1 行に収まる幅にする。 */
+.est-table {
+  table-layout: fixed;
+}
+.est-table .est-col-duration {
+  width: 9rem;
+}
+.est-table .est-col-cost {
+  width: 7rem;
+}
+.est-table td.numeric {
+  white-space: nowrap;
 }
 .est-row {
   cursor: pointer;
@@ -1516,6 +1542,9 @@ tr.capacity-trend-row:hover > td {
   .dialog.scan-dialog {
     margin-block: 0;
   }
+  .dialog.scan-dialog > footer {
+    padding: 16px;
+  }
   /* 見出しが縦に積まれる幅では、接続先の一覧を見出しの操作の行いっぱいに開く。
      (右端に揃えると、行の左寄りにあるボタンから開いたときに画面の外へはみ出す。) */
   .page-actions:has(> .connection-switcher) {
@@ -1582,6 +1611,17 @@ tr.capacity-trend-row:hover > td {
   .est-table td {
     padding-right: 8px;
     padding-left: 8px;
+  }
+  /* 名前の列を残すため数字の欄を詰め、入らない単位や見出しは次の行へ折り返す。 */
+  .est-table .est-col-duration {
+    width: 5rem;
+  }
+  .est-table .est-col-cost {
+    width: 4rem;
+  }
+  .est-table th,
+  .est-table td.numeric {
+    white-space: normal;
   }
   .est-detail > td,
   tr.est-detail:hover > td {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_TIME_DAYS, capacityByteTicks, capacityChartData, capacityTimeDomain, capacityTimeTicks } from './capacityChart'
+import {
+  ALL_TIME_DAYS, capacityByteTicks, capacityChartData, capacityTimeDomain, capacityTimeTicks, latestValueSegments,
+} from './capacityChart'
 
 const DAY = 86_400_000
 const MIB = 1024 ** 2
@@ -28,6 +30,37 @@ describe('capacityChartData', () => {
 
   it('計測が2回だけなら欠測を入れない', () => {
     expect(capacityChartData([pointAt('2026-09-01T00:00:00Z'), pointAt('2026-09-30T00:00:00Z')])).toHaveLength(2)
+  })
+})
+
+describe('latestValueSegments', () => {
+  const time = (day: string) => Date.parse(`${day}T00:00:00Z`)
+
+  it('最新の値の補助線は、最初の計測から最後の計測までに引き、計測の無い期間へ伸ばさない', () => {
+    const rows = capacityChartData([pointAt('2026-09-01T00:00:00Z', 100), pointAt('2026-09-02T00:00:00Z', 200)])
+    expect(latestValueSegments(rows)).toEqual([[time('2026-09-01'), time('2026-09-02')]])
+  })
+
+  // 値が同じだと、欠測の点線と補助線が重なって「計測なし」の区間が見分けられない。
+  it('欠測の区間には補助線を引かない', () => {
+    const rows = capacityChartData([
+      pointAt('2026-09-01T00:00:00Z', 200),
+      pointAt('2026-09-02T00:00:00Z', 200),
+      pointAt('2026-09-03T00:00:00Z', 100),
+      pointAt('2026-09-09T00:00:00Z', 150),
+      pointAt('2026-09-10T00:00:00Z', 200),
+    ])
+    expect(latestValueSegments(rows)).toEqual([
+      [time('2026-09-01'), time('2026-09-03')],
+      [time('2026-09-09'), time('2026-09-10')],
+    ])
+  })
+
+  it('どの計測も最新と同じ値なら、補助線を引かない', () => {
+    const rows = capacityChartData([
+      pointAt('2026-09-01T00:00:00Z'), pointAt('2026-09-02T00:00:00Z'), pointAt('2026-09-08T00:00:00Z'),
+    ])
+    expect(latestValueSegments(rows)).toEqual([])
   })
 })
 

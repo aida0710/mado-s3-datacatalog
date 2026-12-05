@@ -19,6 +19,7 @@ import { mountConnectionsRoutes } from '../routes/connections.js'
 import { mountStorageFavoritesRoutes } from '../routes/storage-favorites.js'
 import { createCrypto } from '../crypto.js'
 import { CAPABILITY_KEYS, capabilitySettingKey } from '../storage.js'
+import { readConnectionNames } from '../lib/audit-targets.js'
 
 const VERIFICATION_DATABASE = 'dashboard_access_tokens_verify'
 // 開発と並べて確認できるよう、アプリの既定のポートとは別にする。
@@ -81,7 +82,7 @@ try {
   management.get('/storage/:connectionId/buckets', context => context.json([{ name: 'fixture-dataset' }]))
   mountConnectionsRoutes(management, { pools, crypto: fixtureCrypto, invalidate: () => {} })
   mountStorageFavoritesRoutes(management, { pools })
-  mountAccessTokenRoutes(management, { store, audit })
+  mountAccessTokenRoutes(management, { store, audit, readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds) })
   app.route('/api/internal', management)
   for (const scope of SERVICE_KEY_SCOPES) {
     app.get(`/verification/probe/${scope}`, requireServiceKeyScope({ authenticate: authenticateServiceKey, scope }),

@@ -21,13 +21,38 @@ function auditValue(token: AccessToken | null, field: AuditedTokenField): unknow
   return value
 }
 
-/** 変わった項目だけを、前と後の値で返す。作成は before を、削除は after を null にする。 */
-export function accessTokenChanges(before: AccessToken | null, after: AccessToken | null): AuditChange[] {
+// すべての接続を許可するトークンの connections の値。画面 (auditLabels.ts) が「すべての接続」と書くので、そのまま残す。
+const ALL_CONNECTIONS = '*'
+
+/** 許可する接続を「名前 (ID)」で書く。ID だけだと、消した接続が何だったか、あとから分からない。名前が分からなければ ID だけ。 */
+function connectionLabels(value: unknown, connectionNames: ReadonlyMap<string, string>): unknown {
+  if (!Array.isArray(value)) return value
+  return value.map(id => {
+    const name = id === ALL_CONNECTIONS ? undefined : connectionNames.get(id)
+    return name === undefined ? id : `${name} (${id})`
+  })
+}
+
+/** 許可する接続の ID のうち、名前を引くもの (前と後のどちらかにあるもの)。 */
+export function tokenConnectionIds(...tokens: Array<AccessToken | null>): string[] {
+  return [...new Set(tokens.flatMap(token => token?.connections ?? []))].filter(id => id !== ALL_CONNECTIONS)
+}
+
+/**
+ * 変わった項目だけを、前と後の値で返す。作成は before を、削除は after を null にする。
+ * 許可する接続は ID で比べ (接続の名前を変えただけでは変わったことにしない)、記録する時点の名前を添えて残す。
+ */
+export function accessTokenChanges(
+  before: AccessToken | null,
+  after: AccessToken | null,
+  connectionNames: ReadonlyMap<string, string>,
+): AuditChange[] {
   return (Object.keys(TOKEN_FIELD_LABELS) as AuditedTokenField[]).flatMap(field => {
     const previous = auditValue(before, field)
     const next = auditValue(after, field)
     if (JSON.stringify(previous) === JSON.stringify(next)) return []
-    return [{ field, label: TOKEN_FIELD_LABELS[field], before: previous, after: next }]
+    const recorded = (value: unknown) => field === 'connections' ? connectionLabels(value, connectionNames) : value
+    return [{ field, label: TOKEN_FIELD_LABELS[field], before: recorded(previous), after: recorded(next) }]
   })
 }
 

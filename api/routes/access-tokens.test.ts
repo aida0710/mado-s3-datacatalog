@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { closePools, createPools } from '../db.js'
 import { createUserStore } from '../lib/auth-user-store.js'
 import { createServiceKeyAuthenticator } from '../lib/service-key-authenticator.js'
@@ -10,6 +10,7 @@ import { setSessionPrincipal } from '../lib/rbac.js'
 import { requireServiceKeyScope } from '../lib/service-key-auth.js'
 import { mountAccessTokenRoutes } from './access-tokens.js'
 import type { AccessToken } from '../lib/access-token-types.js'
+import { readConnectionNames } from '../lib/audit-targets.js'
 
 const connection = process.env.MDC_TEST_DATABASE_URL
 // このテストは認証の表を初期化するので、代わりにほかの開発者のDBを使うことは決してしない。
@@ -30,7 +31,8 @@ beforeEach(async () => {
     setSessionPrincipal(context, { kind: 'user', sessionId: 'fixture', user })
     await next()
   })
-  mountAccessTokenRoutes(application, { store: tokens, audit: createAuditWriter(pools.rw) })
+  mountAccessTokenRoutes(application, { store: tokens, audit: createAuditWriter(pools.rw),
+    readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds) })
   application.get('/probe/metrics:read', requireServiceKeyScope({ authenticate, scope: 'metrics:read' }),
     context => context.json({ ok: true }))
 })
@@ -148,7 +150,8 @@ describe('一階層のアクセストークン管理', () => {
       setSessionPrincipal(context, { kind: 'user', sessionId: 'fixture', user: viewer })
       await next()
     })
-    mountAccessTokenRoutes(limited, { store: tokens, audit: createAuditWriter(pools.rw) })
+    mountAccessTokenRoutes(limited, { store: tokens, audit: createAuditWriter(pools.rw),
+      readConnectionNames: connectionIds => readConnectionNames(pools.ro, connectionIds) })
     for (const [method, path] of [['GET', ''], ['POST', ''], ['PATCH', `/${issued.accessToken.id}`], ['POST', `/${issued.accessToken.id}/regenerate`], ['DELETE', `/${issued.accessToken.id}`]]) {
       expect((await limited.request(`/access-tokens${path}`, { method })).status).toBe(403)
     }
@@ -195,6 +198,34 @@ describe('一階層のアクセストークン管理', () => {
     expect(await details('access_token.regenerate')).toEqual({
       target: { displayName: 'ML Tracking' },
       changes: [{ field: 'token', label: 'トークンの値', before: null, after: '再発行' }],
+    })
+  })
+
+  // 接続を消したり名前を変えたりしても、許可していた接続が何だったか、監査から分かるようにする。
+  it('監査の詳細の許可する接続には、記録する時点の接続の名前を添える', async () => {
+    const connections = [['tokaudit01', 'Example storage'], ['tokaudit02', 'Example archive']]
+    await pools.rw.query('DELETE FROM storage_connections WHERE id = ANY($1::text[])', [connections.map(([id]) => id)])
+    for (const [id, name] of connections) {
+      await pools.rw.query(`INSERT INTO storage_connections
+        (id, name, endpoint, access_key_id_enc, secret_access_key_enc, access_key_id_masked)
+        VALUES ($1, $2, 'https://example.test', 'fixture', 'fixture', 'masked')`, [id, name])
+    }
+    onTestFinished(() => pools.rw.query('DELETE FROM storage_connections WHERE id = ANY($1::text[])', [connections.map(([id]) => id)]))
+    const issued = await issue({ connections: ['tokaudit01'] })
+    await pools.rw.query(`UPDATE storage_connections SET name = 'Renamed storage' WHERE id = 'tokaudit01'`)
+    expect((await request({ path: `/${issued.accessToken.id}`, method: 'PATCH', body: {
+      connections: ['tokaudit01', 'tokaudit02'], expectedRevision: 1,
+    } })).status).toBe(200)
+
+    const connectionChange = async (action: string) => (await pools.rw.query<{ details: { changes: Array<{ field: string }> } }>(
+      'SELECT details FROM audit_events WHERE action = $1 AND resource_id = $2', [action, issued.accessToken.id]))
+      .rows[0].details.changes.find(change => change.field === 'connections')
+    expect(await connectionChange('access_token.create')).toEqual({
+      field: 'connections', label: '許可する接続', before: null, after: ['Example storage (tokaudit01)'],
+    })
+    expect(await connectionChange('access_token.update')).toEqual({
+      field: 'connections', label: '許可する接続',
+      before: ['Renamed storage (tokaudit01)'], after: ['Renamed storage (tokaudit01)', 'Example archive (tokaudit02)'],
     })
   })
 

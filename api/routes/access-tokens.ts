@@ -2,7 +2,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import type { AuditWriter } from '../lib/audit.js'
 import { markAuditChangeCommitted, markAuditNoChange, writeDedicatedAudit, type AuditChange } from '../lib/audit-activity.js'
-import { accessTokenChanges, TOKEN_REGENERATED_CHANGE } from '../lib/access-token-audit.js'
+import { accessTokenChanges, tokenConnectionIds, TOKEN_REGENERATED_CHANGE } from '../lib/access-token-audit.js'
 import { getRequestPrincipal, requirePermission } from '../lib/rbac.js'
 import { requestMetadata } from '../lib/request-metadata.js'
 import { AccessTokenActorInactiveError, AccessTokenConflictError, AccessTokenPermissionsError, type AccessTokenStore } from '../lib/access-token-store.js'
@@ -44,10 +44,17 @@ const validateTokenId: MiddlewareHandler = async (context, next) => {
 export function mountAccessTokenRoutes(app: Hono, deps: {
   store: AccessTokenStore
   audit: AuditWriter
+  /** 監査に残す、許可する接続の名前 (lib/audit-targets.ts の readConnectionNames)。 */
+  readConnectionNames(connectionIds: string[]): Promise<ReadonlyMap<string, string>>
   visibleConnections?(principal: RequestPrincipal): Promise<ReadonlySet<string> | null>
 }): void {
   const routes = new Hono()
   const management = createAccessTokenManagement(deps)
+
+  /** 監査の詳細に残す、変わった項目。許可する接続には、記録する時点の接続の名前を添える。 */
+  async function tokenChanges(before: AccessToken | null, after: AccessToken | null): Promise<AuditChange[]> {
+    return accessTokenChanges(before, after, await deps.readConnectionNames(tokenConnectionIds(before, after)))
+  }
   routes.use('*', async (c, next) => {
     const permitted = requirePermission(c.req.method === 'GET' || c.req.method === 'HEAD' ? 'service_accounts:read' : 'service_accounts:manage')
     c.header('Cache-Control', 'no-store')
@@ -58,7 +65,7 @@ export function mountAccessTokenRoutes(app: Hono, deps: {
     action: string
     execute: () => Promise<{ accessToken: AccessToken; token?: string; changed?: boolean } | null>
     /** 監査の詳細に残す、変わった項目。execute が返したトークンから作る。 */
-    changes: (accessToken: AccessToken) => AuditChange[]
+    changes: (accessToken: AccessToken) => Promise<AuditChange[]>
     created?: boolean
   }) {
     try {
@@ -72,7 +79,7 @@ export function mountAccessTokenRoutes(app: Hono, deps: {
       await writeDedicatedAudit(c, deps.audit, {
         actor: principalActor(getRequestPrincipal(c)!),
         action: input.action, outcome: 'success', resourceType: 'access_token', resourceId: mutation.accessToken.id,
-        details: { target: { displayName: mutation.accessToken.name }, changes: input.changes(mutation.accessToken) },
+        details: { target: { displayName: mutation.accessToken.name }, changes: await input.changes(mutation.accessToken) },
         ...requestMetadata(c),
       })
       return c.json({ accessToken: mutation.accessToken, ...(mutation.token ? { token: mutation.token } : {}) }, input.created ? 201 : 200)
@@ -97,7 +104,7 @@ export function mountAccessTokenRoutes(app: Hono, deps: {
     if (!parsed.success || !futureExpiry(parsed.data.expiresAt)) return c.json(apiError('invalid_request', 'invalid body'), 400)
     return mutate(c, {
       action: 'access_token.create', created: true,
-      changes: created => accessTokenChanges(null, created),
+      changes: created => tokenChanges(null, created),
       execute: () => management.createToken(getRequestPrincipal(c)!, { ...parsed.data,
         expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null }),
     })
@@ -115,7 +122,7 @@ export function mountAccessTokenRoutes(app: Hono, deps: {
     const before = await deps.store.getToken(c.req.param('id'))
     return mutate(c, {
       action,
-      changes: updated => accessTokenChanges(before, updated),
+      changes: updated => tokenChanges(before, updated),
       execute: () => management.updateToken(getRequestPrincipal(c)!, { id: c.req.param('id'), expectedRevision,
         patch: { ...fields, ...(expiresAt !== undefined ? { expiresAt: expiresAt ? new Date(expiresAt) : null } : {}) } }),
     })
@@ -125,13 +132,13 @@ export function mountAccessTokenRoutes(app: Hono, deps: {
     if (!parsed.success) return c.json(apiError('invalid_request', 'invalid body'), 400)
     const before = await deps.store.getToken(c.req.param('id'))
     return mutate(c, { action: 'access_token.regenerate',
-      changes: regenerated => [TOKEN_REGENERATED_CHANGE, ...accessTokenChanges(before, regenerated)],
+      changes: async regenerated => [TOKEN_REGENERATED_CHANGE, ...await tokenChanges(before, regenerated)],
       execute: () => management.regenerateToken(getRequestPrincipal(c)!, { id: c.req.param('id'), ...parsed.data }) })
   })
   routes.delete('/:id', async c => {
     const parsed = z.coerce.number().int().positive().safeParse(c.req.query('expectedRevision'))
     if (!parsed.success) return c.json(apiError('invalid_request', 'invalid revision'), 400)
-    return mutate(c, { action: 'access_token.delete', changes: deleted => accessTokenChanges(deleted, null), execute: async () => {
+    return mutate(c, { action: 'access_token.delete', changes: deleted => tokenChanges(deleted, null), execute: async () => {
       const accessToken = await management.deleteToken(getRequestPrincipal(c)!, { id: c.req.param('id'), expectedRevision: parsed.data })
       return accessToken ? { accessToken } : null
     } })

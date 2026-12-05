@@ -105,3 +105,44 @@ describe('explainStorageError', () => {
     expect(explained?.message).toContain('fix the endpoint')
   })
 })
+
+// AWS SDK v3 が、HTTP の応答が届く前の失敗に付ける形 (実際の SDK で確かめたもの)。
+// 生の message は接続先のアドレスを含むので、文には Node のエラーコードだけを入れる。
+const SDK_METADATA = { attempts: 1, totalRetryDelay: 0 }
+const transportError = (fields: { name?: string; code?: string; message?: string }) =>
+  Object.assign(new Error(fields.message ?? `connect ${fields.code} 192.0.2.10:9000`), { $metadata: SDK_METADATA }, fields)
+
+describe('ストレージにつながらないとき', () => {
+  // 500 の internal_error だと、mado の不具合に見え、待てば直るのかも分からない。
+  it('接続を断られたら、502 の storage_unavailable でエラーコードを添える', () => {
+    expect(explainStorageError(transportError({ code: 'ECONNREFUSED' }))).toEqual({
+      status: 502, code: 'storage_unavailable', message: 'could not connect to the endpoint (ECONNREFUSED)',
+    })
+  })
+
+  it('名前を解決できなければ、そう書く', () => {
+    expect(explainStorageError(transportError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND storage.example' })))
+      .toEqual({ status: 502, code: 'storage_unavailable', message: 'could not resolve the endpoint host (ENOTFOUND)' })
+  })
+
+  it('時間内につながらない・応答が無ければ、時間切れと書く', () => {
+    const connectTimeout = transportError({ name: 'TimeoutError', message: 'Socket timed out without establishing a connection within 3000 ms' })
+    expect(explainStorageError(connectTimeout))
+      .toEqual({ status: 502, code: 'storage_unavailable', message: 'the endpoint did not respond in time' })
+  })
+
+  it('応答を待つ間に切れたら、時間切れではなくエラーコードを添える', () => {
+    expect(explainStorageError(transportError({ name: 'TimeoutError', code: 'ECONNRESET', message: 'socket hang up' })))
+      .toEqual({ status: 502, code: 'storage_unavailable', message: 'could not connect to the endpoint (ECONNRESET)' })
+  })
+
+  it('名前を解決したアドレスがどれも使えなければ、直し方の分かる 409 にする', () => {
+    expect(explainStorageError(transportError({ code: 'EADDRNOTALLOWED', message: 'storage.example resolves only to blocked addresses' })))
+      .toMatchObject({ status: 409, code: 'blocked_endpoint' })
+  })
+
+  // DB などストレージ以外への接続の失敗は、SDK の $metadata が付かない。502 にせず呼び出し元に任せる。
+  it('$metadata の無い ECONNREFUSED は、ストレージの失敗として扱わない', () => {
+    expect(explainStorageError(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' }))).toBeNull()
+  })
+})

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import {
-  CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
+  CartesianGrid, DefaultZIndexes, Line, LineChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
 } from 'recharts'
 import { useDocumentTheme } from '@mado/design-system/react'
 import type { CapacityPoint } from '../../lib/api/types'
 import {
-  capacityByteTicks, capacityChartData, capacityTimeDomain, capacityTimeTicks, type CapacityChartPoint,
+  capacityByteTicks, capacityChartData, capacityTimeDomain, capacityTimeTicks, latestValueSegments, type CapacityChartPoint,
 } from '../../lib/capacityChart'
 import { fmtSize, fmtCount, fmtDateTime, fmtMonthDay, fmtTime } from '../../lib/format'
 import { useLocale } from '../../i18n/useLocale'
@@ -45,6 +45,9 @@ function CapacityTooltip({ active, payload, label }: {
   )
 }
 
+// recharts は計測の線と補助線を同じ層 (zIndex 400) に描く。補助線を一つ奥に置き、点線と重なっても計測の線を上に見せる。
+const LATEST_LINE_Z_INDEX = DefaultZIndexes.line - 1
+
 // 目盛りもほかの日時と同じ ISO の並び (09-18・03:40) にする。言語ごとの書き方 (9/18) に任せると、
 // 同じ画面の表やツールチップの日時と形がそろわない。
 function formatTimeTick(value: number, unit: 'time' | 'date'): string {
@@ -69,6 +72,7 @@ export default function CapacityHistoryChart({ points, days, label }: {
   const timeTicks = capacityTimeTicks(domain)
   const byteTicks = capacityByteTicks(Math.max(...points.map(point => point.totalBytes)))
   const latest = points.at(-1)?.totalBytes
+  const latestSegments = latest === undefined ? [] : latestValueSegments(data)
   return (
     <div>
       <div className="capacity-chart-plot" role="img" aria-label={translate('capacityHistoryChart.capacityHistoryOf', { value0: label })}>
@@ -89,7 +93,14 @@ export default function CapacityHistoryChart({ points, days, label }: {
               axisLine={false} tickLine={false}
             />
             <Tooltip content={<CapacityTooltip />} cursor={{ stroke: colors.axis }} />
-            {latest !== undefined && <ReferenceLine y={latest} stroke={colors.latest} strokeDasharray="3 4" />}
+            {/* 最新の値の補助線は、計測の線より奥に描く。 */}
+            {latestSegments.map(([from, to]) => (
+              <ReferenceLine
+                key={from}
+                segment={[{ x: from, y: latest }, { x: to, y: latest }]}
+                stroke={colors.latest} strokeDasharray="3 4" zIndex={LATEST_LINE_Z_INDEX}
+              />
+            ))}
             {/* 欠測の区間は、下に敷いた点線だけが見えて「計測なし」と分かる。 */}
             <Line
               type="linear" dataKey="bridgeBytes" connectNulls isAnimationActive={false}
@@ -105,17 +116,21 @@ export default function CapacityHistoryChart({ points, days, label }: {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <table className="sr-only">
-        <caption>{translate('capacityHistoryChart.capacityHistory', { value0: label })}</caption>
-        <thead><tr><th>{translate('capacityHistoryChart.retrievedAt')}</th><th>{translate('common.capacity')}</th><th>{translate('common.objectCount')}</th></tr></thead>
-        <tbody>{points.map(point => (
-          <tr key={point.collectedAt}>
-            <td>{fmtDateTime(point.collectedAt)}</td>
-            <td>{fmtSize(point.totalBytes)}</td>
-            <td>{fmtCount(point.objectCount)}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+      {/* 表に sr-only を直に付けると、表の幅は 1px に縮まず (表は中身の幅になる)、長いバケット名の
+          caption で狭い画面のページが横に広がる。幅を 1px にできる div で包んで隠す。 */}
+      <div className="sr-only">
+        <table>
+          <caption>{translate('capacityHistoryChart.capacityHistory', { value0: label })}</caption>
+          <thead><tr><th>{translate('capacityHistoryChart.retrievedAt')}</th><th>{translate('common.capacity')}</th><th>{translate('common.objectCount')}</th></tr></thead>
+          <tbody>{points.map(point => (
+            <tr key={point.collectedAt}>
+              <td>{fmtDateTime(point.collectedAt)}</td>
+              <td>{fmtSize(point.totalBytes)}</td>
+              <td>{fmtCount(point.objectCount)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
     </div>
   )
 }

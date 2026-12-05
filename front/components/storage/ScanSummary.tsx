@@ -70,6 +70,8 @@ export function ScanSummary({ scan, canStartScan, onOpen }: Props) {
           {translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt), new Date(), { compact: true }) })}
         </time>
       )}
+      {/* 数字は前回成功した走査のもの。そのあとの再走査が失敗したことを添え、理由は内訳のダイアログに出す。 */}
+      {error && <span className="scan-summary-failed scan-summary-rescan-failed">{translate('scanSummary.rescanFailed')}</span>}
       <button type="button" className="link-button" onClick={onOpen}>{translate('common.breakdown')}</button>
     </span>
   )

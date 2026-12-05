@@ -65,10 +65,17 @@ describe('ScanSummary', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
-  it('再走査が失敗しても、前回の結果があればそれを出す', () => {
+  // 数字だけだと、再走査が失敗して古い数字のままなことに気づけない。
+  it('再走査が失敗しても、前回の結果を出したまま、再走査に失敗したと添える', () => {
     renderSummary({ result: RESULT, error: 'storage service error' })
     expect(screen.getByText(/200,000/)).toBeInTheDocument()
+    expect(screen.getByText('再走査に失敗')).toBeInTheDocument()
     expect(screen.queryByText('配下の走査に失敗しました')).toBeNull()
+  })
+
+  it('失敗していなければ、再走査の失敗は添えない', () => {
+    renderSummary({ result: RESULT })
+    expect(screen.queryByText('再走査に失敗')).toBeNull()
   })
 })
 

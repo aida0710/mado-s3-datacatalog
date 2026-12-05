@@ -39,6 +39,26 @@ export function capacityChartData(points: CapacityPoint[]): CapacityChartPoint[]
   return rows
 }
 
+/** 最新の値の補助線を引く区間 (開始と終了の時刻)。補助線は昔の値と今の値を比べるためのもの。
+ *  - 計測の無い期間には引かない。横軸は選んだ期間に固定してあるので、全幅に引くと、
+ *    最初の計測より前もずっとその値だったように見える。
+ *  - 欠測の区間 (点線) にも引かない。値が同じだと点線と重なり、どこが「計測なし」か分からなくなる。
+ *  - どの計測も最新と同じ値なら引かない。実線と重なるだけで、比べるものが無い。 */
+export function latestValueSegments(rows: CapacityChartPoint[]): Array<[number, number]> {
+  const measured = rows.filter(row => row.totalBytes !== null)
+  const latest = measured.at(-1)?.totalBytes
+  if (latest === undefined || measured.every(row => row.totalBytes === latest)) return []
+  // 実線でつながる計測のまとまり。欠測の行 (totalBytes が null) で区切る。
+  const runs: CapacityChartPoint[][] = [[]]
+  for (const row of rows) {
+    if (row.totalBytes === null) runs.push([])
+    else runs.at(-1)!.push(row)
+  }
+  return runs
+    .filter(run => run.length >= 2)
+    .map(run => [run[0]!.collectedAt, run.at(-1)!.collectedAt])
+}
+
 function medianInterval(times: number[]): number {
   const intervals = times.slice(1).map((time, index) => time - times[index]!).sort((a, b) => a - b)
   if (intervals.length === 0) return Infinity

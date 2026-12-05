@@ -8,6 +8,7 @@ import { PRICING_SETTING_KEYS } from '../lib/pricing.js'
 import type { JobStore } from '../lib/jobs.js'
 import { enqueueCapacityScans } from '../lib/capacity-scheduler.js'
 import { apiError } from '../lib/api-error.js'
+import { explainStorageError } from '../lib/storageError.js'
 
 const Days = z.coerce.number().int().refine(value => [7, 30, 90, 400].includes(value))
 export const CapacityPrefixHistoryQuery = z.object({
@@ -26,12 +27,27 @@ export interface StorageCapacityDeps {
   pools?: Pools
 }
 
+/**
+ * 容量メトリクスに出すバケット。鍵の誤りなどでストレージから一覧を取れなくても、計測済みの値と定期計測の状態は
+ * DB にあるので、直す間も見られるよう計測の対象のバケットで組み立て、一覧を取れなかった理由を添える。
+ * ストレージの失敗と分からないエラーは、ほかの route と同じく投げ直す。
+ */
+async function readOverviewBuckets(deps: StorageCapacityDeps, connectionId: string): Promise<{ buckets: string[]; bucketListError: string | null }> {
+  try {
+    return { buckets: await deps.listBuckets(connectionId), bucketListError: null }
+  } catch (error) {
+    const explained = explainStorageError(error)
+    if (!explained) throw error
+    return { buckets: await deps.store.targetBuckets(connectionId), bucketListError: explained.message }
+  }
+}
+
 export function mountStorageCapacityRoutes(app: Hono, deps: StorageCapacityDeps): void {
   app.get('/storage/:connectionId/capacity', async c => {
     const parsedDays = Days.safeParse(c.req.query('days') ?? '90')
     if (!parsedDays.success) return c.json(apiError('invalid_request', 'days must be one of 7, 30, 90, 400'), 400)
     const connectionId = c.req.param('connectionId')
-    const buckets = await deps.listBuckets(connectionId)
+    const { buckets, bucketListError } = await readOverviewBuckets(deps, connectionId)
     const data = await deps.store.overview(connectionId, buckets, parsedDays.data)
     let capacityBytes: number | null = null
     if (deps.pools) {
@@ -42,7 +58,7 @@ export function mountStorageCapacityRoutes(app: Hono, deps: StorageCapacityDeps)
       const n = Number(setting.rows[0]?.value)
       if (Number.isSafeInteger(n) && n > 0) capacityBytes = n
     }
-    return c.json({ connectionId, days: parsedDays.data, capacityBytes, ...data })
+    return c.json({ connectionId, days: parsedDays.data, capacityBytes, bucketListError, ...data })
   })
 
   // 内訳のディレクトリはbucketごとに数十件あるので、推移は画面で開いたものだけ個別に読む。

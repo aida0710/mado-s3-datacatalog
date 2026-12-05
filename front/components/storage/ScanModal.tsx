@@ -146,7 +146,7 @@ function ScanResultView({ result }: { result: ScanResult }) {
   )
 }
 
-/** 内訳タブの下の帯。走査中は進み具合と (許可されていれば) 中止、それ以外は走査した日時と (許可されていれば) 走査のボタン。 */
+/** 内訳タブの下の帯。走査中は進み具合と (許可されていれば) 中止、それ以外は走査した日時と、走査のボタンか走査できない理由。 */
 function ScanFooter({ scan, scanAccess }: { scan: DirectoryScan; scanAccess: ScanAccess }) {
   useLocale()
   const { result, scannedAt, running, start, cancel } = scan
@@ -167,10 +167,10 @@ function ScanFooter({ scan, scanAccess }: { scan: DirectoryScan; scanAccess: Sca
       {scannedAt && (
         <span className="scan-dialog-status">{translate('scanModal.scannedAt', { value0: fmtCacheAge(new Date(scannedAt)) })}</span>
       )}
-      {/* 走査済みの結果は読めるようにしたまま、走査を始められないときは始める操作を出さない。
-          押してから API に断られるのでは、何ができないのかが後から分かる。 */}
+      {/* 走査済みの結果は読めるようにしたまま、走査を始められないときは始める操作の代わりに理由を出す。
+          押してから API に断られるのでは、何ができないのかが後から分かる。前の走査が失敗していても同じ。 */}
       {scanAccess.startBlockedReason !== null ? (
-        result && <span className="scan-dialog-status">{scanAccess.startBlockedReason}</span>
+        <span className="scan-dialog-status">{scanAccess.startBlockedReason}</span>
       ) : result ? (
         <button type="button" className="button" onClick={start}>
           <RefreshCw size={14} aria-hidden="true" />
@@ -179,6 +179,20 @@ function ScanFooter({ scan, scanAccess }: { scan: DirectoryScan; scanAccess: Sca
         <button type="button" className="button primary" onClick={start}>{translate('common.scan')}</button>
       )}
     </>
+  )
+}
+
+/** 走査の失敗。前に成功した結果があれば、出しているのはその結果だと添える。理由は API の文をそのまま出す。 */
+function ScanFailureNotice({ error, hasPreviousResult }: { error: string; hasPreviousResult: boolean }) {
+  useLocale()
+  if (!hasPreviousResult) return <p className="notice error">{localizeMessage(error)}</p>
+  return (
+    <p className="notice error">
+      <span>
+        {translate('scanModal.rescanFailedShowingPreviousResult')}
+        <span className="notice-detail">{localizeMessage(error)}</span>
+      </span>
+    </p>
   )
 }
 
@@ -232,6 +246,9 @@ export function ScanModal({ bucket, prefix, scan, scanAccess, connectionId, onCl
             {translate('scanModal.transferEstimate')}</button>
         </div>
 
+        {/* 失敗は両方のタブに出す。見積もりも前回の成功の結果から出すので、内訳と同じく前回の結果だと分かるようにする。 */}
+        {error && <ScanFailureNotice error={error} hasPreviousResult={result !== null} />}
+
         {tab === 'estimate' ? (
           <div role="tabpanel" id="scan-panel-estimate" aria-labelledby="scan-tab-estimate">
             {/* タブを切り替えるたびにマウントし直す = 取り直す。走査を終えた
@@ -270,9 +287,12 @@ export function ScanModal({ bucket, prefix, scan, scanAccess, connectionId, onCl
             )}
 
             {canceled && (
-              <p className="notice">{translate('scanModal.canceledAfterCounting', { value0: fmtCount(scannedCount) })}</p>
+              <p className="notice">
+                {scannedCount > 0
+                  ? translate('scanModal.canceledAfterCounting', { value0: fmtCount(scannedCount) })
+                  : translate('scanModal.canceled')}
+              </p>
             )}
-            {error && <p className="notice error">{localizeMessage(error)}</p>}
 
             {/* 再走査は数分かかることがあるので、待つ間も前回の結果を薄くして残し、比べられるようにする。 */}
             {result && running && (
@@ -286,9 +306,9 @@ export function ScanModal({ bucket, prefix, scan, scanAccess, connectionId, onCl
             )}
             {result && !running && <ScanResultView result={result} />}
 
+            {/* 走査できない理由は下の帯に出す。 */}
             {loaded && !result && !running && !error && !canceled && (
-              <p className="state-message">
-                {scanAccess.startBlockedReason ?? translate('scanModal.notScannedYet')}</p>
+              <p className="state-message">{translate('scanModal.notScannedYet')}</p>
             )}
           </div>
         )}
