@@ -42,6 +42,12 @@ describe('内部APIの認証と権限', () => {
     expect((await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers })).status).toBe(403)
     expect(sessions.authenticateSession).not.toHaveBeenCalled()
   })
+  it('権限が足りなければ、足りない権限を文と permission の項目の両方に入れて403を返す', async () => {
+    const { app } = application()
+    const response = await app.request('/api/internal/storage/selected/readme', { method: 'PUT', headers: { Authorization: 'Bearer valid-token' } })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: 'forbidden: requires readmes:write', code: 'forbidden', permission: 'readmes:write' })
+  })
   it.each(['Basic user', 'Bearer', ''])('Authorizationが不正ならCookieにフォールバックしない: %s', async authorization => {
     const { app, sessions } = application()
     expect((await app.request('/api/internal/storage/selected/readme', { headers: { Authorization: authorization, Cookie: 'session=valid' } })).status).toBe(401)

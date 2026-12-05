@@ -15,6 +15,16 @@ interface ConnectionBasicFieldsProps extends FormSectionProps {
   current: Connection | null
 }
 
+/**
+ * 編集のときのアクセスキーIDの欄の案内。今のキーの伏せ字があれば添える。
+ * API は接続を管理できない人に伏せ字を返さない (null) ので、そのときは案内だけにする。
+ */
+function accessKeyPlaceholder(current: Connection | null): string {
+  if (current === null) return ''
+  if (current.accessKeyIdMasked === null) return translate('connectionForm.leaveBlankToKeepUnchanged2')
+  return translate('connectionForm.leaveBlankToKeepUnchanged', { value0: current.accessKeyIdMasked })
+}
+
 /** 接続の名前・接続先 (エンドポイント・リージョン) と、認証情報 (鍵) の入力欄。 */
 export function ConnectionBasicFields({ state, dispatch, idPrefix, current }: ConnectionBasicFieldsProps) {
   useLocale()
@@ -66,9 +76,7 @@ export function ConnectionBasicFields({ state, dispatch, idPrefix, current }: Co
       >
         <input
           {...textInputProps('accessKeyId', keysRequired)}
-          placeholder={current
-            ? translate('connectionForm.leaveBlankToKeepUnchanged', { value0: current.accessKeyIdMasked })
-            : ''}
+          placeholder={accessKeyPlaceholder(current)}
         />
       </FormField>
       <FormField
