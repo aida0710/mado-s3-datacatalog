@@ -180,6 +180,15 @@ describe('BottomDock - 高さの変更', () => {
     expect(localStorage.getItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY)).toBe('284')
   })
 
+  it('同期プレイヤーがある間は、上端に留めた再生の行の高さを書き、Tab で移る先をその下まで送らせる', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(45)
+    const { unmount } = setup()
+    fireEvent.click(screen.getByText('addTrack'))
+    expect(document.documentElement.style.getPropertyValue('--dock-transport-bar-height')).toBe('45px')
+    unmount()
+    expect(document.documentElement.style.getPropertyValue('--dock-transport-bar-height')).toBe('')
+  })
+
   it('覚えた高さで開き、変えていなければ preview.css の既定の上限のまま', () => {
     const { unmount } = setup()
     fireEvent.click(screen.getByText('addPin:c:x.bin'))

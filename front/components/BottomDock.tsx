@@ -4,6 +4,7 @@ import { usePlayerDeck } from '../lib/playerDeck'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { classify } from '../lib/api/mime'
 import { previewItemContexts } from '../lib/previewItemContext'
+import { publishElementHeight } from '../lib/publishElementHeight'
 import { useBottomDockResize, BOTTOM_DOCK_MAX_HEIGHT_RATIO, BOTTOM_DOCK_MIN_HEIGHT_PX } from '../lib/useBottomDockResize'
 import { useConnectionNames } from '../lib/useConnectionNames'
 import { PlayerDeck } from './PlayerDeck'
@@ -14,17 +15,8 @@ import { translate } from '../i18n/translate'
 
 // ドックの高さを <html> の --bottom-dock-height に書く。画面に貼り付くプレビューのドロワーが
 // この分だけ低くなり、下端がドックの裏に隠れない。ドックが消えたら変数も消す。
-function publishDockHeight(el: HTMLDivElement | null): (() => void) | undefined {
-  if (!el) return undefined
-  const root = document.documentElement
-  const update = () => root.style.setProperty('--bottom-dock-height', `${el.offsetHeight}px`)
-  update()
-  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
-  observer?.observe(el)
-  return () => {
-    observer?.disconnect()
-    root.style.removeProperty('--bottom-dock-height')
-  }
+function publishDockHeight(element: HTMLDivElement | null): (() => void) | undefined {
+  return element ? publishElementHeight(element, '--bottom-dock-height') : undefined
 }
 
 // 画面下部に fixed でドックされる共通コンテナ。上 = 同期プレイヤー (PlayerDeck)、

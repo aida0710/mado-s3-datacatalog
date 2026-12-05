@@ -15,6 +15,7 @@ import { computeDriftAdjustments, masterTimeOf } from '../lib/driftSync'
 import { basename, fullEntryLabel } from '../lib/format'
 import { usePlayerDeck, type DeckTrack } from '../lib/playerDeck'
 import { previewItemContexts, previewItemTitle } from '../lib/previewItemContext'
+import { publishElementHeight } from '../lib/publishElementHeight'
 import { useAudioSrc } from '../lib/useAudioSrc'
 import { withoutTrackEntry, withoutTrackId } from '../lib/trackStateRemoval'
 import { CopyablePath } from './CopyablePath'
@@ -94,6 +95,12 @@ function DeckAudio({
 // タッチ前提の 900px 未満では指で押せる高さ (--tap-target と同じ 40px) にする。
 const TRACK_WAVEFORM_HEIGHT = 28
 const TRACK_WAVEFORM_TOUCH_HEIGHT = 40
+
+// ドックの上端に留めた再生の行の高さを <html> の --dock-transport-bar-height に書く。ドックのスクロールする部分が
+// scroll-padding-top に使い、Tab で移ったトラックやピンのボタンを、この行の裏でなくその下まで送って見せる。
+function publishTransportBarHeight(bar: HTMLDivElement | null): (() => void) | undefined {
+  return bar ? publishElementHeight(bar, '--dock-transport-bar-height') : undefined
+}
 
 // マルチチャンネル録音のチャンネル別ファイルを頭出しを揃えて同時再生する
 // セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
@@ -387,7 +394,7 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
       {/* 見出しと再生の行。ドックのスクロールする部分の直下に置き、preview.css の position: sticky で
           上端に留める。ドックを低くしてピンまでスクロールしても、再生・停止・シークを押せるように。
           <section> の中に置くと、sticky はその section の範囲でしか効かず、ピンまで送ると一緒に隠れる。 */}
-      <div className="dock-section-header dock-transport-bar">
+      <div ref={publishTransportBarHeight} className="dock-section-header dock-transport-bar">
         <button
           type="button"
           className="dock-toggle"

@@ -401,11 +401,13 @@
 .app-shell[data-navigation='drawer'] .bottom-dock {
   left: 0;
 }
-/* ピンを積んでも本文を覆い尽くさないよう、高さを抑えて中をスクロールする。 */
+/* ピンを積んでも本文を覆い尽くさないよう、高さを抑えて中をスクロールする。Tab で移ったボタンが上端に留めた
+   再生の行 (.dock-transport-bar) の裏に隠れないよう、その高さ (PlayerDeck が書く) だけ下に寄せてスクロールする。 */
 .bottom-dock-scroll {
   max-height: 60vh;
   overflow-y: auto;
   padding: 6px var(--page-padding) 10px;
+  scroll-padding-top: var(--dock-transport-bar-height, 0px);
   scrollbar-width: thin;
 }
 /* 上端の高さを変える境目 (useBottomDockResize)。ドロワーの幅の境目 (.drawer-resize-handle) と同じく、

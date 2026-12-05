@@ -19,8 +19,9 @@ const packageCss = ['tokens.css', 'base.css', 'components.css', 'shell.css', 'co
   .map(name => withoutComments(readFileSync(resolvePackageFile(`@mado/design-system/${name}`), 'utf8')))
   .join('\n')
 
-// 画面の部品が style 属性で書く変数: ドックの高さ (BottomDock)、プレビューのドロワーの幅 (useDrawerResize)。
-const PROPERTIES_SET_FROM_COMPONENTS = ['--bottom-dock-height', '--drawer-track', '--drawer-w', '--drawer-ml']
+// 画面の部品が style 属性で書く変数: ドックの高さ (BottomDock)、ドックの再生の行の高さ (PlayerDeck)、
+// プレビューのドロワーの幅 (useDrawerResize)。
+const PROPERTIES_SET_FROM_COMPONENTS = ['--bottom-dock-height', '--dock-transport-bar-height', '--drawer-track', '--drawer-w', '--drawer-ml']
 const LITERAL_COLOR =
   /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|(?<![\w-])(?:white|black)(?![\w-])/i
 
