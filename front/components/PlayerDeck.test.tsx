@@ -117,17 +117,29 @@ describe('PlayerDeck', () => {
     expect(otherMute).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('畳んだ見出しにも再生・停止と時刻を残し、畳んだまま止められる', () => {
+  it('畳んだ見出しにも再生・停止・時刻・位置を残し、畳んだまま止められる', () => {
     setup()
     fireEvent.click(screen.getByText('add1'))
     fireEvent.click(screen.getByText(/同期プレイヤー/))
     fireEvent.click(screen.getByRole('button', { name: '一括再生' }))
     expect(screen.getByRole('button', { name: '一時停止' })).toBeInTheDocument()
     expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument()
+    expect(screen.getByLabelText('マスターシーク')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '停止' }))
     expect(screen.getByRole('button', { name: '一括再生' })).toBeInTheDocument()
-    // 位置のスライダーは広げたときだけ
-    expect(screen.queryByLabelText('マスターシーク')).not.toBeInTheDocument()
+  })
+
+  it('再生の行は見出しの行にだけ置き、トラックの下に 2 つ目を出さない', () => {
+    const { container } = setup()
+    fireEvent.click(screen.getByText('add1'))
+    fireEvent.click(screen.getByText('add2'))
+    expect(screen.getAllByRole('button', { name: '一括再生' })).toHaveLength(1)
+    expect(screen.getAllByLabelText('マスターシーク')).toHaveLength(1)
+    // ドックの上端に留める行 (.dock-transport-bar) は、トラックの section の外に置く。section の中だと
+    // sticky がその section の範囲でしか効かず、ピンまでスクロールすると一緒に隠れる。
+    const bar = container.querySelector('.dock-transport-bar')
+    expect(bar).toContainElement(screen.getByLabelText('マスターシーク'))
+    expect(bar?.closest('section')).toBeNull()
   })
 
   it('「クリア」のあとしばらくは「元に戻す」でトラックを戻せ、過ぎると消える', () => {

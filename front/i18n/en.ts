@@ -196,6 +196,7 @@ export const englishMessages = {
   "auth.couldNotInitializeAuthentication": "Could not initialize authentication",
   "auth.couldNotSignOutYouAreStillSignedIn": "Could not sign out ({value0}). You are still signed in. Wait a moment and try again.",
   "bottomDock.pinned": "Pinned ({value0})",
+  "bottomDock.resizeDockUseUpAndDownArrowKeys": "Resize dock (use up and down arrow keys)",
   "bottomDock.unpinAll": "Unpin all",
   "bottomDock.unpinnedAll": "Unpinned all ({value0})",
   "breadcrumb.breadcrumbs": "Breadcrumbs",

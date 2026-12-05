@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
 import { PinnedPreviewsProvider, usePinnedPreviews } from '../lib/pinnedPreviews'
+import { BOTTOM_DOCK_HEIGHT_STORAGE_KEY } from '../lib/useBottomDockResize'
 import { UNDO_WINDOW_MS } from '../lib/useUndoableClear'
 import { BottomDock } from './BottomDock'
 import { previewHeadOf } from '../tests/previewHead'
@@ -154,5 +155,40 @@ describe('BottomDock - ピンセクション操作', () => {
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
     fireEvent.click(screen.getByRole('button', { name: /ピン留めを解除/ }))
     expect(document.querySelector('.bottom-dock')).toBeNull()
+  })
+})
+
+describe('BottomDock - 高さの変更', () => {
+  beforeEach(() => localStorage.removeItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('上端の境目は名前つきの separator で、上下の矢印キーで高さを変えて覚える', () => {
+    // jsdom はレイアウトしないので、スクロールする部分の今の高さを 300px とする。
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300)
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    const handle = screen.getByRole('separator', { name: 'ドックの高さを変更（上下キーで調整）' })
+    expect(handle).toHaveAttribute('aria-orientation', 'horizontal')
+    expect(handle).toHaveAttribute('aria-valuemin', '96')
+    expect(handle).toHaveAttribute('aria-valuenow', '300')
+
+    fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    expect(document.querySelector<HTMLElement>('.bottom-dock-scroll')?.style.maxHeight).toBe('min(316px, 80vh)')
+    expect(localStorage.getItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY)).toBe('316')
+
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    expect(localStorage.getItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY)).toBe('284')
+  })
+
+  it('覚えた高さで開き、変えていなければ preview.css の既定の上限のまま', () => {
+    const { unmount } = setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    expect(document.querySelector<HTMLElement>('.bottom-dock-scroll')?.style.maxHeight).toBe('')
+    unmount()
+
+    localStorage.setItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY, '200')
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    expect(document.querySelector<HTMLElement>('.bottom-dock-scroll')?.style.maxHeight).toBe('min(200px, 80vh)')
   })
 })

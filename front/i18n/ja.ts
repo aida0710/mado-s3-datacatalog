@@ -194,6 +194,7 @@ export const japaneseMessages = {
   "auth.couldNotInitializeAuthentication": "認証の初期化に失敗しました",
   "auth.couldNotSignOutYouAreStillSignedIn": "サインアウトできませんでした（{value0}）。ログイン状態のままです。時間をおいてもう一度お試しください。",
   "bottomDock.pinned": "ピン留め（{value0}）",
+  "bottomDock.resizeDockUseUpAndDownArrowKeys": "ドックの高さを変更（上下キーで調整）",
   "bottomDock.unpinAll": "全部外す",
   "bottomDock.unpinnedAll": "ピンを全部外しました（{value0}件）",
   "breadcrumb.breadcrumbs": "パンくず",

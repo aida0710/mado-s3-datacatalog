@@ -99,6 +99,7 @@ const TRACK_WAVEFORM_TOUCH_HEIGHT = 40
 // セクション。<audio> ベース + 1 秒ごとのドリフト補正 (サンプル精度ではない)。
 // fixed の外枠は BottomDock が持つ (ピン留めセクションと単一コンテナに同居させる
 // ため、ここでは fixed を張らない)。トラック 0 件では、クリアした直後の「元に戻す」だけを出す。
+// 見出しの行に再生・停止・時刻・位置をまとめ、ドックの上端に留める (下の .dock-transport-bar)。
 // connectionNames は、トラックの名前の下に出す接続名を引くのに使う (ピンと同じ一覧を BottomDock が読む)。
 export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<string, string> }) {
   useLocale()
@@ -382,8 +383,11 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
   // preview.css の .deck-button が aria-pressed から付ける。
 
   return (
-    <section className="dock-section">
-      <div className="dock-section-header">
+    <>
+      {/* 見出しと再生の行。ドックのスクロールする部分の直下に置き、preview.css の position: sticky で
+          上端に留める。ドックを低くしてピンまでスクロールしても、再生・停止・シークを押せるように。
+          <section> の中に置くと、sticky はその section の範囲でしか効かず、ピンまで送ると一緒に隠れる。 */}
+      <div className="dock-section-header dock-transport-bar">
         <button
           type="button"
           className="dock-toggle"
@@ -395,17 +399,16 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
             : <ChevronDown size={16} aria-hidden="true" />}
           <span>{translate('playerDeck.synchronizedPlayer', { value0: tracks.length })}</span>
         </button>
-        {/* 畳んでも止められるよう、見出しに再生・停止と時刻を残す。 */}
-        {collapsed && (
-          <DeckTransport
-            playing={playing}
-            masterTime={masterTime}
-            durationSec={maxDuration}
-            onPlay={playAll}
-            onPause={pauseAll}
-            onStop={stopAll}
-          />
-        )}
+        {/* 畳んでも、ドックをスクロールしても止められるよう、再生の行は見出しに置く。 */}
+        <DeckTransport
+          playing={playing}
+          masterTime={masterTime}
+          durationSec={maxDuration}
+          onPlay={playAll}
+          onPause={pauseAll}
+          onStop={stopAll}
+          onSeek={seekAll}
+        />
         <button
           type="button"
           className="button small"
@@ -435,24 +438,24 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
           <Trash2 size={14} aria-hidden="true" />
           {translate('common.clear')}</button>
       </div>
-      {undoNotice}
-      {/* <audio> は折りたたみ状態に関わらず常にマウントする。
-          {!collapsed && ...} の中に置くとたたんだ瞬間にアンマウントされて
-          再生が止まり、再展開で currentTime=0 の新要素になってしまう
-          (playing state だけ true のまま残る UI 矛盾も起きる)。
-          もともと不可視 (controls なし) なので置き場所は UI に影響しない。 */}
-      {tracks.map(t => (
-        <DeckAudio
-          key={t.id}
-          track={t}
-          register={registerAudio}
-          onDuration={(id, d) => setDurations(cur => ({ ...cur, [id]: d }))}
-          onArrive={onTrackArrive}
-          onLoadFailed={markLoadFailed}
-        />
-      ))}
-      {!collapsed && (
-        <>
+      <section className="dock-section">
+        {undoNotice}
+        {/* <audio> は折りたたみ状態に関わらず常にマウントする。
+            {!collapsed && ...} の中に置くとたたんだ瞬間にアンマウントされて
+            再生が止まり、再展開で currentTime=0 の新要素になってしまう
+            (playing state だけ true のまま残る UI 矛盾も起きる)。
+            もともと不可視 (controls なし) なので置き場所は UI に影響しない。 */}
+        {tracks.map(t => (
+          <DeckAudio
+            key={t.id}
+            track={t}
+            register={registerAudio}
+            onDuration={(id, d) => setDurations(cur => ({ ...cur, [id]: d }))}
+            onArrive={onTrackArrive}
+            onLoadFailed={markLoadFailed}
+          />
+        ))}
+        {!collapsed && (
           <ul className="deck-tracks">
             {tracks.map(t => {
               // 表示は basename に揃える。t.label は tar エントリだとフルエントリパス
@@ -592,17 +595,8 @@ export function PlayerDeck({ connectionNames }: { connectionNames: ReadonlyMap<s
               )
             })}
           </ul>
-          <DeckTransport
-            playing={playing}
-            masterTime={masterTime}
-            durationSec={maxDuration}
-            onPlay={playAll}
-            onPause={pauseAll}
-            onStop={stopAll}
-            onSeek={seekAll}
-          />
-        </>
-      )}
-    </section>
+        )}
+      </section>
+    </>
   )
 }
