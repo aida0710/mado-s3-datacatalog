@@ -7363,7 +7363,7 @@
         "tags": [
           "jobs"
         ],
-        "summary": "実行中か、最後に終わった成功か失敗のジョブ (画面を開き直したときにつなぎ直し、失敗の理由も出すため)",
+        "summary": "実行中のジョブ、最後に成功したジョブ、その後に失敗したジョブ (画面を開き直したときにつなぎ直し、前回の結果と失敗の理由を出すため)",
         "security": [
           {
             "sessionCookie": []
@@ -7401,7 +7401,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/LatestJobs"
                 }
               }
             }
@@ -12756,6 +12756,47 @@
             "additionalProperties": false
           }
         ]
+      },
+      "LatestJobs": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Job"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestDone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Job"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestFailure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Job"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active",
+          "latestDone",
+          "latestFailure"
+        ],
+        "additionalProperties": false
       },
       "ListBuckets": {
         "type": "object",

@@ -520,12 +520,13 @@ tr.selected .storage-meter {
   color: var(--error);
   cursor: help;
 }
-/* 走査した日時。帯の左の取得時刻と同じ書体にし、数字とは「·」で区切る。 */
+/* 走査した日時。帯の左の取得時刻と同じ書体にし、数字とは「·」で区切る。再走査の失敗の断りも同じく区切る。 */
 .scan-summary-at {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.scan-summary-at::before {
+.scan-summary-at::before,
+.scan-summary-rescan-failed::before {
   content: '·';
   margin-right: 4px;
 }

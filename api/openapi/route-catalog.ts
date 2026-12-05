@@ -16,7 +16,7 @@ import { Connection, ConnectionAccessUsers, ConnectionList } from '../shared/sch
 import { ConnectionCheckResult } from '../shared/schemas/connection-check.js'
 import { PricingStatus, TransferEstimate } from '../shared/schemas/estimate.js'
 import { IntegrationAccessToken, IntegrationConnections } from '../shared/schemas/integration.js'
-import { Job, StartJobOk } from '../shared/schemas/jobs.js'
+import { Job, LatestJobs, StartJobOk } from '../shared/schemas/jobs.js'
 import {
   PutReadmeOk, Readme, ReadmeHistoryList, ReadmeHistoryVersion, ReadmeSearchResult,
 } from '../shared/schemas/markdown-documents.js'
@@ -351,10 +351,10 @@ export const API_ROUTES: readonly ApiRoute[] = [
 
   // ── jobs ──
   {
-    method: 'get', path: '/api/internal/jobs/latest', tag: 'jobs', summary: '実行中か、最後に終わった成功か失敗のジョブ (画面を開き直したときにつなぎ直し、失敗の理由も出すため)',
+    method: 'get', path: '/api/internal/jobs/latest', tag: 'jobs', summary: '実行中のジョブ、最後に成功したジョブ、その後に失敗したジョブ (画面を開き直したときにつなぎ直し、前回の結果と失敗の理由を出すため)',
     access: { kind: 'internal' },
     query: z.object({ kind: z.string().min(1).describe('ジョブの種類 (storage.scan など)'), dedupKey: z.string().min(1) }),
-    responses: { 200: Job }, errors: routeError(404, 'not_found'),
+    responses: { 200: LatestJobs }, errors: routeError(404, 'not_found'),
   },
   {
     method: 'get', path: '/api/internal/jobs/:id', tag: 'jobs', summary: 'ジョブの進み具合と結果',

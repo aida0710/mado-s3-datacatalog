@@ -60,12 +60,21 @@ export function mountJobRoutes(app: Hono, deps: JobRoutesDeps): void {
     const kind = c.req.query('kind')
     const dedupKey = c.req.query('dedupKey')
     if (!kind || !dedupKey) return c.json(apiError('invalid_request', 'kind and dedupKey are required'), 400)
-    // 実行中があればそれを返す。リロードした UI が走査中のジョブへ
-    // 再接続できるようにするため (完了済みだけだと見失う)。
-    // 最後が失敗なら失敗を返し、開き直した画面にも理由を出せるようにする。
-    const job = await deps.store.activeOrLatestOutcome(kind, dedupKey)
-    if (!job || !await canReadJob(c, job, deps)) return c.json(apiError('not_found', 'not found'), 404)
-    return c.json(job)
+    // 開き直した画面が、実行中のジョブへつなぎ直し、前回の成功の結果を出し、その後に失敗していれば理由を添えられるよう、
+    // 3 つを別々に返す。最後の成功は見積もり (storage-estimate.ts) と同じ latestDone で引き、画面の間で結果が食い違わないようにする。
+    // 失敗は最後に投入したジョブが失敗したときだけ返す。走査し直している間や、中止したあとは出さない
+    // (画面でも、走査を始めた時点で前の失敗の文を消す。開き直しても同じ表示にする)。
+    const [latest, latestDone] = await Promise.all([
+      deps.store.latestAny(kind, dedupKey),
+      deps.store.latestDone(kind, dedupKey),
+    ])
+    const active = latest?.status === 'queued' || latest?.status === 'running' ? latest : null
+    const latestFailure = latest?.status === 'error' ? latest : null
+    const found = [active, latestDone, latestFailure].filter(job => job !== null)
+    if (found.length === 0) return c.json(apiError('not_found', 'not found'), 404)
+    const readable = await Promise.all(found.map(job => canReadJob(c, job, deps)))
+    if (!readable.every(Boolean)) return c.json(apiError('not_found', 'not found'), 404)
+    return c.json({ active, latestDone, latestFailure })
   })
 
   app.get('/jobs/:id', async c => {
