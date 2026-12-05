@@ -79,6 +79,7 @@ export type Action =
   | { type: 'setField'; field: FieldName; value: FormState[FieldName] }
   | { type: 'toggleCapability'; cap: Capability; value: boolean }
   | { type: 'toggleAllowedUser'; userId: string; value: boolean }
+  | { type: 'clearAllowedUsers' }
   | { type: 'startSave' }
   | { type: 'saveFailed'; error: string }
   | { type: 'saveDone' }
@@ -100,6 +101,8 @@ export function reducer(state: FormState, action: Action): FormState {
         : state.allowedUserIds.filter(id => id !== action.userId)
       return { ...state, allowedUserIds }
     }
+    case 'clearAllowedUsers':
+      return { ...state, allowedUserIds: [] }
     case 'startSave':
       return { ...state, saving: true, error: null }
     case 'saveFailed':

@@ -315,6 +315,90 @@ td.row-actions .row-actions__buttons {
   margin: 0;
 }
 
+/* ホワイトリストのユーザーを選ぶ欄 (AllowlistUserPicker)。選んだ人数と札、検索欄、高さを決めた一覧を縦に並べる。 */
+.allowlist-picker,
+.allowlist-picker__selection {
+  display: grid;
+  gap: 8px;
+}
+.allowlist-picker {
+  padding: 12px;
+  border: 1px solid var(--border);
+}
+.allowlist-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: var(--font-size-sm);
+}
+.allowlist-count strong {
+  font-weight: 600;
+}
+.allowlist-picker__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* 長い表示名の札は、1行に収めずに折り返す (札が欄からはみ出さないように)。外す印は名前に押されて縮まないようにする。 */
+.allowlist-picker__chips .button {
+  gap: 6px;
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.allowlist-picker__chips .button svg {
+  flex: none;
+}
+.allowlist-picker__search {
+  width: 100%;
+}
+.allowlist-picker__list {
+  /* 人数が増えても、フォームを人数の分だけ伸ばさない (7行ほど見える高さ)。 */
+  --allowlist-list-height: 252px;
+  max-height: var(--allowlist-list-height);
+  overflow: auto;
+  border: 1px solid var(--border);
+}
+.allowlist-picker__option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.allowlist-picker__option + .allowlist-picker__option {
+  border-top: 1px solid var(--border);
+}
+.allowlist-picker__option:hover {
+  background: var(--surface);
+}
+.allowlist-picker__option input {
+  flex: none;
+  width: auto;
+}
+.allowlist-picker__option small {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.allowlist-picker__empty,
+.allowlist-picker__total {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+.allowlist-picker__empty {
+  padding: 8px 10px;
+}
+/* 狭い画面はたいていタッチ画面なので、一覧の行を指で押せる高さにする (Access Tokens の接続の一覧と同じ)。 */
+@media (width < 640px) {
+  .allowlist-picker__option {
+    min-height: var(--tap-target);
+  }
+}
+
 /* ふだん触らない設定の節 (CollapsibleFormSection)。ほかの節の見出し (.form-section-heading) と同じ罫と間隔で区切り、
    見出しの行の左に開閉の印、見出しの下に今の設定の要約を出す。 */
 .form-section-details {
