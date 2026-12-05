@@ -9,6 +9,7 @@ import { itemAt } from '../tests/itemAt'
 import { SignedInAs } from '../tests/SignedInAs'
 import { type BuiltInRole } from '../tests/authAsRole'
 import { setLocale } from '../i18n/locale'
+import { clickTagInFilter, openTagFilter, tagFilterOptionNames } from '../tests/tagFilterDropdown'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -28,13 +29,15 @@ function renderView({ role = 'curator', url = '/' }: { role?: BuiltInRole; url?:
 }
 
 describe('TagSearchView', () => {
-  it('全タグをチップとして出す', async () => {
+  it('タグの絞り込みを開くと、全タグを選択肢に出す', async () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])
     renderView()
+    await screen.findByText(/タグを選ぶと/)
 
-    expect(await screen.findByRole('button', { name: '処理前' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '完了' })).toBeInTheDocument()
+    await openTagFilter()
+
+    expect(tagFilterOptionNames()).toEqual(['処理前', '完了'])
   })
 
   it('選択が無いうちは検索せず、案内を出す', async () => {
@@ -46,16 +49,16 @@ describe('TagSearchView', () => {
     await waitFor(() => expect(spy).not.toHaveBeenCalled())
   })
 
-  it('チップを選ぶと接続全体を検索してヒットを出す', async () => {
-    const user = userEvent.setup()
+  it('タグを選ぶと接続全体を検索してヒットを出す', async () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([
       { tagId: 't1', bucket: 'bkt', kind: 'prefix', path: 'a/b/' },
       { tagId: 't1', bucket: 'bkt2', kind: 'bucket', path: '' },
     ])
     renderView()
+    await screen.findByText(/タグを選ぶと/)
 
-    await user.click(await screen.findByRole('button', { name: '処理前' }))
+    await clickTagInFilter('処理前')
 
     expect(await screen.findByText('2件')).toBeInTheDocument()
     const list = screen.getByRole('table')
@@ -67,7 +70,6 @@ describe('TagSearchView', () => {
   })
 
   it('選んだタグが両方付いた場所は 1 行にまとめ、付いたタグを並べて件数は場所の数にする', async () => {
-    const user = userEvent.setup()
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([
       { tagId: 't1', bucket: 'bkt', kind: 'bucket', path: '' },
@@ -77,9 +79,10 @@ describe('TagSearchView', () => {
       { tagId: 't2', bucket: 'bkt', kind: 'file', path: 'a' },
     ])
     renderView()
+    await screen.findByText(/タグを選ぶと/)
 
-    await user.click(await screen.findByRole('button', { name: '処理前' }))
-    await user.click(screen.getByRole('button', { name: '完了' }))
+    await clickTagInFilter('処理前')
+    await clickTagInFilter('完了')
 
     expect(await screen.findByText('3件')).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
@@ -95,8 +98,9 @@ describe('TagSearchView', () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])
     renderView()
+    await screen.findByText(/タグを選ぶと/)
 
-    await user.click(await screen.findByRole('button', { name: '処理前' }))
+    await clickTagInFilter('処理前')
     await user.click(await screen.findByRole('button', { name: 'クリア' }))
     expect(await screen.findByText(/タグを選ぶと/)).toBeInTheDocument()
   })
@@ -119,15 +123,15 @@ describe('TagSearchView', () => {
     expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
 
-  it('選んだタグをチップの先頭に並べる', async () => {
-    const user = userEvent.setup()
+  it('選んだタグを選択肢の先頭に並べる', async () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])
     renderView()
+    await screen.findByText(/タグを選ぶと/)
 
-    await user.click(await screen.findByRole('button', { name: '完了' }))
+    await clickTagInFilter('完了')
 
-    expect(screen.getAllByRole('button', { name: /^(処理前|完了)$/ }).map(chip => chip.textContent)).toEqual(['完了', '処理前'])
+    expect(tagFilterOptionNames()).toEqual(['完了', '処理前'])
   })
 
   it('URL で場所を指定されたら、その配下のヒットだけを出し、接続全体に戻せる', async () => {
@@ -139,8 +143,9 @@ describe('TagSearchView', () => {
       { tagId: 't1', bucket: 'bkt2', kind: 'prefix', path: 'a/' },
     ])
     renderView({ url: '/?bucket=bkt&prefix=a%2F' })
+    await screen.findByText(/タグを選ぶと/)
 
-    await user.click(await screen.findByRole('button', { name: '処理前' }))
+    await clickTagInFilter('処理前')
 
     expect(await screen.findByText('1件')).toBeInTheDocument()
     expect(screen.getByText('s3://bkt/a/の配下だけを表示しています。')).toBeInTheDocument()
@@ -272,7 +277,7 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith({ connectionId: 'c1', bucket: 'bkt', kind: 'file', path: 'x.txt', tagId: 't9' }))
   })
 
-  it('取り込みで作ったタグは、ページを読み直さなくてもチップに出る', async () => {
+  it('取り込みで作ったタグは、ページを読み直さなくてもタグの絞り込みに出る', async () => {
     const createdTag = { id: 't9', name: '新タグ', color: '#123456' }
     vi.spyOn(api, 'tags').mockResolvedValueOnce(tags).mockResolvedValue([...tags, createdTag])
     vi.spyOn(api, 'tagSearch').mockResolvedValue([])
@@ -281,7 +286,8 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     stubStorage(['bkt'], ['s3://bkt/x.txt'])
     renderView()
     await screen.findByLabelText('タグ割り当てをインポート')
-    expect(screen.queryByRole('button', { name: '新タグ' })).not.toBeInTheDocument()
+    await openTagFilter()
+    expect(screen.queryByRole('checkbox', { name: '新タグ' })).not.toBeInTheDocument()
 
     await pickFile({
       mado: 'tag-assignments', version: 1,
@@ -289,8 +295,10 @@ describe('TagSearchView タグ割り当ての入出力', () => {
       assignments: [{ tag: '新タグ', target: 's3://bkt/x.txt' }],
     })
     fireEvent.click(await screen.findByRole('button', { name: '作成して取り込む' }))
+    await screen.findByText(/取り込みました/)
 
-    expect(await screen.findByRole('button', { name: '新タグ' })).toBeInTheDocument()
+    await openTagFilter()
+    expect(await screen.findByRole('checkbox', { name: '新タグ' })).toBeInTheDocument()
   })
 
   it('作成しないを選ぶとそのタグの割り当ては入らない', async () => {

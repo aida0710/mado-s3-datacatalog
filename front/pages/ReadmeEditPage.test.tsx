@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../lib/api/client'
 import { clearAllCaches } from '../lib/api/cache'
 import { ConnectionContext } from '../lib/connectionContext'
 import { connectionFixture } from '../tests/connectionFixture'
@@ -9,12 +10,29 @@ import ReadmeEditPage from './ReadmeEditPage'
 import { SignedInAs } from '../tests/SignedInAs'
 import { type BuiltInRole } from '../tests/authAsRole'
 
-// Monaco は jsdom で動かないので、本文を見られる textarea に差し替える。
-vi.mock('../components/MonacoMarkdownEditor', () => ({
-  MonacoMarkdownEditor: ({ value, onChange, ariaLabel }: {
-    value: string; onChange: (value: string) => void; ariaLabel: string
-  }) => <textarea aria-label={ariaLabel} value={value} onChange={event => onChange(event.target.value)} />,
-}))
+// Monaco は jsdom で動かないので、本文を見られる textarea に差し替える。左の一覧からの挿入を確かめられるよう、
+// ref の insertAtCursor はカーソルの位置に入れてフォーカスを移す (Monaco と同じ)。
+vi.mock('../components/MonacoMarkdownEditor', async () => {
+  const { forwardRef, useImperativeHandle, useRef } = await import('react')
+  return {
+    MonacoMarkdownEditor: forwardRef<unknown, { value: string; onChange: (value: string) => void; ariaLabel: string }>(
+      function MonacoMarkdownEditorStub({ value, onChange, ariaLabel }, ref) {
+        const textarea = useRef<HTMLTextAreaElement>(null)
+        useImperativeHandle(ref, () => ({
+          insertAtCursor(text: string) {
+            const element = textarea.current!
+            const cursor = element.selectionStart
+            onChange(element.value.slice(0, cursor) + text + element.value.slice(element.selectionEnd))
+            element.focus()
+          },
+          isCursorAtLineStart: () => false,
+          focus: () => textarea.current?.focus(),
+        }))
+        return <textarea ref={textarea} aria-label={ariaLabel} value={value} onChange={event => onChange(event.target.value)} />
+      },
+    ),
+  }
+})
 
 const README_PATH = '/api/internal/storage/c/readme'
 const VERSION_PATH = '/api/internal/storage/c/readme/history/7'
@@ -161,5 +179,27 @@ describe('ReadmeEditPage — 見出し', () => {
     const crumbs = screen.getByRole('navigation', { name: 'パンくず' })
     expect(within(crumbs).getAllByRole('link').map(link => link.getAttribute('href')))
       .toEqual(['/storage/c/', '/storage/c/b/', '/storage/c/b/docs/'])
+  })
+})
+
+describe('ReadmeEditPage — プレビュー', () => {
+  it('プレビュー中に左の一覧を押すと、編集に戻してカーソルの位置にリンクを入れる', async () => {
+    stubServer([() => json(200, readmeBody('前後'))])
+    vi.spyOn(api, 'list').mockResolvedValue({
+      directories: [], files: [{ key: 'docs/spec.md', size: 1, lastModified: null }], nextCursor: null,
+      cache: { fetchedAt: '2026-09-16T00:00:00.000Z', expiresAt: '2026-09-17T00:00:00.000Z', hit: false },
+    })
+    const user = userEvent.setup()
+    renderReadmeEditPage()
+    const editor = await screen.findByLabelText<HTMLTextAreaElement>('README本文（Markdown）')
+    editor.setSelectionRange(1, 1)
+
+    await user.click(screen.getByRole('button', { name: 'プレビュー' }))
+    await user.click(await screen.findByRole('button', { name: /spec\.md/ }))
+
+    expect(screen.getByRole('button', { name: '編集' })).toHaveAttribute('aria-pressed', 'true')
+    expect(editor).toBeVisible()
+    expect(editor).toHaveValue('前[spec.md](./spec.md)後')
+    expect(editor).toHaveFocus()
   })
 })

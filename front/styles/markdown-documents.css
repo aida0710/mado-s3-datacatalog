@@ -307,6 +307,54 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+/* エディタとプレビュー (EditorWithPreview)。上に細い帯 (編集・プレビューの切り替え)、その下にエディタかプレビュー。 */
+.editpage__workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.editpage__panebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 41px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.editpage__mode {
+  display: inline-flex;
+  gap: 4px;
+}
+.editpage__mode > .button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  font-weight: 600;
+}
+.editpage__pane {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+/* display: flex が hidden 属性に勝つので、隠すときは明示する。 */
+.editpage__pane[hidden] {
+  display: none;
+}
+.editpage__pane > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* 余白は README の表示 (.readme-panel__body) と同じ。 */
+.editpage__preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px 16px;
+}
 .editpage__error {
   flex: 0 0 auto;
   margin: 12px 0 0;
