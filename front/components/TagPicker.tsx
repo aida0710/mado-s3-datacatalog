@@ -79,7 +79,8 @@ export function TagPicker({
       subtitle={label}
       onClose={onClose}
       // 下の「閉じる」ボタンと読み上げの名前が重ならないよう、×と背景には別の名前を付ける。
-      closeLabel={translate('tagPicker.closeTagEditor')}
+      // 名前は題の「タグを付ける」に合わせる (履歴を閉じる・エントリを閉じる と同じ形)。
+      closeLabel={translate('tagPicker.closeTagAssignment')}
       narrowLayout="sheet"
       footer={<button type="button" className="button" onClick={onClose}>{translate('common.close')}</button>}
     >

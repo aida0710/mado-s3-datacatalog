@@ -778,7 +778,7 @@ export const englishMessages = {
   "tagForm.tagName": "Tag name",
   "tagForm.useColor": "Use color {value0}",
   "tagPicker.assignTags": "Assign tags",
-  "tagPicker.closeTagEditor": "Close tag editor",
+  "tagPicker.closeTagAssignment": "Close tag assignment",
   "tagSearchView.checkingTargets": "Checking targets {value0} / {value1}",
   "tagSearchView.createTagsAndImport": "Create tags and import",
   "tagSearchView.creatingTagsRegistersThemBeforeImportingAssignmentsIf": "Creating tags registers them before importing assignments. If you skip creating them, their assignments are not imported.",

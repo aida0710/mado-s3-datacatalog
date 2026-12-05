@@ -777,7 +777,7 @@ export const japaneseMessages = {
   "tagForm.tagName": "タグの名前",
   "tagForm.useColor": "色{value0}を使う",
   "tagPicker.assignTags": "タグを付ける",
-  "tagPicker.closeTagEditor": "タグの編集を閉じる",
+  "tagPicker.closeTagAssignment": "タグ付けを閉じる",
   "tagSearchView.checkingTargets": "対象を確認中 {value0} / {value1}",
   "tagSearchView.createTagsAndImport": "作成して取り込む",
   "tagSearchView.creatingTagsRegistersThemBeforeImportingAssignmentsIf": "作成すると、これらのタグを登録したうえで割り当てを取り込みます。作成しない場合、このタグの割り当ては取り込まれません。",
