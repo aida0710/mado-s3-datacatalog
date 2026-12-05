@@ -565,6 +565,22 @@ tr.selected .storage-meter {
   /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
   width: 160px;
 }
+/* 拡張子の列。「jsonl」「parquet」程度 (6 文字) が収まる幅。それより長い拡張子は「…」で切り、
+   全部はツールチップ (title) で出す。 */
+.entry-table .entry-col-extension {
+  width: 72px;
+}
+.entry-cell-extension {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 640px 未満は名前の列に幅を残すよう、左右の余白を詰めて 6 文字分にする。 */
+.entry-table.compact .entry-col-extension,
+.entry-table.compact .entry-cell-extension {
+  width: 56px;
+  padding-inline: 6px;
+}
 .entry-table .entry-col-actions,
 .entry-table .entry-cell-actions {
   width: 52px;
@@ -619,16 +635,16 @@ tr.selected .storage-meter {
   flex: none;
   color: var(--muted);
 }
+/* 長い名前は 2 行まで折り返し、それでも入りきらなければ 2 行目の末尾を「…」で切る。幅によらず同じ。
+   切れて見えない末尾の拡張子は、すぐ右の拡張子の列で分かる。全部の名前はツールチップ (title) で出す。 */
 .entry-name-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 640px 未満は名前を折り返して全部見せ、サイズ・更新日は名前の下の 1 行。 */
-.entry-table.compact .entry-name-text {
   overflow-wrap: anywhere;
-  white-space: normal;
 }
 .entry-meta {
   margin-top: 3px;

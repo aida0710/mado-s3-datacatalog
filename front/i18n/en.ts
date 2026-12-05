@@ -503,6 +503,7 @@ export const englishMessages = {
   "editorShell.writeSomethingToCreateTheReadme": "Write something to create the README.",
   "editorShell.youHaveUnsavedChangesLeaveThisPage": "You have unsaved changes. Leave this page?",
   "entryTable.name": "Name",
+  "entryTable.extension": "Ext",
   "entryTable.size": "Size",
   "entryTable.modified": "Modified",
   "estimatePanel.aDirectorySummaryIsRequiredForAnEstimate": "A directory summary is required for an estimate.",

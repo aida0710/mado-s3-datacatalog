@@ -501,6 +501,7 @@ export const japaneseMessages = {
   "editorShell.writeSomethingToCreateTheReadme": "本文を書くと保存できます。",
   "editorShell.youHaveUnsavedChangesLeaveThisPage": "未保存の変更があります。本当に離れますか？",
   "entryTable.name": "Name",
+  "entryTable.extension": "Ext",
   "entryTable.size": "Size",
   "entryTable.modified": "Modified",
   "estimatePanel.aDirectorySummaryIsRequiredForAnEstimate": "見積もりには配下の集計が要ります。",
