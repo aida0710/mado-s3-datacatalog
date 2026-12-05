@@ -180,9 +180,11 @@ export function PreviewDrawer({
             PreviewAudio が波形と情報を出し、再生の場所に理由を書く。 */}
         {!viewable && <PreviewDisabledNotice capability={access.contentCapability} />}
         {kind === 'unknown' && access.content && (
-          <PreviewText key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
+          <PreviewText key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} onMissing={reportMissing} />
         )}
-        {kind === 'image' && access.content && <PreviewImage connectionId={connectionId} bucket={bucket} k={k} />}
+        {kind === 'image' && access.content && (
+          <PreviewImage connectionId={connectionId} bucket={bucket} k={k} onMissing={reportMissing} />
+        )}
         {kind === 'audio' && viewable && (
           <PreviewAudio
             key={`${connectionId}|${bucket}|${k}`}
@@ -193,7 +195,13 @@ export function PreviewDrawer({
           />
         )}
         {kind === 'video' && access.content && (
-          <PreviewVideo key={`${connectionId}|${bucket}|${k}`} connectionId={connectionId} bucket={bucket} k={k} />
+          <PreviewVideo
+            key={`${connectionId}|${bucket}|${k}`}
+            connectionId={connectionId}
+            bucket={bucket}
+            k={k}
+            onMissing={reportMissing}
+          />
         )}
         {kind === 'archive' && access.content && (
           <PreviewArchive

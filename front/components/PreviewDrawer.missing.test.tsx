@@ -8,17 +8,37 @@ vi.mock('./PreviewAudio', () => ({
     <button type="button" onClick={onMissing}>report-missing</button>
   ),
 }))
+vi.mock('./PreviewText', () => ({
+  PreviewText: ({ onMissing }: { onMissing?: () => void }) => (
+    <button type="button" onClick={onMissing}>report-missing</button>
+  ),
+}))
+vi.mock('./PreviewImage', () => ({
+  PreviewImage: ({ onMissing }: { onMissing?: () => void }) => (
+    <button type="button" onClick={onMissing}>report-missing</button>
+  ),
+}))
+vi.mock('./PreviewVideo', () => ({
+  PreviewVideo: ({ onMissing }: { onMissing?: () => void }) => (
+    <button type="button" onClick={onMissing}>report-missing</button>
+  ),
+}))
 
 describe('PreviewDrawer - 対象が無いファイル', () => {
-  it('音声のプレビューが対象無しと知らせてきたら、ピン留めとダウンロードを出さない', () => {
-    render(<PreviewDrawer connectionId="c" bucket="b" k="a/gone.wav" onClose={() => {}} />)
+  it.each([
+    ['音声', 'gone.wav'],
+    ['テキスト', 'gone.txt'],
+    ['画像', 'gone.png'],
+    ['動画', 'gone.mp4'],
+  ])('%sのプレビューが対象無しと知らせてきたら、ピン留めとダウンロードを出さない', (_kind, name) => {
+    render(<PreviewDrawer connectionId="c" bucket="b" k={`a/${name}`} onClose={() => {}} />)
     expect(screen.getByLabelText('ピン留め')).toBeInTheDocument()
-    expect(screen.getByLabelText('gone.wav をダウンロード')).toBeInTheDocument()
+    expect(screen.getByLabelText(`${name} をダウンロード`)).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('report-missing'))
 
     expect(screen.queryByLabelText('ピン留め')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('gone.wav をダウンロード')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(`${name} をダウンロード`)).not.toBeInTheDocument()
     expect(screen.getByLabelText('プレビューを閉じる')).toBeInTheDocument()
   })
 

@@ -67,6 +67,21 @@ describe('ImageView', () => {
     expect(screen.queryByRole('button', { name: 'ピン留め' })).toBeNull()
   })
 
+  it('無い (404) 画像は、対象が無いと知らせる。ほかの失敗では知らせない', async () => {
+    vi.mocked(fetchApiResponse).mockRejectedValueOnce(new ApiError({ status: 404, code: 'not_found', message: 'object not found' }))
+    const onMissing = vi.fn()
+    const { unmount } = render(<ImageView src="/gone" name="gone.png" onMissing={onMissing} />)
+    await screen.findByText('object not found')
+    expect(onMissing).toHaveBeenCalledOnce()
+    unmount()
+
+    vi.mocked(fetchApiResponse).mockRejectedValueOnce(new ApiError({ status: 403, code: 'forbidden', message: 'forbidden' }))
+    const onForbidden = vi.fn()
+    render(<ImageView src="/forbidden" name="secret.png" onMissing={onForbidden} />)
+    await screen.findByText('forbidden')
+    expect(onForbidden).not.toHaveBeenCalled()
+  })
+
   it('閉じたら blob の URL を手放す', async () => {
     respondWithImage(16)
     const { unmount } = render(<ImageView src="/image" name="a.png" />)
