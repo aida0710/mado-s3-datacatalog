@@ -666,7 +666,8 @@ tr.selected .storage-meter {
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-.storage-pager-summary {
+.storage-pager-summary,
+.storage-top-pager-range {
   font-variant-numeric: tabular-nums;
 }
 .storage-pager-nav {
@@ -703,6 +704,24 @@ tr.selected .storage-meter {
 }
 .storage-pager-page[aria-current='page']:disabled {
   opacity: 1;
+}
+/* 省いたページ番号の印 (…)。押せないので、ページ番号と同じ幅で薄く出す。 */
+.storage-pager-gap {
+  min-width: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+/* 表の上のページャ (TopPager)。取得時刻の帯の右端に置き、配下の集計とは縦線で分ける。何件目かは、
+   古さで色の変わる帯の文字ではなく、表の下の件数と同じ薄い色にする。 */
+.storage-top-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-strong);
+}
+.storage-top-pager-range {
+  color: var(--muted);
 }
 
 /* ── 配下の集計のダイアログ (ScanModal・EstimatePanel) ─────────────── */
