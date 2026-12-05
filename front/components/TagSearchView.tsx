@@ -284,7 +284,7 @@ export function TagSearchView({ connectionId }: Props) {
         )}
         <div className="toolbar-item storage-toolbar-end">
           <ImportExportButtons
-            what={translate('tagSearchView.tagAssignments')}
+            what={translate('tagSearchView.importTarget')}
             onExport={() => { void handleExport() }}
             onImport={canWriteTags ? handleImport : undefined}
             // 中身を確かめるには対象の一覧を読むので、ここでは種類だけを確かめ、件数は出さない。

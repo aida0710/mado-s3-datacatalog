@@ -798,7 +798,7 @@ export const englishMessages = {
   "tagSearchView.someItemsCannotBeReadAsTargets": "Targets must be written as s3://bucket/path: {value0}",
   "tagSearchView.someTagsAreNotRegistered": "Some tags are not registered",
   "tagSearchView.someTargetsAreNotInThisConnection": "Some targets aren't in this connection",
-  "tagSearchView.tagAssignments": "Tag assignments",
+  "tagSearchView.importTarget": "tag assignments",
   "tagSearchView.tags": "Tags",
   "tagSearchView.theseTargetsWereNotFoundInThisConnection": "{value0} locations weren't found in this connection. If you import them, they appear in tag search but can't be opened.",
   "tagSearchView.thisIsNotAMadoTagAssignmentExport": "This is not a mado S3 Data Catalog tag assignment export file.",

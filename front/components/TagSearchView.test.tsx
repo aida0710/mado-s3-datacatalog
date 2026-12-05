@@ -8,6 +8,7 @@ import { TagSearchView } from './TagSearchView'
 import { itemAt } from '../tests/itemAt'
 import { SignedInAs } from '../tests/SignedInAs'
 import { type BuiltInRole } from '../tests/authAsRole'
+import { setLocale } from '../i18n/locale'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -191,6 +192,19 @@ describe('TagSearchView タグ割り当ての入出力', () => {
     // ファイルを選ぶと取り込み方法を聞かれる。既定は追記。
     fireEvent.click(await screen.findByRole('button', { name: mode }))
   }
+
+  // 英語では対象名が文の途中 (Import …) に入るので、小文字の複数形で渡す。
+  it('英語の画面では、取り込みの入力の名前に対象名を小文字で入れる', async () => {
+    setLocale('en')
+    try {
+      vi.spyOn(api, 'tags').mockResolvedValue(tags)
+      vi.spyOn(api, 'tagSearch').mockResolvedValue([])
+      renderView()
+      expect(await screen.findByLabelText('Import tag assignments')).toBeInTheDocument()
+    } finally {
+      setLocale('ja')
+    }
+  })
 
   it('mado のファイルでなければ、取り込み方法を聞かずに知らせる', async () => {
     vi.spyOn(api, 'tags').mockResolvedValue(tags)

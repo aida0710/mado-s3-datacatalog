@@ -797,7 +797,7 @@ export const japaneseMessages = {
   "tagSearchView.someItemsCannotBeReadAsTargets": "s3://バケット/パスの形でない対象は読めません: {value0}",
   "tagSearchView.someTagsAreNotRegistered": "未登録のタグがあります",
   "tagSearchView.someTargetsAreNotInThisConnection": "この接続に無い対象があります",
-  "tagSearchView.tagAssignments": "タグ割り当て",
+  "tagSearchView.importTarget": "タグ割り当て",
   "tagSearchView.tags": "タグ",
   "tagSearchView.theseTargetsWereNotFoundInThisConnection": "次の{value0}件の場所が、この接続で見つかりませんでした。取り込むと、タグ検索には出ても開けない場所になります。",
   "tagSearchView.thisIsNotAMadoTagAssignmentExport": "mado S3 Data Catalogのタグ割り当てのエクスポートファイルではありません。",
