@@ -229,7 +229,7 @@ export const englishMessages = {
   "cacheBanner.updatingToTheLatestInformation": "Updating to the latest information",
   "capacityHistoryChart.capacityHistory": "Capacity history for {value0}",
   "capacityHistoryChart.capacityHistoryOf": "Capacity history of {value0}",
-  "capacityHistoryChart.objects": "objects",
+  "capacityHistoryChart.objectCount": "{value0} objects",
   "capacityHistoryChart.retrievedAt": "Retrieved at",
   "capacityMetricsPage.allTime": "All time",
   "capacityMetricsPage.bucketCapacityMetrics": "Bucket capacity metrics",
@@ -912,7 +912,7 @@ export const englishMessages = {
 // 英語で数が 1 のときだけ使う単数形。日本語には単数と複数の区別が無いので、英語にだけ持つ。
 export const singularEnglishMessages: Partial<Record<keyof typeof japaneseMessages, string>> = {
   "bucketPrefixCapacity.immediateSubdirectoriesCount": "{value0} immediate subdirectory",
-  "capacityHistoryChart.objects": "object",
+  "capacityHistoryChart.objectCount": "{value0} object",
   "capacityMetricsPage.days": "{value0} day",
   "capacityMetricsPage.measureAllBucketsEveryHours": "Measure all buckets every {value0} hour",
   "capacityMetricsPage.scanningItems": "Scanning · {value0} item",

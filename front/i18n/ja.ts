@@ -227,7 +227,7 @@ export const japaneseMessages = {
   "cacheBanner.updatingToTheLatestInformation": "最新の情報に更新しています",
   "capacityHistoryChart.capacityHistory": "{value0}の容量の履歴",
   "capacityHistoryChart.capacityHistoryOf": "{value0}の容量推移グラフ",
-  "capacityHistoryChart.objects": "オブジェクト",
+  "capacityHistoryChart.objectCount": "{value0}オブジェクト",
   "capacityHistoryChart.retrievedAt": "取得日時",
   "capacityMetricsPage.allTime": "全期間",
   "capacityMetricsPage.bucketCapacityMetrics": "バケット容量メトリクス",

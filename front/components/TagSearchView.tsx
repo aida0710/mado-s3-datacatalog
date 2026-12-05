@@ -418,7 +418,7 @@ export function TagSearchView({ connectionId }: Props) {
                 </table>
               </div>
               <div className="table-footer">
-                <span>{locations.length} {translate('common.items', { count: locations.length })}</span>
+                <span>{locations.length}{translate('common.items', { count: locations.length })}</span>
               </div>
             </div>
           )}

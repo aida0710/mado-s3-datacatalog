@@ -57,7 +57,7 @@ describe('TagSearchView', () => {
 
     await user.click(await screen.findByRole('button', { name: '処理前' }))
 
-    expect(await screen.findByText('2 件')).toBeInTheDocument()
+    expect(await screen.findByText('2件')).toBeInTheDocument()
     const list = screen.getByRole('table')
     expect(within(list).getByText('a/b/')).toBeInTheDocument()
     expect(within(list).getByText('(バケット直下)')).toBeInTheDocument()
@@ -81,7 +81,7 @@ describe('TagSearchView', () => {
     await user.click(await screen.findByRole('button', { name: '処理前' }))
     await user.click(screen.getByRole('button', { name: '完了' }))
 
-    expect(await screen.findByText('3 件')).toBeInTheDocument()
+    expect(await screen.findByText('3件')).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(3)
     expect(within(itemAt(rows, 0)).getByText('(バケット直下)')).toBeInTheDocument()
@@ -142,12 +142,12 @@ describe('TagSearchView', () => {
 
     await user.click(await screen.findByRole('button', { name: '処理前' }))
 
-    expect(await screen.findByText('1 件')).toBeInTheDocument()
+    expect(await screen.findByText('1件')).toBeInTheDocument()
     expect(screen.getByText('s3://bkt/a/の配下だけを表示しています。')).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('a/b/')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '接続全体を表示' }))
-    expect(await screen.findByText('3 件')).toBeInTheDocument()
+    expect(await screen.findByText('3件')).toBeInTheDocument()
   })
 })
 
