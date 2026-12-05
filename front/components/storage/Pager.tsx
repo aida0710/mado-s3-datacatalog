@@ -24,8 +24,8 @@ interface Props {
   onGoto: (idx: number) => void
 }
 
-// 今のページの前後に出すページ番号の数 (condensedPageSlots)。640px 未満はボタンが --tap-target (40px) に
-// なり、前後の番号まで出すと 1 行に収まらないので出さない。
+// 今のページの前後に出すページ番号の数 (condensedPageSlots)。900px 未満はボタンが --tap-target (40px) になり、
+// 640px 未満の幅では前後の番号まで出すと 1 行に収まらないので出さない。
 const PAGE_NEIGHBORS = 1
 const PAGE_NEIGHBORS_ON_PHONE = 0
 
