@@ -50,8 +50,8 @@ function AuditEventDetails({ event, isNarrow, connectionNames }: {
       <dl className="audit-detail">
         {isNarrow && (
           <>
-            <div><dt>{translate('adminPage.actor')}</dt><dd>{event.actor_label}</dd></div>
-            <div><dt>{translate('adminPage.resource')}</dt><dd>{auditTargetLabel(event)}</dd></div>
+            <div><dt>{translate('columnHeader.actor')}</dt><dd>{event.actor_label}</dd></div>
+            <div><dt>{translate('columnHeader.resource')}</dt><dd>{auditTargetLabel(event)}</dd></div>
           </>
         )}
         {changes.map((change, index) => (
@@ -107,9 +107,9 @@ export default function AuditPage() {
             <thead>
               <tr>
                 <th scope="col">{translate('adminPage.time')}</th>
-                {!isNarrow && <th scope="col">{translate('adminPage.actor')}</th>}
-                <th scope="col">{translate('common.actions')}</th>
-                {!isNarrow && <th scope="col">{translate('adminPage.resource')}</th>}
+                {!isNarrow && <th scope="col">{translate('columnHeader.actor')}</th>}
+                <th scope="col">{translate('columnHeader.action')}</th>
+                {!isNarrow && <th scope="col">{translate('columnHeader.resource')}</th>}
                 <th scope="col" className="responsive-table-toggle"><span className="sr-only">{translate('common.showDetails')}</span></th>
               </tr>
             </thead>

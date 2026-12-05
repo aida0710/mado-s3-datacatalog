@@ -4,6 +4,7 @@ import { useCodeLanguage } from '@mado/design-system/react'
 import { CODE_LANGUAGE_STORAGE_KEY } from '../lib/codeLanguage'
 import { fmtSize, prettyPrintJson } from '../lib/format'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
+import { useCompactLayout } from '../lib/useCompactLayout'
 import { useExtensionToggle } from '../lib/useExtensionToggle'
 import { CodeFormatSelect, CodeView } from './CodeView'
 import { CopyButton } from './CopyButton'
@@ -14,6 +15,11 @@ import { translate } from '../i18n/translate'
 // 折り返しと Markdown のプレビューは、選んだ値を拡張子ごとに覚える。
 const WRAP_STORAGE_KEY = 'mado.preview.wrapLines'
 const MARKDOWN_PREVIEW_STORAGE_KEY = 'mado.preview.renderMarkdown'
+
+/** 帯を詰めずに 1 行に並べるのに要る幅。帯は折り返さず (preview.css)、並べきれない分は右へはみ出すので、はみ出しまで含めた幅を測る。 */
+function naturalToolbarWidth(toolbar: HTMLDivElement): number {
+  return toolbar.scrollWidth
+}
 
 interface Props {
   /** 拡張子で形式を推測し、選んだ見え方を拡張子ごとに覚えるためのファイル名。 */
@@ -30,6 +36,10 @@ interface Props {
 /**
  * 読み込んだテキストのプレビュー。ドロワーと tar のエントリのモーダルで同じ作りにする。
  * 帯の左に行数・表示形式・折り返し、右にコピーと呼び出し側の操作を置き、その下に本文を出す。
+ * 切り替えとコピーはアイコンだけのボタンにする。ラベルを並べると、ドロワーの既定の幅やピンのカードで
+ * 帯が 2〜3 行に折り返し、本文が下がるため。名前はツールチップ (title) と読み上げ (aria-label) で出す。
+ * 帯は折り返さない。それでも並べきれない幅 (ドロワーの既定の幅、ピンのカード、幅 390 のダイアログ) では、
+ * 「表示形式」の文字を読み上げだけに残し、表示形式の選択欄を縮めて 1 行に収める (帯の compact)。
  */
 export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: Props) {
   useLocale()
@@ -51,6 +61,7 @@ export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: 
 
 function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: Props) {
   useLocale()
+  const { ref: toolbarRef, compact: compactToolbar } = useCompactLayout(naturalToolbarWidth)
   // 同じ JSON は、開いた場所によらず同じ見え方にする。
   const text = useMemo(() => prettyPrintJson(name, loadedText), [name, loadedText])
   const code = useCodeLanguage({ storageKey: CODE_LANGUAGE_STORAGE_KEY, fileName: name, text })
@@ -62,25 +73,32 @@ function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: 
 
   return (
     <>
-      <div className="preview-toolbar">
+      <div ref={toolbarRef} className={compactToolbar ? 'preview-toolbar text-preview-toolbar compact' : 'preview-toolbar text-preview-toolbar'}>
         <div className="preview-info">
           <span className="muted mono">{translate('textPreview.lines', { value0: countLines(text) })}</span>
-          <CodeFormatSelect code={code} />
+          <CodeFormatSelect code={code} labelHidden={compactToolbar} />
           {isMarkdown && (
-            <ToggleButton pressed={markdownPreview.on} onToggle={markdownPreview.toggle} icon={<Eye size={14} aria-hidden="true" />}>
-              {translate('textPreview.renderMarkdown')}
-            </ToggleButton>
+            <ToggleButton
+              pressed={markdownPreview.on}
+              onToggle={markdownPreview.toggle}
+              icon={<Eye size={16} aria-hidden="true" />}
+              label={translate('textPreview.renderMarkdown')}
+            />
           )}
           {!rendersMarkdown && (
-            <ToggleButton pressed={wrap.on} onToggle={wrap.toggle} icon={<WrapText size={14} aria-hidden="true" />}>
-              {translate('textPreview.wrapLines')}
-            </ToggleButton>
+            <ToggleButton
+              pressed={wrap.on}
+              onToggle={wrap.toggle}
+              icon={<WrapText size={16} aria-hidden="true" />}
+              label={translate('textPreview.wrapLines')}
+            />
           )}
         </div>
         <div className="preview-actions">
           <CopyButton
             value={text}
             label={truncated ? translate('textPreview.copyShownPart', { value0: shownSize }) : translate('previewText.copyContent')}
+            iconOnly
           />
           {actions}
         </div>
@@ -99,16 +117,16 @@ function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: 
   )
 }
 
-function ToggleButton({ pressed, onToggle, icon, children }: {
+/** オンとオフを切り替えるアイコンのボタン。オンの間は preview.css が --accent の色と淡い塗りで示す。 */
+function ToggleButton({ pressed, onToggle, icon, label }: {
   pressed: boolean
   onToggle: () => void
   icon: ReactNode
-  children: ReactNode
+  label: string
 }) {
   return (
-    <button type="button" className="button small" aria-pressed={pressed} onClick={onToggle}>
+    <button type="button" className="icon-button" aria-pressed={pressed} aria-label={label} title={label} onClick={onToggle}>
       {icon}
-      {children}
     </button>
   )
 }

@@ -25,7 +25,8 @@ import { translate } from '../i18n/translate'
 // ピンカード内のテキスト/JSON 表示。url は単体ファイルなら api.textPreviewUrl、
 // tar エントリなら api.tarEntryUrl。name は拡張子判定用のファイル名 (単体は key、tar エントリは entryPath)。
 // ドロワーと同じ TextPreviewBody で描き、先頭だけ読んだことや行数、折り返しをカードでも分かるようにする。
-// 本文の高さは pinned-text で固定し、minify された 1 行 JSON でも潰れないよう縦横スクロールで読ませる。
+// 本文はカードの高さの残りに広げ、minify された 1 行 JSON でも潰れないよう縦横スクロールで読ませる。
+// カードは幅 320px で帯を並べきれないので、TextPreviewBody が帯を詰めた形にする (「表示形式」の文字は読み上げだけに残す)。
 function PinnedTextBody({ name, url }: { name: string; url: string }) {
   useLocale()
   const sniffed = useSniffedText(url)

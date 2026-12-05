@@ -4,7 +4,7 @@ import { api } from '../lib/api/client'
 import type { Tag, TagSearchResult } from '../lib/api/types'
 import { encPath, fileLinkToDirRedirect } from '../lib/route'
 import { Dialog } from '@mado/design-system/react'
-import { TagToggleChips } from './TagToggleChips'
+import { TagFilterDropdown } from './TagFilterDropdown'
 import { TagBadge } from './TagBadge'
 import { ImportExportButtons } from './ImportExportButtons'
 import { ImportResultNotice } from './ImportResultNotice'
@@ -182,7 +182,7 @@ export function TagSearchView({ connectionId }: Props) {
             summary.failed.push(describeImportFailure(name, e))
           }
         }
-        // タグの一覧は開いたときに 1 回しか読まないので、作ったタグはページを読み直すまでチップに出なかった。
+        // タグの一覧は開いたときに 1 回しか読まないので、作ったタグはページを読み直すまでタグの絞り込みに出なかった。
         // 取り込んだ割り当てをすぐ絞り込めるよう、一覧を読み直す (並びはサーバーの名前順に合わせる)。
         api.tags().then(setAllTags).catch(() => {})
       }
@@ -275,8 +275,8 @@ export function TagSearchView({ connectionId }: Props) {
       {/* 一覧の上の帯と同じ形: 左にタグの選択、右に割り当ての入出力。 */}
       <div className="toolbar">
         {allTags.length > 0 && (
-          <div className="toolbar-item tag-search-chips">
-            <TagToggleChips
+          <div className="toolbar-item">
+            <TagFilterDropdown
               tags={allTags} selected={selected} onToggle={toggle} onClear={() => setSelected(new Set())}
             />
             {loading && <span className="muted">{translate('common.searching')}</span>}

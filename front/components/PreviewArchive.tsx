@@ -1,9 +1,10 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '../lib/api/client'
 import type { z } from 'zod'
 import { TarPreview } from '../lib/api/types'
 import { ARCHIVE_ENTRY_ORDERS, arrangeArchiveEntries, type ArchiveEntryOrder } from '../lib/archiveEntries'
+import { focusableDisabledProps } from '../lib/focusableDisabled'
 import { fmtCount, fmtSize } from '../lib/format'
 import { ArchiveEntryTable } from './ArchiveEntryTable'
 import { TarEntryModal } from './TarEntryModal'
@@ -133,6 +134,22 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
   const [order, setOrder] = useState<ArchiveEntryOrder>('archive')
   const [state, dispatch] = useReducer(reducer, undefined, makeInitial)
   const { data, offset, pageSize, error, loading, progress } = state
+  // キーボードで押したページ送りのボタン。読み込みのあいだは一覧ごと進み具合の表示に替わり、フォーカスが body へ
+  // 落ちるので、読み終えたら同じボタンへ戻す (Enter を続けて押してページを送れるように)。マウスで押したときは戻さない
+  // (戻すとボタンが見える所まで、新しいページの下端へ送られる)。表示件数や再読み込みで読み直すときも戻さない。
+  const [steppedPage, setSteppedPage] = useState<'previous' | 'next' | null>(null)
+  const previousPageButton = useRef<HTMLButtonElement>(null)
+  const nextPageButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // 読み込みのあいだに別の所を押していたら、そちらを優先する。
+    if (!data || steppedPage === null || document.activeElement !== document.body) return
+    ;(steppedPage === 'next' ? nextPageButton : previousPageButton).current?.focus()
+  }, [data, steppedPage])
+  const stepPage = (step: 'previous' | 'next', event: MouseEvent<HTMLButtonElement>): void => {
+    // Enter・Space で押したときの click は detail が 0 (押した回数を数えない)。
+    setSteppedPage(event.detail === 0 ? step : null)
+    dispatch({ type: step === 'next' ? 'pageNext' : 'pagePrev' })
+  }
 
   // onEntryChange の有無で「URL 駆動」か「ローカル」かが決まる。
   //
@@ -152,6 +169,7 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
 
   // 当該アーカイブのキャッシュを丸ごと破棄して同じページを再取得。
   const forceRefresh = (): void => {
+    setSteppedPage(null)
     api.invalidateTarPreview(connectionId, bucket, k)
     dispatch({ type: 'startLoad' })
     api.tarPreview({ connectionId, bucket, key: k, limit: pageSize, offset })
@@ -196,7 +214,10 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
       <label className="preview-select">
         {translate('previewArchive.itemsPerPage')}<select
           value={pageSize}
-          onChange={e => dispatch({ type: 'setPageSize', size: Number(e.target.value) })}
+          onChange={e => {
+            setSteppedPage(null)
+            dispatch({ type: 'setPageSize', size: Number(e.target.value) })
+          }}
           disabled={loading}
         >
           {PAGE_SIZE_OPTIONS.map(n => (
@@ -290,23 +311,23 @@ export function PreviewArchive({ connectionId, bucket, k, initialEntry = null, o
                 ? translate('previewArchive.entriesOfTotal', { value0: `${start}-${end}`, value1: fmtCount(totalEntries) })
                 : translate('previewArchive.entriesOnPageWithMore', { value0: `${start}-${end}`, value1: page })}
           </span>
-          {/* 一覧のページャ (storage/Pager.tsx) と同じく、前後はアイコンのボタン。 */}
+          {/* 一覧のページャ (storage/Pager.tsx) と同じく、前後はアイコンのボタン。端のページでもフォーカスは残す。 */}
           <span>
             <button
+              ref={previousPageButton}
               type="button"
               className="icon-button"
-              onClick={() => dispatch({ type: 'pagePrev' })}
-              disabled={offset === 0 || loading}
+              {...focusableDisabledProps({ disabled: offset === 0, onClick: event => stepPage('previous', event) })}
               aria-label={translate('common.previousPage')}
               title={translate('common.previousPage')}
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
+              ref={nextPageButton}
               type="button"
               className="icon-button"
-              onClick={() => dispatch({ type: 'pageNext' })}
-              disabled={!data.hasMore || data.truncated || loading}
+              {...focusableDisabledProps({ disabled: !data.hasMore || data.truncated, onClick: event => stepPage('next', event) })}
               aria-label={translate('common.nextPage')}
               title={translate('common.nextPage')}
             >

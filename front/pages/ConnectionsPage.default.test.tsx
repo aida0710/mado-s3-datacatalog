@@ -44,13 +44,22 @@ const connection = (id: string, isDefault: boolean) => ({
   pricing: PRICING_FIXTURE,
 })
 
+/** 行の「⋯」のメニューを開いて、項目を選ぶ。 */
+async function chooseRowAction(connectionName: string, actionLabel: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `${connectionName}の操作` }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: actionLabel }))
+}
+
 describe('ConnectionsPage デフォルト切り替え', () => {
-  it('デフォルト行にバッジと外すボタン、他の行にデフォルトにするボタンが出る', async () => {
+  it('デフォルトの行はバッジと「⋯」の中に外す操作、ほかの行は「⋯」の中にデフォルトにする操作が出る', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([connection('a', true), connection('b', false)])
     render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await waitFor(() => expect(screen.getByText('デフォルト')).toBeInTheDocument())
-    expect(screen.getAllByText('デフォルトにする')).toHaveLength(1)
-    expect(screen.getAllByText('デフォルトを外す')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'aの操作' }))
+    expect(screen.getByRole('menu').textContent).toBe('デフォルトを外す削除')
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'bの操作' }))
+    expect(screen.getByRole('menu').textContent).toBe('デフォルトにする削除')
   })
 
   it('デフォルトが何をするかを見出しの下に書く', async () => {
@@ -65,20 +74,33 @@ describe('ConnectionsPage デフォルト切り替え', () => {
       .mockResolvedValueOnce([connection('a', false)])
     vi.mocked(api.updateConnection).mockResolvedValue(connection('a', false))
     render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
-    fireEvent.click(await screen.findByText('デフォルトを外す'))
+    await chooseRowAction('a', 'デフォルトを外す')
     await waitFor(() => expect(api.updateConnection).toHaveBeenCalledWith('a', { isDefault: false }))
-    await waitFor(() => expect(screen.getByText('デフォルトにする')).toBeInTheDocument())
+    await waitFor(() => expect(api.listConnections).toHaveBeenCalledTimes(2))
   })
 
-  it('ボタンで setDefaultConnection が呼ばれ一覧を再取得する', async () => {
+  it('「⋯」のデフォルトにするで setDefaultConnection が呼ばれ一覧を再取得する', async () => {
     vi.mocked(api.listConnections)
       .mockResolvedValueOnce([connection('a', true), connection('b', false)])
       .mockResolvedValueOnce([connection('a', false), connection('b', true)])
     vi.mocked(api.setDefaultConnection).mockResolvedValue(undefined)
     render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
-    await waitFor(() => expect(screen.getByText('デフォルトにする')).toBeInTheDocument())
-    fireEvent.click(screen.getByText('デフォルトにする'))
+    await chooseRowAction('b', 'デフォルトにする')
     await waitFor(() => expect(api.setDefaultConnection).toHaveBeenCalledWith('b'))
     expect(api.listConnections).toHaveBeenCalledTimes(2)
+  })
+
+  it('「⋯」はキーボードで開いて ↓ で項目を移り、Esc で閉じるとボタンへ戻る', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([connection('a', true)])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    const trigger = await screen.findByRole('button', { name: 'aの操作' })
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'デフォルトを外す' })).toHaveFocus())
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    expect(screen.getByRole('menuitem', { name: '削除' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
   })
 })

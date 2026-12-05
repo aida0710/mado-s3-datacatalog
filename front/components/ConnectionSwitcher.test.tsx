@@ -195,7 +195,7 @@ describe('ConnectionSwitcher', () => {
   })
 })
 
-// 行の操作のメニュー (CopyMenu) と同じキーボード操作。
+// 行の操作のメニュー (ActionMenu) と同じキーボード操作。
 describe('ConnectionSwitcher - キーボード', () => {
   const trigger = () => screen.getByRole('button', { name: /Connection/ })
 

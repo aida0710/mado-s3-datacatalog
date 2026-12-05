@@ -121,7 +121,8 @@ export function UserEditForm({
       )}
       <dl className="admin-user-meta admin-user-form__wide">
         <div><dt>{translate('adminPage.internalId')}</dt><dd className="mono">{user.id}</dd></div>
-        <div><dt>{translate('adminPage.authentication')}</dt><dd>{user.authMethods.join(' + ') || translate('common.notSet')}</dd></div>
+        {/* 狭い画面では表の「Authentication」の列を隠し、ここで代わりに見せるので、列の見出しと同じ言葉にする。 */}
+        <div><dt>{translate('columnHeader.authentication')}</dt><dd>{user.authMethods.join(' + ') || translate('common.notSet')}</dd></div>
       </dl>
       {temporaryPassword && (
         <div className="admin-user-form__wide">

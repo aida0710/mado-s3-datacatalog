@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { TagFilterBar } from './TagFilterBar'
+import { clickTagInFilter, getTagFilterButton } from '../../tests/tagFilterDropdown'
 
 const TAGS = [
   { id: 't1', name: '重要', color: '#ff0000' },
@@ -16,28 +17,21 @@ describe('TagFilterBar', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('候補タグをチップで表示し、クリックで onToggle を呼ぶ', () => {
+  it('帯には絞り込みのボタンと配下のタグ検索へのリンクだけを出し、タグは開くまで並べない', () => {
+    render(
+      <MemoryRouter><TagFilterBar tags={TAGS} selected={new Set(['t1'])} onToggle={() => {}} onClear={() => {}} searchBelowHref="/x" /></MemoryRouter>,
+    )
+    expect(getTagFilterButton()).toHaveAccessibleName('タグで絞り込み(1)')
+    expect(screen.getByRole('link', { name: '配下全体をタグで探す' })).toHaveAttribute('href', '/x')
+    expect(screen.queryByText('重要')).not.toBeInTheDocument()
+  })
+
+  it('開いてタグを選ぶと onToggle を呼ぶ', async () => {
     const onToggle = vi.fn()
     render(
       <MemoryRouter><TagFilterBar tags={TAGS} selected={new Set()} onToggle={onToggle} onClear={() => {}} searchBelowHref="/x" /></MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '重要' }))
+    await clickTagInFilter('重要')
     expect(onToggle).toHaveBeenCalledWith('t1')
-  })
-
-  it('選んだタグは、タグ検索と同じくチップの先頭に並べる', () => {
-    render(
-      <MemoryRouter><TagFilterBar tags={TAGS} selected={new Set(['t2'])} onToggle={() => {}} onClear={() => {}} searchBelowHref="/x" /></MemoryRouter>,
-    )
-    expect(screen.getAllByRole('button', { name: /^(重要|未整理)$/ }).map(chip => chip.textContent)).toEqual(['未整理', '重要'])
-  })
-
-  it('選択中は「クリア」ボタンが出る', () => {
-    const onClear = vi.fn()
-    render(
-      <MemoryRouter><TagFilterBar tags={TAGS} selected={new Set(['t1'])} onToggle={() => {}} onClear={onClear} searchBelowHref="/x" /></MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'クリア' }))
-    expect(onClear).toHaveBeenCalled()
   })
 })

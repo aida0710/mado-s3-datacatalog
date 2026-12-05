@@ -2,7 +2,7 @@
 //
 // - 上部: 何を編集しているかのパンくず (接続 › バケット › ディレクトリ) と、ページの見出し (h1)
 // - 中央: 枠の中に「左サイドバー (leftPane) + Monaco エディタ」。900px 未満は縦に積み、
-//   サイドバーは開閉ボタンで出す
+//   サイドバーは開閉ボタンで出す。エディタの上の帯で、保存前の本文のプレビューに切り替えられる (EditorWithPreview)
 // - 下部: エラー表示 + 保存に記録する署名 (変える場所へのリンク付き) + キャンセル/保存
 //
 // 本文を空にして保存すると README を消す (API が DeleteObject する)。README がまだ無いときは
@@ -11,11 +11,13 @@
 // 本文を変えたまま離れるときは確かめる (useUnsavedChangesGuard)。保存した直後と、キャンセルで確かめた後の移動は止めない。
 
 import { Fragment, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, ChevronUp, Folder } from 'lucide-react'
 import { useAuth } from '../lib/auth-context'
 import type { Crumb } from './Breadcrumb'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
+import { EditorWithPreview, type EditorMode } from './EditorWithPreview'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { TranslatedMessage } from '../i18n/TranslatedMessage'
 import { useLocale } from '../i18n/useLocale'
@@ -38,7 +40,8 @@ interface Props {
   onSave: (body: string) => Promise<void>
   onSaved: () => void
   onCancel: () => void
-  leftPane: ReactNode
+  /** 左サイドバー。showEditor はプレビュー中ならエディタに戻す (一覧から本文へリンクを入れる前に呼ぶ)。 */
+  leftPane: (api: { showEditor: () => void }) => ReactNode
   /** 子要素: body の state を受け取って Monaco を描画する render-prop 形式。 */
   children: (api: { body: string; setBody: (v: string) => void }) => ReactNode
 }
@@ -99,6 +102,7 @@ export function EditorShell({
   // モバイル時の sidebar (= ファイル参照ペイン) の開閉。デスクトップでは CSS により
   // この state は無視され、常時表示になる。
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [mode, setMode] = useState<EditorMode>('edit')
   const dirty = body !== (savedBody ?? '')
   const { allowNextNavigation } = useUnsavedChangesGuard(dirty, translate('editorShell.youHaveUnsavedChangesLeaveThisPage'))
   const bodyIsBlank = body.trim() === ''
@@ -132,6 +136,12 @@ export function EditorShell({
     else void save()
   }
 
+  // プレビュー中に左の一覧を押したときは、押した結果が見えないまま本文が変わらないよう、エディタに戻してから
+  // 入れる。同期で描き直すのは、続けて呼ぶ挿入がエディタへフォーカスを移せるように (隠れた要素は受けない)。
+  const showEditor = () => {
+    flushSync(() => setMode('edit'))
+  }
+
   const handleCancel = () => {
     if (dirty && !window.confirm(translate('editorShell.youHaveUnsavedChangesLeaveThisPage'))) return
     // ここで確かめたので、続く移動でもう一度確かめない。
@@ -163,10 +173,10 @@ export function EditorShell({
             className="editpage__sidebar"
             data-mobile-open={sidebarOpen}
           >
-            {leftPane}
+            {leftPane({ showEditor })}
           </aside>
           <div className="editpage__editor-area">
-            {children({ body, setBody })}
+            <EditorWithPreview mode={mode} onModeChange={setMode} body={body} editor={children({ body, setBody })} />
           </div>
         </div>
       </div>

@@ -3,12 +3,10 @@ import { fieldInputProps } from '../formFieldAttributes'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 import { Choice, ValueChoice } from './Choice'
+import { CollapsibleFormSection } from './CollapsibleFormSection'
+import { behaviorSummary } from './connectionSectionSummaries'
 import { fieldId, type FormSectionProps } from './formSectionProps'
-
-const getCapacityIntervals = () => [
-  [21600, translate('connectionForm.6Hours')], [43200, translate('connectionForm.12Hours')], [86400, translate('connectionForm.24Hours')],
-  [259200, translate('connectionForm.3Days')], [604800, translate('connectionForm.7Days')],
-] as const
+import { getCapacityIntervals, getScanPageSizes } from './optionLabels'
 
 /** 前提の設定がオフで使えない行に出す説明。 */
 const unavailableHelp = (prerequisiteTitle: string) =>
@@ -17,6 +15,7 @@ const unavailableHelp = (prerequisiteTitle: string) =>
 /**
  * 走査・容量の計測・一覧キャッシュ。容量の計測は走査に、定期計測は計測に乗るので、
  * 前提の下に字下げして並べ、前提がオフの間はチェックを外して選べなくする (戻せば元の選択に戻る)。
+ * ふだん触らない設定なので、節は閉じておき、見出しの下に今の設定を要約して出す。
  */
 export function ConnectionBehaviorFields({ state, dispatch, idPrefix }: FormSectionProps) {
   useLocale()
@@ -25,8 +24,11 @@ export function ConnectionBehaviorFields({ state, dispatch, idPrefix }: FormSect
   const headingId = `${idPrefix}-behavior`
   const ttlId = fieldId(idPrefix, 'listCacheTtlSec')
   return (
-    <>
-      <h3 id={headingId} className="form-section-heading">{translate('connectionForm.connectionBehavior')}</h3>
+    <CollapsibleFormSection
+      headingId={headingId}
+      title={translate('connectionForm.connectionBehavior')}
+      summary={behaviorSummary(state)}
+    >
       <fieldset className="choice-group" aria-labelledby={headingId}>
         <div className="choice-list">
           <Choice
@@ -52,10 +54,7 @@ export function ConnectionBehaviorFields({ state, dispatch, idPrefix }: FormSect
                   type: 'setField', field: 'scanPageSize', value: Number(e.target.value) as FormState['scanPageSize'],
                 })}
               >
-                <option value={100}>{translate('connectionForm.100Items')}</option>
-                <option value={250}>{translate('connectionForm.250Items')}</option>
-                <option value={500}>{translate('connectionForm.500Items')}</option>
-                <option value={1000}>{translate('connectionForm.1000Items')}</option>
+                {getScanPageSizes().map(([size, label]) => <option key={size} value={size}>{label}</option>)}
               </select>
             }
             title={translate('connectionForm.scanPageSize')}
@@ -132,6 +131,6 @@ export function ConnectionBehaviorFields({ state, dispatch, idPrefix }: FormSect
           />
         </div>
       </fieldset>
-    </>
+    </CollapsibleFormSection>
   )
 }

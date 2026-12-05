@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlayerDeckProvider, usePlayerDeck } from '../lib/playerDeck'
 import { PinnedPreviewsProvider, usePinnedPreviews } from '../lib/pinnedPreviews'
+import { BOTTOM_DOCK_HEIGHT_STORAGE_KEY } from '../lib/useBottomDockResize'
 import { UNDO_WINDOW_MS } from '../lib/useUndoableClear'
 import { BottomDock } from './BottomDock'
 import { previewHeadOf } from '../tests/previewHead'
@@ -154,5 +155,90 @@ describe('BottomDock - ピンセクション操作', () => {
     fireEvent.click(screen.getByText('addPin:c:x.bin'))
     fireEvent.click(screen.getByRole('button', { name: /ピン留めを解除/ }))
     expect(document.querySelector('.bottom-dock')).toBeNull()
+  })
+})
+
+describe('BottomDock - 高さの変更', () => {
+  beforeEach(() => localStorage.removeItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY))
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('上端の境目は名前つきの separator で、上下の矢印キーで高さを変えて覚える', () => {
+    // jsdom はレイアウトしないので、スクロールする部分の今の高さを 300px とする。
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300)
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    const handle = screen.getByRole('separator', { name: 'ドックの高さを変更（上下キーで調整）' })
+    expect(handle).toHaveAttribute('aria-orientation', 'horizontal')
+    expect(handle).toHaveAttribute('aria-valuemin', '96')
+    expect(handle).toHaveAttribute('aria-valuenow', '300')
+
+    fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    expect(document.querySelector<HTMLElement>('.bottom-dock-scroll')?.style.maxHeight).toBe('min(316px, 80vh)')
+    expect(localStorage.getItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY)).toBe('316')
+
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    expect(localStorage.getItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY)).toBe('284')
+  })
+
+  it('同期プレイヤーがある間は、上端に留めた再生の行の高さを書き、Tab で移る先をその下まで送らせる', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(45)
+    const { unmount } = setup()
+    fireEvent.click(screen.getByText('addTrack'))
+    expect(document.documentElement.style.getPropertyValue('--dock-transport-bar-height')).toBe('45px')
+    unmount()
+    expect(document.documentElement.style.getPropertyValue('--dock-transport-bar-height')).toBe('')
+  })
+
+  it('境目の上限 (aria-valuemax) は、中身が画面の 80% より低ければ中身の高さにする', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(115)
+    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(115)
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    const handle = screen.getByRole('separator', { name: 'ドックの高さを変更（上下キーで調整）' })
+    expect(handle).toHaveAttribute('aria-valuenow', '115')
+    expect(handle).toHaveAttribute('aria-valuemax', '115')
+    cleanup()
+
+    scrollHeight.mockReturnValue(5000)
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuemax', String(Math.round(window.innerHeight * 0.8)))
+  })
+
+  it('上限まで広げて高さが変わらない間も、中身が増えたら境目の上限を測り直す', () => {
+    const resizeCallbacks: Array<() => void> = []
+    const observed: Element[] = []
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { resizeCallbacks.push(callback) }
+      observe(element: Element) { observed.push(element) }
+      unobserve() {}
+      disconnect() {}
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(115)
+    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(115)
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    const content = document.querySelector('.bottom-dock-scroll > div')
+    expect(content).not.toBeNull()
+    expect(observed).toContain(content)
+
+    scrollHeight.mockReturnValue(300)
+    act(() => resizeCallbacks.forEach(callback => callback()))
+    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuemax', '300')
+  })
+
+  it('覚えた高さで開き、変えていなければ preview.css の既定の上限のまま', () => {
+    const { unmount } = setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    expect(document.querySelector<HTMLElement>('.bottom-dock-scroll')?.style.maxHeight).toBe('')
+    unmount()
+
+    localStorage.setItem(BOTTOM_DOCK_HEIGHT_STORAGE_KEY, '200')
+    setup()
+    fireEvent.click(screen.getByText('addPin:c:x.bin'))
+    expect(document.querySelector<HTMLElement>('.bottom-dock-scroll')?.style.maxHeight).toBe('min(200px, 80vh)')
   })
 })

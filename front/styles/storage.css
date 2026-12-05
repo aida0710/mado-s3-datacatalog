@@ -187,10 +187,10 @@ tr.selected .storage-meter {
   border-top: 1px solid var(--border);
 }
 
-/* ── 操作のメニュー (CopyMenu) ─────────────────────────────────────
-   メニューは共通の部品の .popover.menu と .menu-item。位置 (fixed) と幅の上限は CopyMenu.tsx が
+/* ── 操作のメニュー (ActionMenu) ─────────────────────────────────────
+   メニューは共通の部品の .popover.menu と .menu-item。位置 (fixed) と幅の上限は ActionMenu.tsx が
    トリガーの座標から決め、popover 属性でトップレイヤーに出す。 */
-.copy-menu {
+.action-menu {
   display: inline-flex;
 }
 /* コピーの項目は、名前の下にコピーする値を小さく出す。 */
@@ -200,7 +200,7 @@ tr.selected .storage-meter {
   gap: 2px;
 }
 /* 入りきらない値 (長い URL) は先頭を「…」にして末尾を残す。どのファイルの URL かは末尾で分かるため。
-   右から左の向きにすると省略が左端に付く。中身は CopyMenu.tsx が dir="ltr" で包み、左から右に描く。 */
+   右から左の向きにすると省略が左端に付く。中身は ActionMenu.tsx が dir="ltr" で包み、左から右に描く。 */
 .copy-menu-value {
   display: block;
   max-width: 100%;
@@ -214,7 +214,7 @@ tr.selected .storage-meter {
   text-align: left;
 }
 /* コピーした結果の吹き出し。地と文字を反転させ、どちらのテーマでも目に入るようにする。
-   popover の既定の枠と位置 (inset: 0) は外し、CopyMenu.tsx が書く right と top / bottom で置く。 */
+   popover の既定の枠と位置 (inset: 0) は外し、ActionMenu.tsx が書く right と top / bottom で置く。 */
 .copy-menu-feedback {
   position: fixed;
   inset: auto;
@@ -259,41 +259,53 @@ tr.selected .storage-meter {
      文字色を半分混ぜた縁を付ける。22% では暗いテーマのバッジの地とほぼ同じ明るさになり、溶けていた。 */
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 50%, transparent);
 }
-/* 選択を切り替えるタグ (絞り込み・タグ検索)。押した状態はアクセントの地と枠。 */
-.tag-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 3px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--background);
-  color: var(--text);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-.tag-chip:hover {
-  background: var(--surface-hover);
-}
-.tag-chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-tint);
-}
-/* 帯 (.toolbar-item) に並べたタグは、帯の幅で折り返す。共通の .toolbar-item は幅を中身に合わせる
-   (flex: 0 0 auto) ので、タグが多いと帯が画面の外まで伸び、ページごと横にずれる。
-   一覧の絞り込みとタグ検索の両方の帯に効くよう、タグを直に持つ .toolbar-item を選ぶ。 */
-.toolbar-item:has(> .tag-chip) {
+/* タグの絞り込み (TagFilterDropdown)。帯には「タグで絞り込み (n)」のボタンだけを置き、押すと検索欄と
+   チェックボックスの一覧のポップオーバーを開く。一覧の絞り込みとタグ検索の両方の帯で、ボタンを持つ
+   .toolbar-item を帯の残りの幅に広げる (隣のリンクや入出力のボタンを右へ寄せる)。 */
+.toolbar-item:has(> .tag-filter-dropdown) {
   flex: 1 1 auto;
   min-width: 0;
 }
-.tag-chip {
-  max-width: 100%;
+.tag-filter-trigger {
+  gap: 6px;
 }
-.tag-chip-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* 選んでいる間は、閉じていても絞り込み中だと分かるよう、アクセントの枠と淡い地にする。 */
+.tag-filter-trigger[data-filtering='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  font-weight: 600;
+}
+.tag-filter-popover {
+  padding: 8px;
+}
+.tag-filter-search {
+  margin-bottom: 4px;
+}
+/* 一覧だけをスクロールさせ、検索欄と選択数は見えたままにする。 */
+.tag-filter-options {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.tag-filter-options .checkbox-field {
+  padding: 5px 4px;
+}
+.tag-filter-no-match {
+  margin: 0;
+  padding: 8px 4px;
+  font-size: var(--font-size-sm);
+}
+.tag-filter-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-sm);
 }
 .tag-picker-list {
   margin: 0;
@@ -565,13 +577,29 @@ tr.selected .storage-meter {
   /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
   width: 160px;
 }
+/* 拡張子の列。等幅の 7 文字 (parquet、約 49px) と左右の余白が収まる幅。それより長い拡張子
+   (safetensors など) は「…」で切り、全部はツールチップ (title) で出す。 */
+.entry-table .entry-col-extension {
+  width: 80px;
+}
+.entry-cell-extension {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 列を減らした形 (EntryTable の compact) では、名前の列に幅を残すよう左右の余白を詰める (7 文字は収める)。 */
+.entry-table.compact .entry-col-extension,
+.entry-table.compact .entry-cell-extension {
+  width: 64px;
+  padding-inline: 6px;
+}
 .entry-table .entry-col-actions,
 .entry-table .entry-cell-actions {
   width: 52px;
   padding: 4px 10px 4px 6px;
   text-align: right;
 }
-.entry-cell-actions .copy-menu {
+.entry-cell-actions .action-menu {
   vertical-align: middle;
 }
 .entry-cell-empty {
@@ -619,16 +647,16 @@ tr.selected .storage-meter {
   flex: none;
   color: var(--muted);
 }
+/* 長い名前は 2 行まで折り返し、それでも入りきらなければ 2 行目の末尾を「…」で切る。幅によらず同じ。
+   切れて見えない末尾の拡張子は、すぐ右の拡張子の列で分かる。全部の名前はツールチップ (title) で出す。 */
 .entry-name-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 640px 未満は名前を折り返して全部見せ、サイズ・更新日は名前の下の 1 行。 */
-.entry-table.compact .entry-name-text {
   overflow-wrap: anywhere;
-  white-space: normal;
 }
 .entry-meta {
   margin-top: 3px;
@@ -666,7 +694,8 @@ tr.selected .storage-meter {
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-.storage-pager-summary {
+.storage-pager-summary,
+.storage-top-pager-range {
   font-variant-numeric: tabular-nums;
 }
 .storage-pager-nav {
@@ -691,7 +720,7 @@ tr.selected .storage-meter {
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
 }
-.storage-pager-page:hover:not(:disabled) {
+.storage-pager-page:hover:not([aria-disabled='true']) {
   background: var(--surface-hover);
   color: var(--text);
 }
@@ -701,8 +730,26 @@ tr.selected .storage-meter {
   color: var(--text);
   font-weight: 600;
 }
-.storage-pager-page[aria-current='page']:disabled {
+.storage-pager-page[aria-current='page'][aria-disabled='true'] {
   opacity: 1;
+}
+/* 省いたページ番号の印 (…)。押せないので、ページ番号と同じ幅で薄く出す。 */
+.storage-pager-gap {
+  min-width: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+/* 表の上のページャ (TopPager)。取得時刻の帯の右端に置き、配下の集計とは縦線で分ける。何件目かは、
+   古さで色の変わる帯の文字ではなく、表の下の件数と同じ薄い色にする。 */
+.storage-top-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-strong);
+}
+.storage-top-pager-range {
+  color: var(--muted);
 }
 
 /* ── 配下の集計のダイアログ (ScanModal・EstimatePanel) ─────────────── */
@@ -1039,12 +1086,12 @@ tr.est-detail:hover > td {
 .bucket-table {
   table-layout: fixed;
 }
-/* 幅は見出しの「使用中」「In use」が 1 行に収まる分。900px 未満の押しやすい大きさのチェックボックスも入る。 */
+/* 幅は見出しの「使用中」「In use」が 1 行に収まる分。900px 未満の押しやすい大きさのピンのボタンも入る。 */
 .bucket-table .bucket-col-use {
   width: 64px;
   padding: 4px 4px 4px 10px;
 }
-/* 見出しはほかの列の見出しと同じ高さに文字を置く (行のチェックボックスの詰めた余白を使わない)。 */
+/* 見出しはほかの列の見出しと同じ高さに文字を置く (行のピンの詰めた余白を使わない)。 */
 .bucket-table th.bucket-col-use {
   padding-block: 10px;
 }
@@ -1076,13 +1123,12 @@ tr.est-detail:hover > td {
 .bucket-row:focus-visible > td:last-child {
   box-shadow: inset -2px 0 var(--accent), var(--bucket-row-focus-edges);
 }
-.bucket-use {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  cursor: pointer;
+.bucket-mark {
+  color: var(--muted);
+}
+/* ピン留めしたバケットは塗ったピン (StorageIndex が fill を切り替える) をアクセントの色で出す。 */
+.bucket-mark[aria-pressed='true'] {
+  color: var(--accent);
 }
 .bucket-name {
   display: flex;
@@ -1161,12 +1207,6 @@ tr.est-detail:hover > td {
 /* タグ検索 (TagSearchView)。 */
 .tag-search .toolbar {
   margin-bottom: 16px;
-}
-/* タグのチップは帯の幅で折り返す。共通の .toolbar-item は縮まないので、タグが多いと
-   1 行のまま画面の外まで伸び、チップを押すたびにページが横へ動いていた。 */
-.tag-search .tag-search-chips {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 /* 結果をある場所の配下に絞っているときの一行と、接続全体に戻すボタン。 */
 .tag-search-scope {
@@ -1506,8 +1546,7 @@ tr.capacity-trend-row:hover > td {
 /* 900px 未満はタッチ前提: 押す物は --tap-target 以上。 */
 @media (width < 900px) {
   .cache-banner-refresh,
-  .storage-pager-nav .icon-button,
-  .bucket-use {
+  .storage-pager-nav .icon-button {
     width: var(--tap-target);
     height: var(--tap-target);
   }
@@ -1520,10 +1559,10 @@ tr.capacity-trend-row:hover > td {
   .bucket-table .bucket-col-actions {
     width: 58px;
   }
-  .tag-chip,
   .storage-toolbar-check,
   .s3-path-results a,
-  .tag-picker-list .checkbox-field {
+  .tag-picker-list .checkbox-field,
+  .tag-filter-options .checkbox-field {
     min-height: var(--tap-target);
   }
   .menu-item.copy-menu-item {

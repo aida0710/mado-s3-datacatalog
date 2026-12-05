@@ -9,9 +9,18 @@ describe('PreviewDrawer - 前後のファイルへ移るボタン', () => {
     const onNext = vi.fn()
     render(<PreviewDrawer connectionId="c" bucket="b" k="a.txt" onClose={() => {}} fileNavigation={{ onNext }} />)
 
-    expect(screen.getByRole('button', { name: '前のファイル' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '前のファイル' })).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(screen.getByRole('button', { name: '次のファイル' }))
     expect(onNext).toHaveBeenCalledOnce()
+  })
+
+  it('最後のファイルに着いて「次のファイル」が押せなくなっても、ボタンにフォーカスが残る', () => {
+    const { rerender } = render(<PreviewDrawer connectionId="c" bucket="b" k="a.txt" onClose={() => {}} fileNavigation={{ onNext: () => {} }} />)
+    const next = screen.getByRole('button', { name: '次のファイル' })
+    next.focus()
+    rerender(<PreviewDrawer connectionId="c" bucket="b" k="b.txt" onClose={() => {}} fileNavigation={{ onPrevious: () => {} }} />)
+    expect(next).toHaveFocus()
+    expect(next).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('開いているファイルが一覧に無いとき (渡されないとき) は、ボタンを出さない', () => {

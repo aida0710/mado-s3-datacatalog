@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TextPreviewBody } from './TextPreviewBody'
+import { setTextToolbarWidth } from '../tests/textToolbarWidth'
 
 vi.mock('@mado/design-system/clipboard', () => ({
   copyText: vi.fn(async () => true),
@@ -11,6 +12,7 @@ import { copyText } from '@mado/design-system/clipboard'
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   localStorage.clear()
 })
 
@@ -78,5 +80,48 @@ describe('TextPreviewBody - Markdown', () => {
   it('表示形式が Markdown でなければ、プレビューの切り替えを出さない', () => {
     render(<TextPreviewBody name="notes.txt" text="plain words only" truncated={false} totalBytes={null} />)
     expect(screen.queryByRole('button', { name: 'Markdownをプレビュー' })).toBeNull()
+  })
+})
+
+describe('TextPreviewBody - 帯のボタン', () => {
+  it('切り替えとコピーはアイコンだけのボタンで、名前をツールチップと読み上げに出す', () => {
+    render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+    for (const name of ['Markdownをプレビュー', '折り返す', '内容をコピー']) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveAttribute('title', name)
+      expect(button).toHaveTextContent('')
+    }
+  })
+
+  it('コピーを押すと、ツールチップが結果 (コピーしました) に替わる', async () => {
+    render(<TextPreviewBody name="small.txt" text="line 1" truncated={false} totalBytes={null} />)
+    const button = screen.getByRole('button', { name: '内容をコピー' })
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('title', 'コピーしました')
+  })
+
+  it('コピーに失敗したときは、ツールチップで失敗を伝える', async () => {
+    vi.mocked(copyText).mockResolvedValueOnce(false)
+    render(<TextPreviewBody name="small.txt" text="line 1" truncated={false} totalBytes={null} />)
+    const button = screen.getByRole('button', { name: '内容をコピー' })
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('title', 'コピーできませんでした')
+  })
+})
+
+describe('TextPreviewBody - 帯の幅', () => {
+  it('帯を 1 行に並べきれない幅では詰めた形にし、「表示形式」の文字を読み上げだけに残す (選択欄の名前は変えない)', () => {
+    setTextToolbarWidth({ width: 326, naturalWidth: 356 })
+    const { container } = render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+    expect(container.querySelector('.text-preview-toolbar')).toHaveClass('compact')
+    expect(screen.getByRole('combobox', { name: '表示形式' })).toBeInTheDocument()
+    expect(screen.getByText('表示形式')).toHaveClass('sr-only')
+  })
+
+  it('並べきれる幅では「表示形式」の文字を見せる', () => {
+    setTextToolbarWidth({ width: 392, naturalWidth: 392 })
+    const { container } = render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+    expect(container.querySelector('.text-preview-toolbar')).not.toHaveClass('compact')
+    expect(screen.getByText('表示形式')).not.toHaveClass('sr-only')
   })
 })

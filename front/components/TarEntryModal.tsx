@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react'
-import { Download, Link, Pin } from 'lucide-react'
+import { Download, Link } from 'lucide-react'
 import { Dialog } from '@mado/design-system/react'
 import { api } from '../lib/api/client'
 import { classifyEntry } from '../lib/api/mime'
 import { fmtSize } from '../lib/format'
 import { absoluteUrl, tarEntryWebUrl } from '../lib/route'
-import { usePinnedPreviews } from '../lib/pinnedPreviews'
-import { previewItemId, type PreviewItemTarget } from '../lib/previewItemId'
+import type { PreviewItemTarget } from '../lib/previewItemId'
 import { TEXT_HEAD_BYTES } from '../lib/textSniff'
 import { useSniffedText } from '../lib/useSniffedText'
 import { AddToPlayerButton } from './AddToPlayerButton'
-import { CopyMenu, type MenuItem } from './CopyMenu'
+import { ActionMenu, type MenuItem } from './ActionMenu'
+import { PinButton } from './PinButton'
 import { urlCopyItem } from './urlCopyItem'
 import { ImageView } from './ImageView'
 import { PreviewAudio } from './PreviewAudio'
@@ -44,12 +44,7 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
   const url = api.tarEntryUrl({ connectionId, bucket, key: archiveKey, entry: entry.name })
   // テキスト判定は先頭だけで足りる。head モードでサーバーに 100MB を解凍させない。
   const headUrl = api.tarEntryUrl({ connectionId, bucket, key: archiveKey, entry: entry.name, maxBytes: TEXT_HEAD_BYTES })
-  const { pins, addPin } = usePinnedPreviews()
   const target: PreviewItemTarget = { connectionId, bucket, key: archiveKey, entryPath: entry.name }
-  // 留めたカードは背面の暗いドックに出て見えにくいので、ボタンの側で留めたことを示す。
-  // ピンの ID と同じ作り方で、このエントリを留めてあるかを見る。
-  const alreadyPinned = pins.some(pin => pin.id === previewItemId(target))
-  const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
   // 人に送る用 (このエントリを開いた状態で復元される) と、curl / VLC 用の生データ。
   // どちらもクリップボードに載せるので絶対 URL にする (相対のままだと受け取った
   // 側でホストが分からない)。
@@ -66,18 +61,8 @@ export function TarEntryModal({ connectionId, bucket, archiveKey, entry, onClose
     <>
       {/* 聞き比べたいと思ったその場で、同期プレイヤーへ送れるようにする。 */}
       {kind === 'audio' && <AddToPlayerButton target={target} />}
-      <button
-        type="button"
-        className="icon-button"
-        onClick={() => addPin(target)}
-        disabled={alreadyPinned}
-        data-added={alreadyPinned ? 'true' : undefined}
-        aria-label={pinLabel}
-        title={pinLabel}
-      >
-        <Pin size={16} fill={alreadyPinned ? 'currentColor' : 'none'} aria-hidden="true" />
-      </button>
-      <CopyMenu items={copyItems} trigger={<Link size={16} aria-hidden="true" />} ariaLabel={translate('tarEntryModal.copyUrl')} />
+      <PinButton target={target} />
+      <ActionMenu items={copyItems} trigger={<Link size={16} aria-hidden="true" />} ariaLabel={translate('tarEntryModal.copyUrl')} />
       <a
         className="icon-button"
         href={url}

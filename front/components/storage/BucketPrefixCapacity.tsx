@@ -79,11 +79,11 @@ export function BucketPrefixCapacity({
         <table className="capacity-prefix-table" aria-label={translate('bucketPrefixCapacity.immediateSubdirectoriesOf', { value0: bucket })}>
           <thead>
             <tr>
-              <th scope="col">{translate('common.directory')}</th>
-              <th scope="col" className="numeric capacity-col-size">{translate('common.capacity')}</th>
+              <th scope="col">{translate('columnHeader.directory')}</th>
+              <th scope="col" className="numeric capacity-col-size">{translate('columnHeader.capacity')}</th>
               <th scope="col" className="capacity-col-share">{translate('bucketPrefixCapacity.share')}</th>
-              <th scope="col" className="numeric capacity-col-delta">{translate('common.changeSincePrevious')}</th>
-              <th scope="col" className="numeric capacity-col-objects">{translate('common.objectCount')}</th>
+              <th scope="col" className="numeric capacity-col-delta">{translate('columnHeader.changeSincePrevious')}</th>
+              <th scope="col" className="numeric capacity-col-objects">{translate('columnHeader.objectCount')}</th>
             </tr>
           </thead>
           <tbody>

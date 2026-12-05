@@ -349,7 +349,7 @@ export function EstimatePanel({ connectionId, bucket, prefix, scanStart }: Props
               <th scope="col">{translate('estimatePanel.destination')}</th>
               <th scope="col" className="numeric est-col-duration">{translate('estimatePanel.duration')}</th>
               <th scope="col" className="numeric est-col-cost">{translate('estimatePanel.initialCost')}</th>
-              <th scope="col" className="numeric est-col-cost">{translate('estimatePanel.monthlyCost')}</th>
+              <th scope="col" className="numeric est-col-cost">{translate('columnHeader.monthlyCost')}</th>
             </tr>
           </thead>
           <tbody>

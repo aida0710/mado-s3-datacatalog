@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +35,11 @@ afterEach(() => {
   ;(api.lastFetched.list as ReturnType<typeof vi.fn>).mockReset().mockReturnValue(null)
   vi.clearAllMocks()
 })
+
+/** 表の下のページャ。表の上 (取得時刻の帯) にも同じ名前の前へ・次へがあるので、下のほうに絞って押す。 */
+function bottomPager() {
+  return within(screen.getByRole('navigation', { name: 'ページ送り' }))
+}
 
 function renderBrowser(prefix = 'voice/') {
   return render(
@@ -168,11 +173,11 @@ describe('StorageBrowser - ディレクトリ行', () => {
     await screen.findByText(/a\.mp3/)
 
     // 応答に nextCursor があれば「次 →」ボタンが活きる。
-    // 1 ページ目なので「戻る」は disabled、「次」は enabled。
-    const nextBtn = screen.getByRole('button', { name: '次のページへ' })
-    expect(nextBtn).toBeEnabled()
-    const prevBtn = screen.getByRole('button', { name: '前のページへ' })
-    expect(prevBtn).toBeDisabled()
+    // 1 ページ目なので「戻る」は押せない (フォーカスは残す)、「次」は押せる。
+    const nextBtn = bottomPager().getByRole('button', { name: '次のページへ' })
+    expect(nextBtn).not.toHaveAttribute('aria-disabled')
+    const prevBtn = bottomPager().getByRole('button', { name: '前のページへ' })
+    expect(prevBtn).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('advances to page 2 when the user clicks "次 →" and uses the next cursor', async () => {
@@ -195,7 +200,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     await screen.findByText(/a\.mp3/)
     expect(listMock).toHaveBeenCalledTimes(1)
 
-    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await user.click(bottomPager().getByRole('button', { name: '次のページへ' }))
 
     // 2 回目の list は cursor: 'tok1' で呼ばれる。
     // forward navigation なので force:true で cache を bypass する
@@ -207,9 +212,9 @@ describe('StorageBrowser - ディレクトリ行', () => {
 
     // 表示が page 2 の中身 (b.mp3) に置き換わる
     await screen.findByText(/b\.mp3/)
-    // page 2 では next が disabled (nextCursor=null)、戻るは enabled
-    expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '前のページへ' })).toBeEnabled()
+    // page 2 では next が押せない (nextCursor=null)、戻るは押せる
+    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
+    expect(bottomPager().getByRole('button', { name: '前のページへ' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('ページ 1 → 2 → 3 とそれぞれ別の cursor で進む', async () => {
@@ -237,7 +242,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     expect(listMock.mock.calls[0]).toEqual([{ connectionId: 'c1', bucket: 'b1', prefix: 'voice/', cursor: undefined, recursive: false, onRevalidate: expect.any(Function) }])
 
     // p1 → p2: cursor は p1 が返した tok-after-p1。forward navigation は force:true。
-    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await user.click(bottomPager().getByRole('button', { name: '次のページへ' }))
     await screen.findByText(/p2\.mp3/)
     expect(listMock).toHaveBeenCalledTimes(2)
     expect(listMock.mock.calls[1]).toEqual([
@@ -247,7 +252,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     expect(screen.queryByText(/p1\.mp3/)).toBeNull()
 
     // p2 → p3: cursor は p2 が返した tok-after-p2
-    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await user.click(bottomPager().getByRole('button', { name: '次のページへ' }))
     await screen.findByText(/p3\.mp3/)
     expect(listMock).toHaveBeenCalledTimes(3)
     expect(listMock.mock.calls[2]).toEqual([
@@ -278,10 +283,10 @@ describe('StorageBrowser - ディレクトリ行', () => {
     await screen.findByText(/p1\.mp3/)
 
     // 1 ページ目: hasNext=true (まだ STUCK で fetch していない)
-    expect(screen.getByRole('button', { name: '次のページへ' })).toBeEnabled()
+    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toBeEnabled()
 
     // 1 → 2 は forward: cache を bypass して必ずネット fetch する (force:true)
-    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await user.click(bottomPager().getByRole('button', { name: '次のページへ' }))
     await screen.findByText(/p2\.mp3/)
     expect(listMock).toHaveBeenCalledTimes(2)
     // page 2 の fetch は force:true で呼ばれている
@@ -289,8 +294,8 @@ describe('StorageBrowser - ディレクトリ行', () => {
       { connectionId: 'c1', bucket: 'b1', prefix: 'voice/', cursor: 'STUCK', recursive: false, force: true, onRevalidate: expect.any(Function) },
     ])
 
-    // page 2 で nextCursor=STUCK が再来 → cursor が進まない → 「次」disable
-    expect(screen.getByRole('button', { name: '次のページへ' })).toBeDisabled()
+    // page 2 で nextCursor=STUCK が再来 → cursor が進まない → 「次」は押せない
+    expect(bottomPager().getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
     // 案内文も出る
     expect(screen.getByText(/カーソルを進めずに同じトークン/)).toBeInTheDocument()
   })
@@ -306,7 +311,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     renderBrowser('voice/')
     await screen.findByRole('link', { name: /jp\// })
 
-    // 行は 1 件 (dir のみ)。CopyMenu の trigger ボタンを開く
+    // 行は 1 件 (dir のみ)。ActionMenu の trigger ボタンを開く
     await user.click(screen.getByRole('button', { name: 'jp/の操作' }))
 
     // Web URL 項目 (jsdom の origin は http://localhost なので
@@ -315,7 +320,7 @@ describe('StorageBrowser - ディレクトリ行', () => {
     expect(screen.getByRole('menuitem', { name: /S3 URLをコピー/ })).toBeInTheDocument()
 
     // S3 URL の値が trailing slash 入りで s3://b1/voice/jp/ になっていること
-    // (CopyMenu は item の value を title 属性 + 小さなプレビュー文字列に出す)
+    // (ActionMenu は item の value を title 属性 + 小さなプレビュー文字列に出す)
     const s3Item = screen.getByRole('menuitem', { name: /S3 URLをコピー/ })
     expect(s3Item).toHaveAttribute('title', 's3://b1/voice/jp/')
   })
@@ -350,7 +355,7 @@ describe('force と refresh の分離', () => {
     renderBrowser('voice/')
     await screen.findByText(/p1\.mp3/)
 
-    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await user.click(bottomPager().getByRole('button', { name: '次のページへ' }))
     await screen.findByText(/p2\.mp3/)
     const opts = itemAt(listMock.mock.calls, 1)[0] as { force?: boolean; refresh?: boolean }
     expect(opts.force).toBe(true)
@@ -418,10 +423,45 @@ describe('ページャの件数', () => {
     await screen.findByText(/p1\.mp3/)
     expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('1〜2件目（続きあり）')
 
-    await user.click(screen.getByRole('button', { name: '次のページへ' }))
+    await user.click(bottomPager().getByRole('button', { name: '次のページへ' }))
     await screen.findByText(/p2\.mp3/)
     expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('3〜3件目')
     expect(container.querySelector('.storage-pager-summary')).not.toHaveTextContent('続きあり')
+  })
+})
+
+describe('表の上のページャ', () => {
+  it('2 ページ以上あるときは、取得時刻の帯にも何件目かと前へ・次へを出し、押すとページを移る', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValueOnce({
+      directories: ['voice/a/'], files: [{ key: 'voice/p1.mp3', size: 1, lastModified: null }],
+      nextCursor: 'tok1',
+    })
+    listMock.mockResolvedValueOnce({
+      directories: [], files: [{ key: 'voice/p2.mp3', size: 1, lastModified: null }],
+      nextCursor: null,
+    })
+    const user = userEvent.setup()
+    const { container } = renderBrowser('voice/')
+    await screen.findByText(/p1\.mp3/)
+    const topPager = () => within(screen.getByRole('group', { name: 'ページ送り' }))
+    expect(container.querySelector('.storage-top-pager')).toHaveTextContent('1〜2件目')
+    expect(topPager().getByRole('button', { name: '前のページへ' })).toHaveAttribute('aria-disabled', 'true')
+
+    await user.click(topPager().getByRole('button', { name: '次のページへ' }))
+    await screen.findByText(/p2\.mp3/)
+    expect(itemAt(listMock.mock.calls, 1)[0]).toMatchObject({ cursor: 'tok1' })
+    expect(container.querySelector('.storage-top-pager')).toHaveTextContent('3〜3件目')
+    expect(topPager().getByRole('button', { name: '次のページへ' })).toHaveAttribute('aria-disabled', 'true')
+    expect(topPager().getByRole('button', { name: '前のページへ' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('1 ページで終わるときは、表の上にページャを出さない', async () => {
+    const listMock = api.list as ReturnType<typeof vi.fn>
+    listMock.mockResolvedValueOnce({ directories: ['voice/a/'], files: [], nextCursor: null })
+    renderBrowser('voice/')
+    await screen.findByRole('link', { name: /a\// })
+    expect(screen.queryByRole('group', { name: 'ページ送り' })).toBeNull()
   })
 })
 

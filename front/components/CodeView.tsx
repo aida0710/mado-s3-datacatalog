@@ -25,13 +25,16 @@ export function CodeView({ text, language, className, wrap = false }: {
   )
 }
 
-/** プレビューの帯に置く「表示形式」の選択欄。自動のときは推測した形式を括弧に出す。 */
-export function CodeFormatSelect({ code }: { code: CodeLanguageState }) {
+/**
+ * プレビューの帯に置く「表示形式」の選択欄。自動のときは推測した形式を括弧に出す。
+ * labelHidden は「表示形式」の文字を読み上げだけに残す (帯を 1 行に並べきれない幅)。選択欄の値で形式は分かる。
+ */
+export function CodeFormatSelect({ code, labelHidden = false }: { code: CodeLanguageState; labelHidden?: boolean }) {
   useLocale()
   const id = useId()
   return (
     <label className="code-format" htmlFor={id}>
-      {translate('codeView.format')}<select id={id} value={code.choice} onChange={event => code.setChoice(event.target.value as CodeLanguageState['choice'])}>
+      <span className={labelHidden ? 'sr-only' : undefined}>{translate('codeView.format')}</span><select id={id} value={code.choice} onChange={event => code.setChoice(event.target.value as CodeLanguageState['choice'])}>
         <option value="auto">{translate('codeView.auto', { value0: codeLanguageName(code.detected) })}</option>
         {CODE_LANGUAGES.map(language => (
           <option key={language.id} value={language.id}>

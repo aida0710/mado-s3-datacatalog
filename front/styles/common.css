@@ -6,10 +6,28 @@
   margin: 0;
 }
 
+/* 本文 (サイドバーの右の枠) の幅の上限。幅の広い画面で表が右端まで伸び、名前と同じ行の値や操作が
+   離れすぎないようにする。枠は左に寄せたままにし、上限より狭い画面は今までどおり画面の幅を使う。
+   値はこの変数だけで変えられるようにしておく。 */
+.page {
+  --page-max-width: 1600px;
+  max-width: var(--page-max-width);
+}
+
 /* 同期プレイヤーとピン留め (BottomDock) が画面の下に出ている間は、本文の下端が隠れないよう
    ドックの高さ (BottomDock が <html> に書く --bottom-dock-height) だけ余白を広げる。 */
 .page[data-docked='true'] {
   padding-bottom: calc(var(--bottom-dock-height, 16rem) + 24px);
+}
+
+/* 押せない間もフォーカスを残すボタン (lib/focusableDisabled.ts)。見た目は @mado/design-system の base.css の
+   button:disabled と同じにし、ホバーしても押せそうな面を出さない。 */
+button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.icon-button[aria-disabled='true']:hover {
+  background: transparent;
 }
 
 /* ── まだ何も無いときの案内 ─────────────────────────────────────────

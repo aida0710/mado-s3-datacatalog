@@ -9,7 +9,7 @@ import { ScanSummary } from './storage/ScanSummary'
 import { useScanAccess } from './storage/useScanAccess'
 import { useDirectoryScan } from './storage/useDirectoryScan'
 import { ConnectionRestrictionsNotice } from './storage/ConnectionRestrictionsNotice'
-import { Pager } from './storage/Pager'
+import { Pager, TopPager } from './storage/Pager'
 import { SearchBar } from './storage/SearchBar'
 import { TagFilterBar } from './storage/TagFilterBar'
 import { ListingEmptyMessage, type EmptyListingReason } from './storage/ListingEmptyMessage'
@@ -220,7 +220,7 @@ export function StorageBrowser({
 
   const tagsByPath = useMemo(() => ({ ...dirTags, ...fileTags }), [dirTags, fileTags])
 
-  // 絞り込みチップの候補: 今表示中の行に実際に出現するタグと、選択中のタグ。
+  // タグの絞り込みの候補: 今表示中の行に実際に出現するタグと、選択中のタグ。
   // 選択中のタグはページを送って行が無くなっても残す。消えると、何で絞っているのか見えないまま一覧が空になる。
   const visibleTagIds = useMemo(() => new Set(Object.values(tagsByPath).flat()), [tagsByPath])
   const filterCandidates = useMemo(
@@ -339,7 +339,21 @@ export function StorageBrowser({
               revalidating={revalidating || refreshing}
               onRefresh={forceRefresh}
               trailing={
-                <ScanSummary scan={scan} canStartScan={scanAccess.startBlockedReason === null} onOpen={() => setScanOpen(true)} />
+                <>
+                  <ScanSummary scan={scan} canStartScan={scanAccess.startBlockedReason === null} onOpen={() => setScanOpen(true)} />
+                  {/* 2 ページ以上あるときは、表の上でもページを移れるようにする (100 行を下まで送らずに済む)。 */}
+                  {(history.length > 1 || hasNext) && (
+                    <TopPager
+                      pageIdx={pageIdx}
+                      hasNext={hasNext}
+                      loading={loading}
+                      firstEntryNumber={firstEntryNumber(state)}
+                      pageEntryCount={pageEntryCount}
+                      onPrev={prev}
+                      onNext={next}
+                    />
+                  )}
+                </>
               }
             />
             <EntryTable

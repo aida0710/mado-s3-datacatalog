@@ -3,8 +3,14 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api/client'
 import { StorageBrowser } from './StorageBrowser'
+import { clickTagInFilter, getTagFilterButton } from '../tests/tagFilterDropdown'
 
 afterEach(() => vi.restoreAllMocks())
+
+/** 表の下のページャ。表の上 (取得時刻の帯) にも同じ名前の前へ・次へがあるので、下のほうに絞って押す。 */
+function bottomPager() {
+  return within(screen.getByRole('navigation', { name: 'ページ送り' }))
+}
 
 describe('StorageBrowser タグ', () => {
   it('一覧取得後にタグをバッチ取得してバッジ表示する', async () => {
@@ -25,14 +31,11 @@ describe('StorageBrowser タグ', () => {
         <StorageBrowser connectionId="c1" bucket="bkt" prefix="" />
       </MemoryRouter>,
     )
-    // 「重要」は TagFilterBar の候補チップと EntryTable の行バッジの両方に
-    // 出現するため、findByText (単数) だと "Found multiple elements" になる。
-    // ここでは「少なくとも 1 箇所にバッジ表示されている」ことだけを確認する。
-    const badges = await screen.findAllByText('重要')
-    expect(badges.length).toBeGreaterThan(0)
+    // タグの絞り込みは開くまでタグを並べないので、見えている「重要」は行のバッジ。
+    expect(await screen.findByText('重要')).toBeInTheDocument()
   })
 
-  it('タグチップを選ぶと一致しない行が隠れる', async () => {
+  it('タグを選ぶと一致しない行が隠れる', async () => {
     vi.spyOn(api, 'list').mockResolvedValue({
       directories: [],
       files: [
@@ -57,8 +60,7 @@ describe('StorageBrowser タグ', () => {
     await waitFor(() => expect(screen.getByText('a.txt')).toBeInTheDocument())
     expect(screen.getByText('b.txt')).toBeInTheDocument()
 
-    const { fireEvent } = await import('@testing-library/react')
-    fireEvent.click(screen.getByRole('button', { name: '重要' }))
+    await clickTagInFilter('重要')
 
     expect(screen.getByText('a.txt')).toBeInTheDocument()
     expect(screen.queryByText('b.txt')).not.toBeInTheDocument()
@@ -83,10 +85,10 @@ describe('StorageBrowser タグ', () => {
         <StorageBrowser connectionId="c1" bucket="bkt" prefix="" />
       </MemoryRouter>,
     )
-    await waitFor(() => expect(screen.getByRole('button', { name: '重要' })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: '重要' }))
+    await screen.findByText('重要')
+    await clickTagInFilter('重要')
 
-    expect(screen.getByText('このページをタグで絞り込み')).toBeInTheDocument()
+    expect(getTagFilterButton()).toHaveAccessibleName('タグで絞り込み(1)')
     expect(container.querySelector('.storage-pager-summary')).toHaveTextContent('1〜2件目のうち1件を表示')
   })
 
@@ -109,12 +111,13 @@ describe('StorageBrowser タグ', () => {
         <StorageBrowser connectionId="c1" bucket="bkt" prefix="" />
       </MemoryRouter>,
     )
-    await waitFor(() => expect(screen.getByRole('button', { name: '重要' })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: '重要' }))
-    fireEvent.click(screen.getByRole('button', { name: '次のページへ' }))
+    await screen.findByText('重要')
+    await clickTagInFilter('重要')
+    fireEvent.click(bottomPager().getByRole('button', { name: '次のページへ' }))
 
     expect(await screen.findByText('このページにはタグの絞り込みに一致する行がありません（1件を非表示）。')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '重要' })).toHaveAttribute('aria-pressed', 'true')
+    expect(getTagFilterButton()).toHaveAccessibleName('タグで絞り込み(1)')
+    expect(screen.getByRole('checkbox', { name: '重要' })).toBeChecked()
 
     fireEvent.click(within(screen.getByText(/1件を非表示/).closest('p')!).getByRole('button', { name: 'クリア' }))
     expect(await screen.findByText('b.txt')).toBeInTheDocument()

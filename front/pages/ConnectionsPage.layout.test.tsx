@@ -56,7 +56,9 @@ describe('ConnectionsPage の一覧の表', () => {
     expect(within(row).getByText(LONG_ENDPOINT)).toBeInTheDocument()
     expect(within(row).getByText('auto')).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: '開く' })).toHaveAttribute('href', '/storage/r2/')
-    expect(within(row).getByRole('button', { name: 'デフォルトにする' })).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: '編集' })).toHaveAttribute('href', '/settings/connections/r2')
+    expect(within(row).getByRole('button', { name: 'cloudflare r2の操作' })).toHaveAttribute('aria-haspopup', 'menu')
+    expect(within(row).queryByRole('button', { name: /デフォルト|削除/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '詳細を表示' })).not.toBeInTheDocument()
   })
 
@@ -89,7 +91,12 @@ describe('ConnectionsPage の一覧の表', () => {
     expect(toggle).toHaveAccessibleName('詳細を閉じる')
     expect(screen.getByText(LONG_ENDPOINT)).toHaveClass('break-word')
     expect(screen.getByRole('link', { name: '開く' })).toHaveAttribute('href', '/storage/r2/')
-    expect(screen.getByRole('button', { name: '削除' })).toBeInTheDocument()
+    // 行の詳細の中も、広い画面と同じく開く・編集・「⋯」の並び。
+    const details = screen.getByRole('link', { name: '開く' }).closest('.row-actions__buttons') as HTMLElement
+    expect([...details.children].map(child => child.textContent || child.querySelector('button')?.getAttribute('aria-label')))
+      .toEqual(['開く', '編集', 'cloudflare r2の操作'])
+    fireEvent.click(screen.getByRole('button', { name: 'cloudflare r2の操作' }))
+    expect(screen.getByRole('menuitem', { name: '削除' })).toBeInTheDocument()
 
     fireEvent.click(toggle)
     expect(screen.queryByText(LONG_ENDPOINT)).not.toBeInTheDocument()
@@ -254,7 +261,8 @@ describe('ConnectionsPage の保存のあと', () => {
     vi.mocked(api.listConnections).mockResolvedValue([{ ...connection, isDefault: true }])
     vi.mocked(api.deleteConnection).mockResolvedValue({ ok: true })
     render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
-    fireEvent.click(await screen.findByRole('button', { name: '削除' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'cloudflare r2の操作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '削除' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(LONG_ENDPOINT)).toBeInTheDocument()

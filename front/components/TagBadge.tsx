@@ -18,6 +18,6 @@ export function TagBadge({ tag }: Props) {
 }
 
 /** タグの色の点。名前が同じことを伝えるので読み上げない。 */
-export function TagColorDot({ color }: { color: string }) {
+function TagColorDot({ color }: { color: string }) {
   return <span className="tag-color-dot" style={{ backgroundColor: color }} aria-hidden="true" />
 }

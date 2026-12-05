@@ -41,12 +41,12 @@ function rowOf(bucketName: string): HTMLElement {
 }
 
 describe('バケット一覧のキーボード操作', () => {
-  it('表ごとに Tab で止まるのは今の行と、その行の使用中のチェックと「⋯」だけ (名前のリンクは止めない)', async () => {
+  it('表ごとに Tab で止まるのは今の行と、その行の使用中のピンと「⋯」だけ (名前のリンクは止めない)', async () => {
     await renderIndex()
     expect(rowOf('bucket-a')).toHaveAttribute('tabindex', '0')
     expect(rowOf('bucket-b')).toHaveAttribute('tabindex', '-1')
-    expect(within(rowOf('bucket-a')).getByRole('checkbox')).toHaveAttribute('tabindex', '0')
-    expect(within(rowOf('bucket-b')).getByRole('checkbox')).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('button', { name: 'bucket-aをピン留め' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: 'bucket-bをピン留め' })).toHaveAttribute('tabindex', '-1')
     expect(screen.getByRole('button', { name: 'bucket-aの操作' })).toHaveAttribute('tabindex', '0')
     expect(screen.getByRole('button', { name: 'bucket-bの操作' })).toHaveAttribute('tabindex', '-1')
     expect(screen.getByRole('link', { name: 'bucket-a' })).toHaveAttribute('tabindex', '-1')
@@ -82,12 +82,19 @@ describe('バケット一覧のキーボード操作', () => {
     expect(rowOf('bucket-b')).toHaveAttribute('tabindex', '0')
   })
 
-  it('行の中のチェックボックスで押した ↓ では、行を移らない', async () => {
+  it('行の中のピンで押した ↓ では、行を移らない', async () => {
     await renderIndex()
-    const checkbox = within(rowOf('bucket-a')).getByRole('checkbox')
-    checkbox.focus()
-    fireEvent.keyDown(checkbox, { key: 'ArrowDown' })
-    expect(checkbox).toHaveFocus()
+    const pin = screen.getByRole('button', { name: 'bucket-aをピン留め' })
+    pin.focus()
+    fireEvent.keyDown(pin, { key: 'ArrowDown' })
+    expect(pin).toHaveFocus()
+  })
+
+  it('ピンを押しても、そのバケットは開かない', async () => {
+    vi.spyOn(api, 'addFavorite').mockResolvedValue(undefined)
+    await renderIndex()
+    fireEvent.click(screen.getByRole('button', { name: 'bucket-aをピン留め' }))
+    expect(screen.getByTestId('location').textContent).toBe('/storage/c1/')
   })
 })
 

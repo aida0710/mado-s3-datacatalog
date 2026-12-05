@@ -8,10 +8,10 @@ function LocationSpy() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-/** 一覧とプレビューが横に並ぶ幅 (900px 以上) か、一覧の下に積まれる幅か。 */
-function setViewportStacked(stacked: boolean) {
+/** 一覧とプレビューが横に並ぶ幅 (900px 以上)。狭い幅ではプレビューが一覧の上に重なり、一覧は操作できない。 */
+function setViewportSideBySide() {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-    matches: stacked,
+    matches: false,
     media: query,
     onchange: null,
     addListener: () => {},
@@ -58,7 +58,7 @@ function rowOf(name: string): HTMLElement {
 
 describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
   it('Tab で止まるのは、今の行とその行のメニューだけ', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ dirs: ['audio/'], files: ['a.txt', 'b.txt'] })
     const tabbable = [...document.querySelectorAll<HTMLElement>('table a, table button, table [tabindex]')]
       .filter(element => element.tabIndex >= 0)
@@ -66,7 +66,7 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
   })
 
   it('↓ ↑ Home End で行を移り、端では止まる', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ dirs: ['audio/'], files: ['a.txt', 'b.txt'] })
     rowOf('audio/').focus()
     fireEvent.keyDown(rowOf('audio/'), { key: 'ArrowDown' })
@@ -82,7 +82,7 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
   })
 
   it('移った行が Tab の止まり先になり、その行のメニューも Tab で届く', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ files: ['a.txt', 'b.txt'] })
     rowOf('a.txt').focus()
     fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowDown' })
@@ -93,21 +93,21 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
   })
 
   it('プレビューを開いた行が、Tab で入る行になる', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ files: ['a.txt', 'b.txt'], selectedKey: 'b.txt' })
     expect(rowOf('b.txt')).toHaveAttribute('tabindex', '0')
     expect(rowOf('a.txt')).toHaveAttribute('tabindex', '-1')
   })
 
   it('ディレクトリの行で Enter を押すと、そのディレクトリを開く', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ dirs: ['audio/'] })
     fireEvent.keyDown(rowOf('audio/'), { key: 'Enter' })
     expect(screen.getByTestId('location').textContent).toBe('/storage/c/b/audio/')
   })
 
   it('行のメニューのボタンの名前には、どのエントリの操作かが入る', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ dirs: ['audio/'], files: ['config.yaml'] })
     expect(screen.getByRole('button', { name: 'audio/の操作' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'config.yamlの操作' })).toBeInTheDocument()
@@ -116,7 +116,7 @@ describe('EntryTable キーボードで行を移る (roving tabindex)', () => {
 
 describe('EntryTable プレビューを開いている間のキーボード', () => {
   it('↓ ↑ で移った先のファイルを、履歴を積まずに開く', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     const { onSelectFile } = setup({ files: ['a.txt', 'b.txt'], selectedKey: 'a.txt' })
     fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowDown' })
     expect(onSelectFile).toHaveBeenLastCalledWith('b.txt', { replace: true })
@@ -125,7 +125,7 @@ describe('EntryTable プレビューを開いている間のキーボード', ()
   })
 
   it('ディレクトリの行へ移ったときは、開いているファイルのままにする', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     const { onSelectFile } = setup({ dirs: ['audio/'], files: ['a.txt'], selectedKey: 'a.txt' })
     fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowUp' })
     expect(rowOf('audio/')).toHaveFocus()
@@ -133,23 +133,15 @@ describe('EntryTable プレビューを開いている間のキーボード', ()
   })
 
   it('プレビューを閉じているときは、↓ で行を移るだけで開かない', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     const { onSelectFile } = setup({ files: ['a.txt', 'b.txt'] })
     fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowDown' })
     expect(rowOf('b.txt')).toHaveFocus()
     expect(onSelectFile).not.toHaveBeenCalled()
   })
 
-  it('900px 未満 (プレビューが一覧の下に積まれる) では、↓ で行を移ってもプレビューを追わない', () => {
-    setViewportStacked(true)
-    const { onSelectFile } = setup({ files: ['a.txt', 'b.txt'], selectedKey: 'a.txt' })
-    fireEvent.keyDown(rowOf('a.txt'), { key: 'ArrowDown' })
-    expect(rowOf('b.txt')).toHaveFocus()
-    expect(onSelectFile).not.toHaveBeenCalled()
-  })
-
   it('開いている行でもう一度 Enter を押すと、プレビューの見出しへ移る', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     const { onSelectFile } = setup({ files: ['a.txt'], selectedKey: 'a.txt' })
     rowOf('a.txt').focus()
     fireEvent.keyDown(rowOf('a.txt'), { key: 'Enter' })
@@ -158,13 +150,13 @@ describe('EntryTable プレビューを開いている間のキーボード', ()
   })
 
   it('表は、開いている間 aria-controls でプレビューのドロワーを指す', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ files: ['a.txt'], selectedKey: 'a.txt' })
     expect(screen.getByRole('table')).toHaveAttribute('aria-controls', PREVIEW_DRAWER_ID)
   })
 
   it('閉じているときは、表は何も指さない (無いドロワーを指さない)', () => {
-    setViewportStacked(false)
+    setViewportSideBySide()
     setup({ files: ['a.txt'] })
     expect(screen.getByRole('table')).not.toHaveAttribute('aria-controls')
   })

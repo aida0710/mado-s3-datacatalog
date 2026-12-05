@@ -6,6 +6,7 @@ import {
   toCheckInput, toCreateInput, toUpdateInput, validateForm, type FieldErrors,
 } from '../lib/connectionFormState'
 import { connectionCheckInputKey, useConnectionCheck } from '../lib/useConnectionCheck'
+import { openEnclosingDetails } from '../lib/openEnclosingDetails'
 import { localizeMessage } from '../i18n/localizeMessage'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
@@ -58,11 +59,15 @@ export function ConnectionForm({ mode, onClose, presentation = 'modal', onDirtyC
   const titleId = `${idPrefix}-title`
   const title = isEdit ? translate('connectionForm.editConnection') : translate('common.addConnection')
 
-  /** いちばん上の誤りの欄へ移る (画面の外にあればそこまで送る)。誤りが無ければ true。 */
+  /** いちばん上の誤りの欄へ移る (画面の外にあればそこまで送る。閉じた節の中なら節を開く)。誤りが無ければ true。 */
   const focusFirstInvalidField = (fieldErrors: FieldErrors): boolean => {
     const first = firstInvalidField(fieldErrors)
     if (first === null) return true
-    document.getElementById(fieldId(idPrefix, first))?.focus()
+    const field = document.getElementById(fieldId(idPrefix, first))
+    if (field) {
+      openEnclosingDetails(field)
+      field.focus()
+    }
     return false
   }
 

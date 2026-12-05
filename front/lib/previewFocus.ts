@@ -21,13 +21,19 @@ export function isInPreviewList(element: Element): boolean {
 }
 
 /**
- * 開いているファイルの行へフォーカスを戻す。ページを送ってその行が無ければ、一覧の今の行
- * (Tab で入る行) へ戻す。戻した先が無ければ false。
+ * 開いているファイルの行。ページを送ってその行が無ければ、一覧の今の行 (Tab で入る行)。
+ * 一覧がプレビューを指していない (プレビューを閉じた) ときは null。
  */
-export function focusPreviewedRow(): boolean {
+export function findPreviewedRow(): HTMLElement | null {
   const list = document.querySelector(PREVIEW_LIST_SELECTOR)
-  const row = list?.querySelector<HTMLElement>('tbody tr[aria-current="true"]')
+  return list?.querySelector<HTMLElement>('tbody tr[aria-current="true"]')
     ?? list?.querySelector<HTMLElement>('tbody tr[tabindex="0"]')
+    ?? null
+}
+
+/** 開いているファイルの行 (findPreviewedRow) へフォーカスを戻す。戻した先が無ければ false。 */
+export function focusPreviewedRow(): boolean {
+  const row = findPreviewedRow()
   row?.focus()
   return row != null
 }

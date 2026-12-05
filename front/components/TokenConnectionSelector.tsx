@@ -1,7 +1,6 @@
 import { ErrorNotice } from '@mado/design-system/react'
-import { X } from 'lucide-react'
-import { moveKeyboardFocusPast } from '../lib/moveKeyboardFocusPast'
 import { useTokenConnectionSelection } from '../lib/useTokenConnectionSelection'
+import { SelectedChips } from './SelectedChips'
 import { translate } from '../i18n/translate'
 import { useLocale } from '../i18n/useLocale'
 
@@ -20,20 +19,17 @@ export function TokenConnectionSelector({ selected, onChange, disabled }: {
       <span>{translate('accessTokens.allConnections')}</span>
     </label>
     {!selection.allowsAll && selection.selectedChoices.length > 0 && (
-      <div className="token-connections__selected" role="group" aria-label={translate('accessTokens.selectedConnections')}>
-        <span className="muted">{translate('accessTokens.selectedConnections')}:</span>
-        {selection.selectedChoices.map(connection => (
-          <button type="button" className="button small" key={connection.id}
-            onClick={click => { moveKeyboardFocusPast(click.currentTarget, click); selection.toggle(connection.id) }}
-            aria-label={translate('accessTokens.removeConnection', { value0: connection.name })}>
-            {connection.name}<X size={14} aria-hidden="true" />
-          </button>
-        ))}
-      </div>
+      <SelectedChips
+        className="token-connections__selected"
+        label={translate('accessTokens.selectedConnections')}
+        prefix={<span className="muted">{translate('accessTokens.selectedConnections')}:</span>}
+        chips={selection.selectedChoices}
+        removeLabel={name => translate('accessTokens.removeConnection', { value0: name })}
+        onRemove={selection.toggle}
+      />
     )}
     <label className="field"><span>{translate('accessTokens.searchConnections')}</span>
-      <input type="search" value={selection.query} onChange={event => selection.setQuery(event.target.value)}
-        disabled={selection.allowsAll} onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} />
+      <input type="search" {...selection.searchInputProps} disabled={selection.allowsAll} />
     </label>
     {selection.connections.loading && <p className="muted" role="status">{translate('common.loading')}</p>}
     <ErrorNotice message={selection.connections.error ? translate('accessTokens.connectionLoadFailed') : null}

@@ -8,7 +8,7 @@
    一覧を広げる。実際の値は useDrawerResize が px の変数で書き込み、localStorage に覚える。
    900〜1199px はサイドバーがアイコンだけなので、この幅でも一覧が狭くなりすぎない。下限の 360px は
    音声の再生の部品のシークバーで位置を合わせられる長さを残すため (useDrawerResize の DRAWER_MIN_W)。
-   900px 未満は 1 列のまま、ドロワーを一覧の下に全幅で積む。 */
+   900px 未満は 1 列のまま、ドロワーを画面下からのシートにして一覧の上に重ねる (下の @media)。 */
 .storage-list:has(.drawer) {
   grid-template-columns: minmax(0, 1fr) var(--drawer-track, clamp(360px, 36%, 840px));
 }
@@ -73,6 +73,10 @@
 .drawer-body > p {
   margin: 0;
 }
+/* シートと後ろの幕をまとめる要素 (PreviewDrawer)。inert を付けない範囲を決めるだけで、箱は作らない。 */
+.drawer-layer {
+  display: contents;
+}
 
 /* 左端の幅を変える境目。サイドバーの右の境目 (.navigation-resize-handle) と同じく、普段は
    線を出さず、hover・focus・ドラッグ中だけ枠線の上に --accent の線を引く。 */
@@ -110,8 +114,8 @@
 .pinned-card-header a.icon-button {
   color: var(--text);
 }
-/* ピン留め済み・同期プレイヤーに追加済みは押せないが、薄くせず --accent の色で「積んである」と示す。 */
-.icon-button[data-added='true']:disabled {
+/* ピン留め済み・同期プレイヤーに追加済みは押せない (aria-disabled) が、薄くせず --accent の色で「積んである」と示す。 */
+.icon-button[data-added='true'] {
   opacity: 1;
   color: var(--accent);
 }
@@ -167,10 +171,38 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* 帯の切り替え (折り返す・Markdown をプレビュー)。押している間は --accent の枠と淡い塗りで示す。 */
-.preview-toolbar .button[aria-pressed='true'] {
-  border-color: var(--accent);
+/* テキストの帯 (TextPreviewBody) は折り返さず 1 行にする (折り返すと本文が下がり、ピンのカードでは本文が 1 行ほどしか
+   見えない)。並べきれるかは、詰めない形の幅 (scrollWidth) を測って決めるので、詰めない形では子を縮めずにはみ出させる。 */
+.text-preview-toolbar,
+.text-preview-toolbar .preview-info,
+.text-preview-toolbar .preview-actions {
+  flex-wrap: nowrap;
+}
+.text-preview-toolbar .preview-info,
+.text-preview-toolbar .preview-info > * {
+  flex: none;
+}
+/* 並べきれない幅 (ドロワーの既定の幅、ピンのカード、幅 390 のダイアログ) の形。「表示形式」の文字は読み上げだけに
+   残し (TextPreviewBody)、すき間を詰め、入りきらない分は表示形式の選択欄を縮めて吸収する。選んでいる形式は、
+   開いた一覧と読み上げで分かる。 */
+.text-preview-toolbar.compact .preview-info {
+  flex: 0 1 auto;
+  min-width: 0;
+  column-gap: 8px;
+}
+.text-preview-toolbar.compact .preview-info > .code-format,
+.text-preview-toolbar.compact .code-format select {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.text-preview-toolbar.compact .code-format select {
+  text-overflow: ellipsis;
+}
+/* 帯の切り替え (折り返す・Markdown をプレビュー) はアイコンだけのボタン。押している間は --accent の文字色と
+   淡い塗りで示す (アイコンの形だけでは、押しているかを見分けられないため)。 */
+.preview-toolbar .icon-button[aria-pressed='true'] {
   background: var(--accent-tint);
+  color: var(--accent);
 }
 /* Markdown のプレビュー。テキストと同じ高さまでにして、中をスクロールする。 */
 .preview-markdown {
@@ -396,12 +428,42 @@
 .app-shell[data-navigation='drawer'] .bottom-dock {
   left: 0;
 }
-/* ピンを積んでも本文を覆い尽くさないよう、高さを抑えて中をスクロールする。 */
+/* ピンを積んでも本文を覆い尽くさないよう、高さを抑えて中をスクロールする。Tab で移ったボタンが上端に留めた
+   再生の行 (.dock-transport-bar) の裏に隠れないよう、その高さ (PlayerDeck が書く) だけ下に寄せてスクロールする。 */
 .bottom-dock-scroll {
   max-height: 60vh;
   overflow-y: auto;
   padding: 6px var(--page-padding) 10px;
+  scroll-padding-top: var(--dock-transport-bar-height, 0px);
   scrollbar-width: thin;
+}
+/* 上端の高さを変える境目 (useBottomDockResize)。ドロワーの幅の境目 (.drawer-resize-handle) と同じく、
+   普段は線を出さず、hover・focus・ドラッグ中だけ枠線の上に --accent の線を引く。 */
+.bottom-dock-resize-handle {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+}
+.bottom-dock-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 0;
+  left: 0;
+  height: 2px;
+}
+.bottom-dock-resize-handle:hover::after,
+.bottom-dock-resize-handle:focus-visible::after,
+.bottom-dock-resize-handle[data-dragging='true']::after {
+  background: var(--accent);
+}
+.bottom-dock-resize-handle:focus-visible {
+  outline: none;
 }
 .dock-section + .dock-section {
   margin-top: 6px;
@@ -415,11 +477,37 @@
   justify-content: space-between;
   gap: 8px;
 }
-/* 畳んだ同期プレイヤーの見出しに出す再生・停止と時刻。見出しの名前のすぐ右に置く。 */
+/* 見出しの行の再生・停止・時刻・位置。見出しの名前と「クリア」のあいだを埋め、位置のスライダーを伸ばす。 */
 .dock-section-header .deck-transport {
-  margin: 0 auto 0 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
+}
+/* 同期プレイヤーの見出しと再生の行 (PlayerDeck)。ドックの上端に留め、ピンまでスクロールしても残す。
+   スクロールする部分の上の余白の外まで広げて上端に付け、下の線を端から端まで引く。sticky の留まる位置は
+   スクロールする部分の余白の内側から測るので、top も余白 (6px) のぶん上にずらして上端に付ける。
+   640px 以上は 1 行に収め、位置のスライダーを縮める。 */
+.dock-transport-bar {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  flex-wrap: nowrap;
+  margin: -6px calc(-1 * var(--page-padding)) 0;
+  padding: 6px var(--page-padding);
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+/* 640px 未満は 1 行だと位置のスライダーが潰れて掴めないので、再生の操作を見出しと「クリア」の下の 2 行目に回す。 */
+@media (width < 640px) {
+  .dock-transport-bar {
+    flex-wrap: wrap;
+  }
+  .dock-transport-bar .deck-transport {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 /* まとめて消したあとの「元に戻す」。 */
 .undo-notice {
@@ -551,20 +639,30 @@
   accent-color: var(--accent-strong);
 }
 
-/* ピン留めしたプレビューのカード。tar の一覧は表とページャを持つので全幅にする。 */
+/* ピン留めしたプレビューのカード。高さを決めた 1 列に並べ、横にスクロールする。縦に積むと、ピンが増えるほど
+   ドックが伸びて一覧を覆うため。高さは、テキストの本文が数行見え、同期プレイヤーと合わせても一覧の見出しが
+   残る値。tar の一覧は表とページャを持つので、カードを広くする (.pinned-card-wide)。 */
 .pinned-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  --pinned-row-height: 240px;
+  display: flex;
   gap: 12px;
-  padding-top: 6px;
+  overflow-x: auto;
+  padding: 6px 0;
+  scrollbar-width: thin;
 }
-.pinned-card-wide {
-  grid-column: 1 / -1;
+/* min-width: 0 は、折り返さない長い行のテキストでカードが横に広がらないように (本文の中で横にスクロールする)。 */
+.pinned-grid > * {
+  flex: 0 0 320px;
+  min-width: 0;
+}
+.pinned-grid > .pinned-card-wide {
+  flex-basis: 560px;
 }
 .pinned-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  height: var(--pinned-row-height);
   min-width: 0;
   padding: 6px 6px 12px 12px;
   border: 1px solid var(--border);
@@ -584,15 +682,34 @@
   margin-top: -8px;
   padding-right: 6px;
 }
+/* カードの高さに収まらない本文 (音声の波形、tar の一覧など) は、カードの中でスクロールする。 */
 .pinned-card-body {
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   padding-right: 6px;
+  scrollbar-width: thin;
 }
-/* 1 行に詰めた JSON でも潰れないよう、本文の高さを決めて縦横にスクロールさせる。 */
-.pinned-text .preview-code,
-.pinned-text .preview-markdown {
-  height: 280px;
+/* テキストは帯の下の残りの高さに本文を広げ、本文の中で縦横にスクロールさせる (1 行に詰めた JSON でも潰れない)。 */
+.pinned-card-body > .pinned-text {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.pinned-text > .preview-toolbar,
+.pinned-text > .notice {
+  flex: none;
+}
+.pinned-text > .preview-code,
+.pinned-text > .preview-markdown {
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: none;
+}
+.pinned-card-body .preview-image {
+  max-height: calc(var(--pinned-row-height) - 90px);
+  width: auto;
 }
 
 /* ピンのカードと同期プレイヤーのトラックの、ファイル名の下の「接続名 / バケット / フォルダ」。
@@ -643,28 +760,42 @@
   .storage-list:has(.drawer) {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* 開いたときに見出しを画面の上端まで送れるよう、画面 1 枚分の高さを取る (短いファイルでも
-     ページの末尾に詰まって、帯が画面の下の方に止まらないように)。 */
+  /* 画面下からのシート。DS の .dialog.sheet-on-narrow と同じく、高さは中身に合わせて画面の 90% まで、
+     上辺だけに線 (DS の指定は 640px 未満だけなので、640〜899px もここで同じにする)。一覧はスクロールした
+     位置のまま後ろに残る。上部バー (z-index 50) と画面下のドック (40) より手前に出す。 */
   .drawer {
-    position: static;
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
     width: auto;
-    min-height: calc(100dvh - var(--topbar-height) - var(--bottom-dock-height, 0px));
-    max-height: none;
+    max-height: 90dvh;
     margin-left: 0;
+    border-width: 1px 0 0;
+    box-shadow: var(--shadow-dialog);
   }
   .drawer-header {
-    flex-wrap: wrap;
-    padding-block: 0;
-  }
-  /* 「一覧へ戻る」は帯の 1 行目に置き、パスと操作はその下に並べる。 */
-  .drawer-back {
-    flex-basis: 100%;
-    justify-content: flex-start;
-    margin-top: 6px;
-    min-height: var(--tap-target);
+    padding-block: 2px;
   }
   .drawer-path {
     padding-block: 12px;
+  }
+  /* 本文を端までスクロールしても、後ろの一覧を動かさない。 */
+  .drawer-body {
+    overscroll-behavior: contain;
+  }
+  /* シートの後ろの一覧を暗くする幕。押すと閉じる (PreviewDrawer)。 */
+  .drawer-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: var(--backdrop);
+  }
+  /* シートを開いている間は、後ろのページをスクロールさせない。 */
+  :root:has(.drawer-sheet-backdrop) {
+    overflow: hidden;
   }
   .drawer-resize-handle,
   .drawer-reset {

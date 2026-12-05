@@ -10,13 +10,12 @@ interface Props {
   onPlay: () => void
   onPause: () => void
   onStop: () => void
-  /** 渡したときだけ位置のスライダーを出す。畳んだ見出しでは場所が無いので出さない。 */
-  onSeek?: (seconds: number) => void
+  onSeek: (seconds: number) => void
 }
 
 /**
  * 同期プレイヤーの全トラックをまとめて動かす操作: 再生・一時停止、停止、時刻、位置のスライダー。
- * 広げたときはトラックの下に、畳んだときは見出しに出し、畳んでも止められるようにする。
+ * ドックの上端に留めた見出しの行に置き、畳んでも、ピンまでスクロールしても操作できるようにする。
  */
 export function DeckTransport({ playing, masterTime, durationSec, onPlay, onPause, onStop, onSeek }: Props) {
   useLocale()
@@ -35,18 +34,16 @@ export function DeckTransport({ playing, masterTime, durationSec, onPlay, onPaus
         <Square size={14} aria-hidden="true" />
       </button>
       <span className="deck-time muted mono">{formatPlaybackTime(masterTime)} / {formatPlaybackTime(durationSec)}</span>
-      {onSeek && (
-        <input
-          type="range"
-          className="deck-seek"
-          min={0}
-          max={durationSec || 0}
-          step={0.1}
-          value={masterTime}
-          aria-label={translate('playerDeck.seekAllTracks')}
-          onChange={e => onSeek(Number(e.target.value))}
-        />
-      )}
+      <input
+        type="range"
+        className="deck-seek"
+        min={0}
+        max={durationSec || 0}
+        step={0.1}
+        value={masterTime}
+        aria-label={translate('playerDeck.seekAllTracks')}
+        onChange={e => onSeek(Number(e.target.value))}
+      />
     </div>
   )
 }

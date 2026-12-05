@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Tag } from '../../lib/api/types'
-import { TagToggleChips } from '../TagToggleChips'
+import { TagFilterDropdown } from '../TagFilterDropdown'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
 
@@ -21,8 +21,7 @@ export function TagFilterBar({ tags, selected, onToggle, onClear, searchBelowHre
   if (tags.length === 0) return null
   return (
     <div className="toolbar-item">
-      <span className="muted">{translate('tagFilterBar.filterByTag')}</span>
-      <TagToggleChips tags={tags} selected={selected} onToggle={onToggle} onClear={onClear} />
+      <TagFilterDropdown tags={tags} selected={selected} onToggle={onToggle} onClear={onClear} />
       <Link to={searchBelowHref}>{translate('tagFilterBar.searchBelowByTag')}</Link>
     </div>
   )

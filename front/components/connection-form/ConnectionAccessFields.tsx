@@ -4,6 +4,7 @@ import type { ConnectionAccessUser } from '../../lib/api/types'
 import { localizeMessage } from '../../i18n/localizeMessage'
 import { useLocale } from '../../i18n/useLocale'
 import { translate } from '../../i18n/translate'
+import { AllowlistUserPicker } from './AllowlistUserPicker'
 import { Choice } from './Choice'
 import type { FormSectionProps } from './formSectionProps'
 
@@ -67,25 +68,12 @@ export function ConnectionAccessFields({ state, dispatch, idPrefix }: FormSectio
               <p className="muted">{translate('connectionForm.thereAreNoUsersToSelectOnlyConnection')}</p>
             )}
             {accessUsers.length > 0 && (
-              <div className="choice-list">
-                {accessUsers.map(user => (
-                  <Choice
-                    key={user.id}
-                    control={
-                      <input
-                        type="checkbox"
-                        aria-label={translate('connectionForm.allow', { value0: user.displayName })}
-                        checked={allowedUserIds.includes(user.id)}
-                        onChange={event => dispatch({
-                          type: 'toggleAllowedUser', userId: user.id, value: event.target.checked,
-                        })}
-                      />
-                    }
-                    title={<>{user.displayName}{user.status === 'disabled' ? translate('connectionForm.disabled') : ''}</>}
-                    help={user.username ?? user.email ?? user.id}
-                  />
-                ))}
-              </div>
+              <AllowlistUserPicker
+                users={accessUsers}
+                selectedIds={allowedUserIds}
+                onToggle={(userId, value) => dispatch({ type: 'toggleAllowedUser', userId, value })}
+                onClear={() => dispatch({ type: 'clearAllowedUsers' })}
+              />
             )}
             {allowedUserIds.length === 0 && (
               <p className="muted">{translate('connectionForm.ifNoUsersAreSelectedOnlyConnectionAdministrators')}</p>

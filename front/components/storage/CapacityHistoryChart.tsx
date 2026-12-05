@@ -125,7 +125,7 @@ export default function CapacityHistoryChart({ points, days, label }: {
       <div className="sr-only">
         <table>
           <caption>{translate('capacityHistoryChart.capacityHistory', { value0: label })}</caption>
-          <thead><tr><th>{translate('capacityHistoryChart.retrievedAt')}</th><th>{translate('common.capacity')}</th><th>{translate('common.objectCount')}</th></tr></thead>
+          <thead><tr><th>{translate('capacityHistoryChart.retrievedAt')}</th><th>{translate('columnHeader.capacity')}</th><th>{translate('columnHeader.objectCount')}</th></tr></thead>
           <tbody>{points.map(point => (
             <tr key={point.collectedAt}>
               <td>{fmtDateTime(point.collectedAt)}</td>
