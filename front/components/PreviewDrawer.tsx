@@ -2,7 +2,6 @@ import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type P
 import { ArrowUp, ChevronDown, ChevronUp, Download, Pin, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
-import { canPinFile } from '../lib/canPinFile'
 import { usePinnedPreviews } from '../lib/pinnedPreviews'
 import { hasViewablePreview, previewAccess } from '../lib/previewAccess'
 import { focusPreviewedRow, PREVIEW_DRAWER_ID, PREVIEW_HEADING_ID } from '../lib/previewFocus'
@@ -91,8 +90,8 @@ export function PreviewDrawer({
   const access = previewAccess({ key: k }, caps)
   const viewable = hasViewablePreview(access)
   const filename = k.split('/').pop() ?? 'file'
-  // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内エントリは扱わない
-  // — それは TarEntryModal 側のピン留めが担当する) ので entryPath なしの ID で比較する。
+  // ドロワーのピン留めは「今開いている k」だけを対象にする (tar 内のエントリは TarEntryModal 側の
+  // ピン留めが担当する) ので entryPath なしの ID で比較する。
   const alreadyPinned = pins.some(p => p.id === objectId)
   const pinLabel = alreadyPinned ? translate('previewDrawer.pinned') : translate('common.pin')
   return (
@@ -135,8 +134,8 @@ export function PreviewDrawer({
           {kind === 'audio' && access.content && !missing && (
             <AddToPlayerButton target={{ connectionId, bucket, key: k }} />
           )}
-          {/* 一覧の行のメニューと同じ判定 (tar アーカイブ自体と、見せられるものが無いファイルは留めない)。 */}
-          {canPinFile({ key: k, viewable }) && !missing && (
+          {/* 一覧の行のメニューと同じく、見せられるものが無いファイルは留めない。tar はカードに中身の一覧が出る。 */}
+          {viewable && !missing && (
             <button
               type="button"
               className="icon-button"

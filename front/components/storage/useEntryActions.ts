@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react'
 import { api } from '../../lib/api/client'
 import { classify } from '../../lib/api/mime'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
-import { canPinFile } from '../../lib/canPinFile'
 import { absoluteUrl, encPath } from '../../lib/route'
 import { usePlayerDeck } from '../../lib/playerDeck'
 import { usePinnedPreviews } from '../../lib/pinnedPreviews'
@@ -121,9 +120,10 @@ export function useFileEntryActions({
         label: filename, connectionId, bucket, key: file.key,
       }),
     }] : []),
-    // ドロワーと同じ判定 (canPinFile) で出す。テキストかどうかは中身を見るまで分からないので、
-    // テキストの拡張子に限らず出す。バイナリをピンしてもカードに「プレビュー非対応」と出るだけで実害はない。
-    ...(canPinFile({ key: file.key, viewable: previewable }) ? [{
+    // ドロワーと同じく、見せられるものがあるファイルにだけ出す (留めても理由しか出ないカードを増やさない)。
+    // テキストかどうかは中身を見るまで分からないので、テキストの拡張子に限らず出す。バイナリをピンしても
+    // カードに「プレビュー非対応」と出るだけで実害はない。tar はカードに中身の一覧が出る。
+    ...(previewable ? [{
       kind: 'action' as const,
       label: translate('common.pin'),
       onSelect: () => pinned.addPin({ connectionId, bucket, key: file.key }),

@@ -96,15 +96,13 @@ describe('PreviewDrawer - ピン留めボタン', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  // tar アーカイブ自体はピン留め対象外 (個々のエントリは PreviewArchive の
-  // ⋯ メニューからピン留めできる)。ドロワーの 📌 はアーカイブ全体には出さない。
-  it('tar アーカイブ (classify → archive) では 📌 ボタンが出ない', () => {
+  // tar はカードに中身の一覧が出るので、アーカイブ自体も留められる (中のエントリはエントリのモーダルから)。
+  it('tar アーカイブでも 📌 ボタンが出る', () => {
     render(<Wrapper k="a.tar" />)
-    expect(screen.queryByRole('button', { name: 'ピン留め' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'ピン留め済み' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
   })
 
-  it('非アーカイブ (unknown) では引き続き 📌 ボタンが出る', () => {
+  it('非アーカイブ (unknown) でも 📌 ボタンが出る', () => {
     render(<Wrapper k="file.xyz" />)
     expect(screen.getByRole('button', { name: 'ピン留め' })).toBeInTheDocument()
   })
