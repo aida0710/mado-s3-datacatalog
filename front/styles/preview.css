@@ -672,6 +672,11 @@
 .pinned-text > .notice {
   flex: none;
 }
+/* 幅 320px のカードで帯を 1 行に収めるよう、すき間を詰める (「表示形式」の文字も隠す。PinnedTextBody)。
+   行数の多い Markdown など、それでも入らないときは折り返す。 */
+.pinned-text .preview-info {
+  column-gap: 8px;
+}
 .pinned-text > .preview-code,
 .pinned-text > .preview-markdown {
   flex: 1 1 auto;

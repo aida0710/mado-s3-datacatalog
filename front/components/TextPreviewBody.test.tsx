@@ -106,3 +106,16 @@ describe('TextPreviewBody - 帯のボタン', () => {
     expect(button).toHaveAttribute('title', 'コピーできませんでした')
   })
 })
+
+describe('TextPreviewBody - 幅の狭いピンのカード', () => {
+  it('formatLabelHidden では「表示形式」の文字を読み上げだけに残し、選択欄の名前は変えない', () => {
+    render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} formatLabelHidden />)
+    expect(screen.getByRole('combobox', { name: '表示形式' })).toBeInTheDocument()
+    expect(screen.getByText('表示形式')).toHaveClass('sr-only')
+  })
+
+  it('既定では「表示形式」の文字を見せる', () => {
+    render(<TextPreviewBody name="notes.md" text="# 見本" truncated={false} totalBytes={null} />)
+    expect(screen.getByText('表示形式')).not.toHaveClass('sr-only')
+  })
+})

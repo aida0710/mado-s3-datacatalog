@@ -25,6 +25,8 @@ interface Props {
   totalBytes: number | null
   /** 帯の右端に足す操作 (tar のエントリのピン留めなど)。 */
   actions?: ReactNode
+  /** 幅の狭い所 (ピンのカード) で、帯を 1 行に収めるよう「表示形式」の文字を読み上げだけに残す。 */
+  formatLabelHidden?: boolean
 }
 
 /**
@@ -33,7 +35,7 @@ interface Props {
  * 切り替えとコピーはアイコンだけのボタンにする。ラベルを並べると、ドロワーの既定の幅やピンのカードで
  * 帯が 2〜3 行に折り返し、本文が下がるため。名前はツールチップ (title) と読み上げ (aria-label) で出す。
  */
-export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: Props) {
+export function TextPreviewBody({ name, text, truncated, totalBytes, actions, formatLabelHidden }: Props) {
   useLocale()
   if (text.length === 0) {
     return (
@@ -48,10 +50,10 @@ export function TextPreviewBody({ name, text, truncated, totalBytes, actions }: 
       </>
     )
   }
-  return <LoadedText name={name} text={text} truncated={truncated} totalBytes={totalBytes} actions={actions} />
+  return <LoadedText name={name} text={text} truncated={truncated} totalBytes={totalBytes} actions={actions} formatLabelHidden={formatLabelHidden} />
 }
 
-function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: Props) {
+function LoadedText({ name, text: loadedText, truncated, totalBytes, actions, formatLabelHidden = false }: Props) {
   useLocale()
   // 同じ JSON は、開いた場所によらず同じ見え方にする。
   const text = useMemo(() => prettyPrintJson(name, loadedText), [name, loadedText])
@@ -67,7 +69,7 @@ function LoadedText({ name, text: loadedText, truncated, totalBytes, actions }: 
       <div className="preview-toolbar">
         <div className="preview-info">
           <span className="muted mono">{translate('textPreview.lines', { value0: countLines(text) })}</span>
-          <CodeFormatSelect code={code} />
+          <CodeFormatSelect code={code} labelHidden={formatLabelHidden} />
           {isMarkdown && (
             <ToggleButton
               pressed={markdownPreview.on}
