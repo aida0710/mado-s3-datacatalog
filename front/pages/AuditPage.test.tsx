@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
 import AuditPage from './AuditPage'
 
 afterEach(() => vi.restoreAllMocks())
@@ -54,6 +55,14 @@ function setScreenWidth(width: 'wide' | 'narrow') {
 }
 
 describe('AuditPage', () => {
+  it('時刻はほかの画面と同じく年月日と時分で出し、秒まではマウスを乗せると見られる', async () => {
+    mockAuditApi([{ ...connectionCreate, occurred_at: '2026-12-04T10:00:07Z' }])
+    render(<AuditPage />)
+
+    const time = await screen.findByText(fmtDateTime('2026-12-04T10:00:07Z'), { selector: 'time' })
+    expect(time).toHaveAttribute('title', fmtDateTimeWithSeconds('2026-12-04T10:00:07Z'))
+  })
+
   it('操作者・操作の種類・対象・期間で絞り込み、終了日はその日の終わりまで含める', async () => {
     const fetchMock = mockAuditApi([])
     render(<AuditPage />)
