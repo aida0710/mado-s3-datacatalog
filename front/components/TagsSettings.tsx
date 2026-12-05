@@ -99,7 +99,7 @@ export function TagsSettings() {
         actions={
           <>
             <ImportExportButtons
-              what={translate('tagsSettings.tags')}
+              what={translate('tagsSettings.importTarget')}
               replaceWarning={translate('tagsSettings.assignmentsToDeletedTagsAreRemovedAutomaticallyCascading')}
               onExport={handleExport}
               onImport={canWrite ? handleImport : undefined}

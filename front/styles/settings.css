@@ -45,16 +45,20 @@
 .import-export__warning {
   font-size: var(--font-size-sm);
 }
-/* 取り込み方法ごとの行き先 (件数と、取り込めないもの)。説明の下に行を変えて出す。 */
-.import-export__counts,
-.import-export__rejected {
+/* 取り込み方法ごとの行き先の件数。説明の下に行を変えて出す。 */
+.import-export__counts {
   display: block;
   margin-top: 4px;
   font-size: var(--font-size-sm);
 }
+/* どちらの方法でも取り込めないもの。方法の説明のあとに 1 か所だけ出す。 */
 .import-export__rejected {
+  margin-top: 12px;
+  font-size: var(--font-size-sm);
+}
+.import-export__choices .import-export__rejected-heading {
+  margin: 0;
   color: var(--error);
-  overflow-wrap: anywhere;
 }
 .import-export__removed {
   margin: 0 0 10px;
@@ -62,17 +66,18 @@
   list-style: disc;
   overflow-wrap: anywhere;
 }
-/* 取り込みの結果 (見出しの下の通知)。失敗は 1 件ずつ並べ、多いときは残りを開いて見る。 */
+/* 取り込みの結果 (見出しの下の通知)。 */
 .import-result__summary {
   margin: 0;
 }
-.import-result__failures {
+/* 取り込めないもの・失敗したものの理由 (ImportMessageList)。1 件ずつ並べ、多いときは残りを開いて見る。 */
+.import-message-list {
   margin: 6px 0 0;
   padding-left: 1.4em;
   list-style: disc;
   overflow-wrap: anywhere;
 }
-.import-result__more > summary {
+.import-message-list__more > summary {
   width: fit-content;
   margin-top: 6px;
   cursor: pointer;

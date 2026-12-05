@@ -265,7 +265,7 @@ export default function ConnectionsPage() {
         actions={canManage && (
           <>
             <ImportExportButtons
-              what={translate('common.connection')}
+              what={translate('connectionsPage.importTarget')}
               replaceWarning={translate('connectionDeleteConfirm.relatedDataIsDeleted')}
               onExport={handleExport}
               onImport={handleImport}

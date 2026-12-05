@@ -7,6 +7,7 @@ import ConnectionsPage from './ConnectionsPage'
 import { api } from '../lib/api/client'
 import { ALL_CAPABILITIES_ON } from '../lib/api/types'
 import { SignedInAs } from '../tests/SignedInAs'
+import { setLocale } from '../i18n/locale'
 
 vi.mock('../lib/api/client', async importOriginal => {
   const mod = await importOriginal<typeof import('../lib/api/client')>()
@@ -97,8 +98,8 @@ describe('ConnectionsPage の一覧の表', () => {
 
 // 接続定義を環境間で持ち運ぶための入出力。
 describe('ConnectionsPage インポート / エクスポート', () => {
-  const chooseFile = (json: unknown) => {
-    const input = screen.getByLabelText('接続をインポート') as HTMLInputElement
+  const chooseFile = (json: unknown, inputLabel = '接続をインポート') => {
+    const input = screen.getByLabelText(inputLabel) as HTMLInputElement
     const file = new File([JSON.stringify(json)], 'x.json', { type: 'application/json' })
     fireEvent.change(input, { target: { files: [file] } })
   }
@@ -147,20 +148,48 @@ describe('ConnectionsPage インポート / エクスポート', () => {
     expect(api.deleteConnection).toHaveBeenCalledTimes(1)
   })
 
+  it('英語の画面では、対象を小文字の複数形で文に入れる', async () => {
+    setLocale('en')
+    vi.mocked(api.listConnections).mockResolvedValue([named('kept'), named('old-a')])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByText('kept')
+
+    chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('kept', WITH_KEYS)] }, 'Import connections')
+    expect(await screen.findByRole('dialog', { name: 'How to import connections' })).toHaveTextContent(
+      '— Match the contents of the file. Existing items missing from the file will be deleted. Items present in both')
+    fireEvent.click(screen.getByRole('button', { name: 'Replace (delete 1)…' }))
+    expect(await screen.findByText('The following connections are not in the file and will be deleted. This cannot be undone.')).toBeInTheDocument()
+  })
+
   // エクスポートは雛形なので鍵が空。そのまま取り込もうとしたら理由を出す
   // (API の min(1) エラーをそのまま見せない)。
-  it('鍵が空の項目は、取り込む前と結果の両方で理由を出す', async () => {
+  it('鍵が空の項目は、取り込む前と結果の両方で理由を出し、1件も取り込めなければそう書く', async () => {
     vi.mocked(api.listConnections).mockResolvedValue([])
     render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
     await screen.findByLabelText('接続をインポート')
 
     chooseFile({ mado: 'connections', version: 2, connections: [exportEntry('r2', { accessKeyId: '', secretAccessKey: '' })] })
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getAllByText(/r2: アクセスキーとシークレットアクセスキーが未入力です/).length).toBeGreaterThan(0)
+    // 取り込めない理由は、追記と置き換えのどちらでも同じなので 1 か所にだけ出す。
+    expect(within(dialog).getByText('取り込めないもの1件:')).toBeInTheDocument()
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent('r2: アクセスキーとシークレットアクセスキーが未入力です')
     fireEvent.click(within(dialog).getByRole('button', { name: '追記' }))
 
-    expect(await screen.findByText('取り込みました: 追加 0 件 / スキップ 0 件 / 失敗 1 件')).toBeInTheDocument()
+    expect(await screen.findByText('取り込めませんでした: 追加 0 件 / スキップ 0 件 / 失敗 1 件')).toBeInTheDocument()
     expect(screen.getByRole('listitem')).toHaveTextContent('r2: アクセスキーとシークレットアクセスキーが未入力です')
+  })
+
+  it('取り込めない項目が4件以上あっても黙って省かず、残りは「ほか n 件」に畳む', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue([])
+    render(<SignedInAs role="admin"><MemoryRouter><ConnectionsPage /></MemoryRouter></SignedInAs>)
+    await screen.findByLabelText('接続をインポート')
+
+    const names = ['r1', 'r2', 'r3', 'r4', 'r5']
+    chooseFile({ mado: 'connections', version: 2, connections: names.map(name => exportEntry(name, { accessKeyId: '', secretAccessKey: '' })) })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('取り込めないもの5件:')).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('listitem').map(item => item.textContent?.split(':')[0])).toEqual(names)
+    expect(within(dialog).getByText('ほか2件')).toBeInTheDocument()
   })
 
   it('鍵を書き足した項目は createConnection で作る', async () => {

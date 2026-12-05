@@ -4,16 +4,16 @@ import {
   readJsonFile, type ImportMode, type ImportPreview, type ImportPreviews, type ImportResult, type ImportSummary,
 } from '../lib/jsonFile'
 import { Dialog } from '@mado/design-system/react'
-import { localizeMessage } from '../i18n/localizeMessage'
+import { ImportMessageList } from './ImportMessageList'
 import { useLocale } from '../i18n/useLocale'
 import { translate } from '../i18n/translate'
 
-// 取り込み方法のダイアログに並べる、取り込めない項目の理由の数。総数は文に出す。
-const MAX_REJECTED_MESSAGES = 3
-
 interface Props {
-  /** 対象名 (例: 接続 / タグ)。隠し input の aria-label に使う。
-   *  1 画面に複数置くとボタン名だけでは区別がつかないため。 */
+  /**
+   * 対象名 (例: 接続 / タグ)。隠し input の aria-label、ダイアログの見出し、消えるものの説明の文に入る。
+   * 英語では文の途中に入るので、小文字の複数形 (connections) にする。
+   * 1 画面に複数置くとボタン名だけでは区別がつかないため。
+   */
   what: string
   /** エクスポート押下時。ファイルの組み立てと保存は呼び出し側。 */
   onExport: () => void
@@ -50,23 +50,24 @@ interface PickedFile {
   confirmingReplace: boolean
 }
 
-/** 取り込み方法ひとつ分の行き先 (件数と、消えるものの名前)。 */
+/** 取り込み方法ひとつ分の行き先の件数。 */
 function PreviewCounts({ preview }: { preview: ImportPreview }) {
   const counts = [
     translate('jsonFile.added', { value0: preview.added.length }),
     translate('jsonFile.skipped', { value0: preview.skipped.length }),
     translate('jsonFile.deleted', { value0: preview.removed.length }),
   ]
+  return <span className="import-export__counts">{counts.join(' / ')}</span>
+}
+
+/** ファイルの中身が足りず、どちらの方法でも取り込めないもの。理由を 1 件ずつ並べる。 */
+function RejectedEntries({ messages }: { messages: string[] }) {
+  if (messages.length === 0) return null
   return (
-    <>
-      <span className="import-export__counts">{counts.join(' / ')}</span>
-      {preview.rejected.length > 0 && (
-        <span className="import-export__rejected">
-          {translate('importExportButtons.notImported', { value0: preview.rejected.length })}
-          {preview.rejected.slice(0, MAX_REJECTED_MESSAGES).map(message => localizeMessage(message)).join(' / ')}
-        </span>
-      )}
-    </>
+    <div className="import-export__rejected">
+      <p className="import-export__rejected-heading">{translate('importExportButtons.notImported', { value0: messages.length })}</p>
+      <ImportMessageList messages={messages} />
+    </div>
   )
 }
 
@@ -184,6 +185,7 @@ export function ImportExportButtons({
               {picked.previews && <PreviewCounts preview={picked.previews.replace} />}
             </p>
             {replaceWarning && <p className="import-export__warning">{replaceWarning}</p>}
+            {picked.previews && <RejectedEntries messages={picked.previews.rejected} />}
           </div>
         </Dialog>
       )}

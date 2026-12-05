@@ -88,16 +88,15 @@ function toPreview(plan: ConnectionsImportPlan): ImportPreview {
     added: plan.create.map(input => input.name),
     skipped: plan.skipped,
     removed: plan.remove.map(connection => connection.name),
-    rejected: plan.rejected,
   }
 }
 
 /** 取り込み方法のダイアログに出す、方法ごとの行き先。 */
 export function previewConnectionsImport(entries: unknown[], existing: Connection[]): ImportPreviews {
-  return {
-    append: toPreview(planConnectionsImport({ entries, existing, mode: 'append' })),
-    replace: toPreview(planConnectionsImport({ entries, existing, mode: 'replace' })),
-  }
+  const append = planConnectionsImport({ entries, existing, mode: 'append' })
+  const replace = planConnectionsImport({ entries, existing, mode: 'replace' })
+  // 置き換えで消すのはファイルに名前の無い接続だけで、ファイルの項目の扱いはどちらの方法でも同じ。
+  return { append: toPreview(append), replace: toPreview(replace), rejected: append.rejected }
 }
 
 /** 計画どおりに消して作る。1 件ずつ API を呼び、失敗しても残りを続けて、件数をまとめる。 */
