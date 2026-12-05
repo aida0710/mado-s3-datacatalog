@@ -104,6 +104,7 @@ export const englishMessages = {
   "adminPage.applyFilters": "Apply filters",
   "adminPage.assignTag": "Assign tag",
   "adminPage.auditActionType": "Action type",
+  "adminPage.auditCategoryUsersAndAccount": "{value0} and {value1}",
   "adminPage.auditActorPlaceholder": "Name or user ID",
   "adminPage.auditFilters": "Filter audit logs",
   "adminPage.auditFromDate": "From",

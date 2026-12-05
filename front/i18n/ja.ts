@@ -102,6 +102,7 @@ export const japaneseMessages = {
   "adminPage.applyFilters": "絞り込む",
   "adminPage.assignTag": "タグを付与",
   "adminPage.auditActionType": "操作の種類",
+  "adminPage.auditCategoryUsersAndAccount": "{value0}・{value1}",
   "adminPage.auditActorPlaceholder": "名前・ユーザーID",
   "adminPage.auditFilters": "監査ログの絞り込み",
   "adminPage.auditFromDate": "開始日",
