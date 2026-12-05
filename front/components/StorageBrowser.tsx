@@ -305,6 +305,7 @@ export function StorageBrowser({
             selected={selectedTagIds}
             onToggle={toggleTagFilter}
             onClear={() => setSelectedTagIds(new Set())}
+            searchBelowHref={tagSearchBelowHref({ connectionId, bucket, prefix })}
           />
         )}
       </div>}
@@ -393,4 +394,10 @@ export function StorageBrowser({
       )}
     </div>
   )
+}
+
+/** 今の場所の配下を、タグ検索 (TagSearchView) で探す画面の URL。 */
+function tagSearchBelowHref({ connectionId, bucket, prefix }: { connectionId: string; bucket: string; prefix: string }): string {
+  const params = new URLSearchParams({ view: 'tags', bucket, prefix })
+  return `/storage/${encodeURIComponent(connectionId)}/?${params}`
 }

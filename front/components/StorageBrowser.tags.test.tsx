@@ -119,4 +119,26 @@ describe('StorageBrowser タグ', () => {
     fireEvent.click(within(screen.getByText(/1件を非表示/).closest('p')!).getByRole('button', { name: 'クリア' }))
     expect(await screen.findByText('b.txt')).toBeInTheDocument()
   })
+
+  it('タグの絞り込みの隣に、今の場所の配下をタグ検索で探す画面へのリンクを出す', async () => {
+    vi.spyOn(api, 'list').mockResolvedValue({
+      directories: [], files: [{ key: 'data/a.txt', size: 1, lastModified: null }],
+      nextCursor: null,
+      cache: { fetchedAt: '2026-09-16T00:00:00.000Z', expiresAt: '2026-09-17T00:00:00.000Z', hit: false },
+    })
+    vi.spyOn(api, 'tags').mockResolvedValue([{ id: 't1', name: '重要', color: '#ff0000' }])
+    vi.spyOn(api, 'tagAssignments').mockImplementation(async ({ kind }): Promise<Record<string, string[]>> =>
+      kind === 'file' ? { 'data/a.txt': ['t1'] } : {})
+    vi.spyOn(api, 'lastFetched', 'get').mockReturnValue({
+      list: () => null, readme: () => null, tar: () => null, buckets: () => null,
+    })
+
+    render(
+      <MemoryRouter>
+        <StorageBrowser connectionId="c1" bucket="bkt" prefix="data/" />
+      </MemoryRouter>,
+    )
+    const link = await screen.findByRole('link', { name: '配下全体をタグで探す' })
+    expect(link).toHaveAttribute('href', '/storage/c1/?view=tags&bucket=bkt&prefix=data%2F')
+  })
 })

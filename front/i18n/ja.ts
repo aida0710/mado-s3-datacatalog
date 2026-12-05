@@ -772,6 +772,7 @@ export const japaneseMessages = {
   "storagePage.connectionNotFoundOrNoAccess": "接続が無いか、見る権限がありません: {value0}",
   "storagePage.goToStorageTop": "Storageのトップへ",
   "tagFilterBar.filterByTag": "このページをタグで絞り込み",
+  "tagFilterBar.searchBelowByTag": "配下全体をタグで探す",
   "tagForm.aTagNamedAlreadyExists": "「{value0}」という名前のタグは既にあります。",
   "tagForm.preview": "見本",
   "tagForm.tagName": "タグの名前",

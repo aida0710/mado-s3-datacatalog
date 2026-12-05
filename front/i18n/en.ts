@@ -773,6 +773,7 @@ export const englishMessages = {
   "storagePage.connectionNotFoundOrNoAccess": "The connection does not exist, or you do not have access to it: {value0}",
   "storagePage.goToStorageTop": "Go to Storage",
   "tagFilterBar.filterByTag": "Filter this page by tag",
+  "tagFilterBar.searchBelowByTag": "Search everything below by tag",
   "tagForm.aTagNamedAlreadyExists": "A tag named “{value0}” already exists.",
   "tagForm.preview": "Preview",
   "tagForm.tagName": "Tag name",
