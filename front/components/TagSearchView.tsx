@@ -184,6 +184,9 @@ export function TagSearchView({ connectionId }: Props) {
             summary.failed.push(describeImportFailure(name, e))
           }
         }
+        // タグの一覧は開いたときに 1 回しか読まないので、作ったタグはページを読み直すまでチップに出なかった。
+        // 取り込んだ割り当てをすぐ絞り込めるよう、一覧を読み直す (並びはサーバーの名前順に合わせる)。
+        api.tags().then(setAllTags).catch(() => {})
       }
     }
 
