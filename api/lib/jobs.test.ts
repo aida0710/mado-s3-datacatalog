@@ -278,6 +278,19 @@ describe('activeOrLatestOutcome', () => {
     expect(job!.error).toBe('boom')
   })
 
+  it('worker が fail で失敗にしたジョブも、前の成功より新しければ返す', async () => {
+    const ok = await store.enqueue('k', 'd', {})
+    await pools.rw.query(
+      `UPDATE jobs SET status='done', result='{"n":1}', finished_at=now() - interval '1 hour' WHERE id=$1`, [ok])
+    const failed = await store.enqueue('k', 'd', {})
+    await store.claim()
+    await store.fail(failed, 'the scan stopped before counting any object')
+
+    const job = await store.activeOrLatestOutcome('k', 'd')
+    expect(job!.id).toBe(failed)
+    expect(job!.status).toBe('error')
+  })
+
   it('失敗のあとにまた成功したら、成功を返す', async () => {
     const failed = await store.enqueue('k', 'd', {})
     await pools.rw.query(
