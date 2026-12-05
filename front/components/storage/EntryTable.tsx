@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { narrowerThan } from '@mado/design-system/layout'
 import { useMediaQuery } from '@mado/design-system/react'
 import type { StorageFileEntry, Tag } from '../../lib/api/types'
-import { fmtSize } from '../../lib/format'
+import { fmtDateTime, fmtSize } from '../../lib/format'
 import { focusPreviewHeading, PREVIEW_DRAWER_ID } from '../../lib/previewFocus'
 import { isRowActivation } from '../../lib/rowClick'
 import { useIsCompact } from '../../lib/useIsCompact'
@@ -114,7 +114,8 @@ const FileRow = memo(function FileRow(props: FileEntryProps) {
   } = props
   const entry = useFileEntryActions(props)
   const size = fmtSize(file.size)
-  const modified = file.lastModified?.slice(0, 10) ?? ''
+  // 日付だけを ISO の文字列から切り出すと UTC の日付になり、日本時間の 0〜9 時の更新は前の日に見える。
+  const modified = file.lastModified ? fmtDateTime(file.lastModified) : ''
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
     if (!isOwnRowKey(event) || onNavigationKey(event)) return
     if (!previewable || (event.key !== 'Enter' && event.key !== ' ')) return

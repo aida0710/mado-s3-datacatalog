@@ -14,9 +14,9 @@ function LocationSpy() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-async function renderIndex(favorites: string[] = []) {
+async function renderIndex(favorites: string[] = [], { creationDate = null }: { creationDate?: string | null } = {}) {
   vi.spyOn(api, 'buckets').mockResolvedValue({
-    buckets: ['bucket-a', 'bucket-b', 'bucket-c'].map(name => ({ name, creationDate: null })),
+    buckets: ['bucket-a', 'bucket-b', 'bucket-c'].map(name => ({ name, creationDate })),
     cache: STORAGE_CACHE_FIXTURE,
   })
   vi.spyOn(api, 'favorites').mockResolvedValue(favorites)
@@ -86,5 +86,12 @@ describe('バケット一覧のキーボード操作', () => {
     checkbox.focus()
     fireEvent.keyDown(checkbox, { key: 'ArrowDown' })
     expect(checkbox).toHaveFocus()
+  })
+})
+
+describe('バケットの作成日', () => {
+  it('ディレクトリの一覧と同じく、ブラウザの時間帯の年月日と時分で出す', async () => {
+    await renderIndex([], { creationDate: new Date(2026, 9, 10, 8, 30).toISOString() })
+    expect(within(rowOf('bucket-a')).getByText('2026-10-10 08:30')).toBeInTheDocument()
   })
 })

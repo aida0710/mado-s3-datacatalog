@@ -20,6 +20,7 @@ import {ViewOnlyNote} from '../components/PermissionNotice'
 import {translateInternalPermission} from '../i18n/translateInternalPermission'
 import {CopyMenu, type MenuItem} from '../components/CopyMenu'
 import {absoluteUrl} from '../lib/route'
+import {fmtDateTime} from '../lib/format'
 import type {ListBuckets, Tag} from '../lib/api/types'
 import {createRevalidationReceiver} from '../lib/revalidationReceiver'
 import {isOwnRowKey, useTableRowNavigation, type RowNavigationProps} from '../lib/useTableRowNavigation'
@@ -420,7 +421,7 @@ function BucketTableRow({
                         )}
                     </div>
                 </td>
-                <td className="bucket-col-date mono">{bucket.creationDate?.slice(0, 10) ?? ''}</td>
+                <td className="bucket-col-date mono">{bucket.creationDate ? fmtDateTime(bucket.creationDate) : ''}</td>
                 <td className="bucket-col-actions">
                     <CopyMenu
                         items={items}

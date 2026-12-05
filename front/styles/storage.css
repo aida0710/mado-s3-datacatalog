@@ -553,7 +553,8 @@ tr.selected .storage-meter {
   width: 112px;
 }
 .entry-table .entry-col-modified {
-  width: 112px;
+  /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
+  width: 160px;
 }
 .entry-table .entry-col-actions,
 .entry-table .entry-cell-actions {
@@ -1008,7 +1009,8 @@ tr.est-detail:hover > td {
   padding-block: 10px;
 }
 .bucket-table .bucket-col-date {
-  width: 120px;
+  /* 「2026-09-18 03:40」(fmtDateTime) が 1 行に収まる幅。 */
+  width: 160px;
   color: var(--muted);
 }
 .bucket-table .bucket-col-actions {

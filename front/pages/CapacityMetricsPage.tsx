@@ -5,7 +5,7 @@ import { api } from '../lib/api/client'
 import type { CapacityBucketHistory, CapacityOverview, CapacityScanJob, Connection } from '../lib/api/types'
 import { useConnection } from '../lib/connectionContext'
 import { useHasPermission } from '../lib/useHasPermission'
-import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime, fmtDateTimeWithSeconds } from '../lib/format'
+import { fmtSize, fmtCapacityDelta, fmtCount, fmtDateTime } from '../lib/format'
 import { storageDirectoryHref } from '../lib/route'
 import { ALL_TIME_DAYS } from '../lib/capacityChart'
 import { ViewBreadcrumb } from '../components/ViewBreadcrumb'
@@ -346,7 +346,7 @@ function BucketMetrics({ connectionId, history, days, scanJob, focused, measurin
         <CompactMetric label={translate('capacityMetricsPage.currentCapacity')} value={latest ? fmtSize(latest.totalBytes) : '—'} />
         <CompactMetric label={translate('common.changeSincePrevious')} value={latest && previous ? fmtCapacityDelta({ current: latest.totalBytes, previous: previous.totalBytes }) : '—'} />
         <CompactMetric label={translate('common.objectCount')} value={latest ? fmtCount(latest.objectCount) : '—'} />
-        <CompactMetric label={translate('capacityMetricsPage.lastRetrieved')} value={latest ? fmtDateTimeWithSeconds(latest.collectedAt) : '—'} />
+        <CompactMetric label={translate('capacityMetricsPage.lastRetrieved')} value={latest ? fmtDateTime(latest.collectedAt) : '—'} />
       </dl>
       {history.lastError && !scanJob && <p className="notice error">{localizeMessage(history.lastError)}</p>}
       <div className="capacity-chart">

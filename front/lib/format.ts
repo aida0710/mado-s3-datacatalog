@@ -118,6 +118,16 @@ export function fmtDateTime(value: string | number | Date): string {
   return formatValidDate(value, ({ date, time }) => `${date} ${time}`)
 }
 
+/** 月日 (09-18)。グラフの目盛りのように、年の分かる狭い場所で日付だけを出すときに使う。 */
+export function fmtMonthDay(value: string | number | Date): string {
+  return formatValidDate(value, ({ monthDay }) => monthDay)
+}
+
+/** 時分 (03:40)。グラフの目盛りのように、日の分かる狭い場所で時刻だけを出すときに使う。 */
+export function fmtTime(value: string | number | Date): string {
+  return formatValidDate(value, ({ time }) => time)
+}
+
 /** 秒まで含めた日時 (2026-09-18 03:40:07)。fmtDateTime と同じ形に秒を足す。同じ分に並ぶ記録の前後を見分けたいときに使う。 */
 export function fmtDateTimeWithSeconds(value: string | number | Date): string {
   return formatValidDate(value, ({ date, time, seconds }) => `${date} ${time}:${seconds}`)
