@@ -10,7 +10,7 @@ Click a file's row in Storage to open its preview. The preview's location is par
 
 Use **Previous file** and **Next file**, the up and down arrow buttons on the bar above the preview, to move to the neighboring file in the list. These moves do not add entries to the browser history.
 
-Press **Escape** to close the preview and return focus to the row you opened. When the screen is narrower than 900 px, the preview opens as a sheet from the bottom of the screen, and the list behind it is dimmed. Close the sheet by clicking the dimmed area behind it, pressing **Escape**, or clicking **Close preview** (the × button). The list keeps its scroll position.
+Press **Escape** to close the preview and return focus to the row you opened. When the screen is narrower than 900 px, the preview opens as a sheet from the bottom of the screen, and the list behind it is dimmed. Close the sheet by clicking the dimmed area behind it, pressing **Escape**, or clicking **Close preview** (the × button). The list keeps its scroll position. Click **Enter full screen** to expand the sheet to the whole screen, and **Exit full screen** to return to the original height. After you close it, the sheet opens at the original height next time.
 
 ## Read text and JSON
 

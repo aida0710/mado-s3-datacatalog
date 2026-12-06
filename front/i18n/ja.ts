@@ -705,6 +705,8 @@ export const japaneseMessages = {
   "previewDisabledNotice.operationDisabled": "この接続では{value0}が無効です。",
   "previewDisabledNotice.operationDisabledChangeInSettings": "この接続では{value0}が無効です。Settings → Connectionsで変更できます。",
   "previewDrawer.closePreview": "プレビューを閉じる",
+  "previewDrawer.enterFullscreen": "全画面で表示",
+  "previewDrawer.exitFullscreen": "全画面を解除",
   "previewDrawer.nextFile": "次のファイル",
   "previewDrawer.pinned": "ピン留め済み",
   "previewDrawer.previousFile": "前のファイル",

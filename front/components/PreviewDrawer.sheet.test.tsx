@@ -135,6 +135,41 @@ describe('PreviewDrawer - 900px 未満 (画面下からのシート)', () => {
     rerender(<PreviewDrawer connectionId="c" bucket="b" k="samples/b.txt" onClose={() => {}} fileNavigation={{ onNext: () => {} }} />)
     expect(screen.getByRole('button', { name: '次のファイル' })).toHaveFocus()
   })
+
+  it('「全画面で表示」を押すと画面いっぱいに広がり、「全画面を解除」で元の高さへ戻る。フォーカスはボタンに残る', () => {
+    setViewportNarrow(true)
+    render(<Page />)
+    openFromRow()
+    const enter = screen.getByRole('button', { name: '全画面で表示' })
+    enter.focus()
+    fireEvent.click(enter)
+    expect(sheet()).toHaveClass('fullscreen')
+    const exit = screen.getByRole('button', { name: '全画面を解除' })
+    expect(exit).toHaveFocus()
+
+    fireEvent.click(exit)
+    expect(sheet()).not.toHaveClass('fullscreen')
+  })
+
+  it('広げたまま閉じても、次に開くと元の高さから始まる', () => {
+    setViewportNarrow(true)
+    render(<Page />)
+    openFromRow()
+    fireEvent.click(screen.getByRole('button', { name: '全画面で表示' }))
+    fireEvent.click(screen.getByRole('button', { name: 'プレビューを閉じる' }))
+
+    openFromRow()
+    expect(sheet()).not.toHaveClass('fullscreen')
+    expect(screen.getByRole('button', { name: '全画面で表示' })).toBeInTheDocument()
+  })
+
+  it('広げたまま「次のファイル」で移っても、広げたままにする', () => {
+    setViewportNarrow(true)
+    const { rerender } = render(<PreviewDrawer connectionId="c" bucket="b" k="samples/a.txt" onClose={() => {}} fileNavigation={{ onNext: () => {} }} />)
+    fireEvent.click(screen.getByRole('button', { name: '全画面で表示' }))
+    rerender(<PreviewDrawer connectionId="c" bucket="b" k="samples/b.txt" onClose={() => {}} fileNavigation={{ onNext: () => {} }} />)
+    expect(screen.getByRole('dialog', { name: 'samples/b.txt' })).toHaveClass('fullscreen')
+  })
 })
 
 describe('PreviewDrawer - シートの上に重ねたダイアログの Escape', () => {
@@ -193,5 +228,6 @@ describe('PreviewDrawer - 900px 以上 (一覧の横に並ぶ)', () => {
     expect(backdrop()).toBeNull()
     expect(document.querySelectorAll('[inert]')).toHaveLength(0)
     expect(screen.getByRole('complementary', { name: 'samples/config.yaml' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '全画面で表示' })).toBeNull()
   })
 })
