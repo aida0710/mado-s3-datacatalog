@@ -707,6 +707,8 @@ export const englishMessages = {
   "previewDisabledNotice.operationDisabled": "This connection does not allow {value0}.",
   "previewDisabledNotice.operationDisabledChangeInSettings": "This connection does not allow {value0}. Change this in Settings → Connections.",
   "previewDrawer.closePreview": "Close preview",
+  "previewDrawer.enterFullscreen": "Enter full screen",
+  "previewDrawer.exitFullscreen": "Exit full screen",
   "previewDrawer.nextFile": "Next file",
   "previewDrawer.pinned": "Pinned",
   "previewDrawer.previousFile": "Previous file",

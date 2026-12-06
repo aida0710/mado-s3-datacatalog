@@ -776,6 +776,13 @@
     border-width: 1px 0 0;
     box-shadow: var(--shadow-dialog);
   }
+  /* 帯のボタンで画面いっぱいに広げたシート (PreviewDrawer)。中身が短くても画面の高さまで広げ、長くても
+     画面を越えさせない。上下の位置だけでは align-self: start が効いて中身の高さになるので、高さを直に決める。 */
+  .drawer.fullscreen {
+    height: 100dvh;
+    max-height: none;
+    border-top-width: 0;
+  }
   .drawer-header {
     padding-block: 2px;
   }

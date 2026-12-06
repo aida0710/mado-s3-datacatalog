@@ -1,5 +1,5 @@
 import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { ChevronDown, ChevronUp, Download, RotateCcw, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react'
 import { api } from '../lib/api/client'
 import { classify } from '../lib/api/mime'
 import { focusableDisabledProps } from '../lib/focusableDisabled'
@@ -53,7 +53,7 @@ interface Props {
 /**
  * 一覧の右に出すプレビュー。上の帯にファイルのパスと操作 (前後のファイル・幅を戻す・同期プレイヤーに追加・
  * ピン留め・ダウンロード・閉じる)、その下に種別ごとのプレビューを置く。900px 未満は、一覧の上に重ねる
- * 画面下からのシートにし、後ろの一覧を暗くする (usePreviewSheet)。
+ * 画面下からのシートにし、後ろの一覧を暗くする (usePreviewSheet)。シートは帯のボタンで画面いっぱいに広げられる。
  *
  * Escape (ドロワーの中か一覧の中で押したとき)・閉じるボタン・シートの後ろの暗い所を押すと閉じ、
  * 開いた行へフォーカスを戻す。一覧の行とは id と aria-controls でつながる (lib/previewFocus.ts)。
@@ -70,7 +70,7 @@ export function PreviewDrawer({
   const objectId = previewItemId({ connectionId, bucket, key: k ?? '' })
   const [missingObjectId, setMissingObjectId] = useState<string | null>(null)
   const reportMissing = useCallback(() => setMissingObjectId(objectId), [objectId])
-  const { sheet, layerRef, drawerRef, headingRef, focusPreviewedRowAfterClose } = usePreviewSheet(k)
+  const { sheet, fullscreen, toggleFullscreen, layerRef, drawerRef, headingRef, focusPreviewedRowAfterClose } = usePreviewSheet(k)
   // 閉じたら開いた行へフォーカスを戻す。キーボードで閉じたあと、一覧の先頭からたどり直さずに済むように。
   // シートの間は一覧が inert なので、閉じてから戻す (usePreviewSheet)。
   const closeAndRestoreFocus = useCallback((): void => {
@@ -96,7 +96,7 @@ export function PreviewDrawer({
       {/* シートの後ろの一覧を暗くし、押すと閉じる。キーボードでは Escape と閉じるボタンで閉じられる。 */}
       {sheet && <div className="drawer-sheet-backdrop" onClick={closeAndRestoreFocus} aria-hidden="true" />}
       <aside
-        className="drawer"
+        className={sheet && fullscreen ? 'drawer fullscreen' : 'drawer'}
         ref={drawerRef}
         id={PREVIEW_DRAWER_ID}
         aria-labelledby={PREVIEW_HEADING_ID}
@@ -149,6 +149,7 @@ export function PreviewDrawer({
                 <Download size={16} aria-hidden="true" />
               </a>
             )}
+            {sheet && <SheetFullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} />}
             <button
               type="button"
               className="icon-button"
@@ -239,5 +240,17 @@ function FileNavigationButtons({ navigation }: { navigation: PreviewFileNavigati
         <ChevronDown size={16} aria-hidden="true" />
       </button>
     </>
+  )
+}
+
+/** シートを画面いっぱいに広げる・元の高さへ戻すボタン。画像や長いテキストを広く見たいときに使う。 */
+function SheetFullscreenButton({ fullscreen, onToggle }: { fullscreen: boolean; onToggle: () => void }) {
+  useLocale()
+  const label = translate(fullscreen ? 'previewDrawer.exitFullscreen' : 'previewDrawer.enterFullscreen')
+  const Icon = fullscreen ? Minimize2 : Maximize2
+  return (
+    <button type="button" className="icon-button" onClick={onToggle} aria-label={label} title={label}>
+      <Icon size={16} aria-hidden="true" />
+    </button>
   )
 }
