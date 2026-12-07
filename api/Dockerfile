@@ -1,7 +1,7 @@
 # api/Dockerfile
 # Release imageはTypeScriptとproduction dependencyをbuild時に確定し、起動時に
 # source buildやnpm installを行わない。digest更新はDependabotで追跡する。
-FROM node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee AS build-deps
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build-deps
 
 WORKDIR /app
 
@@ -27,7 +27,7 @@ RUN npm run build \
  && npm prune --omit=dev
 
 # OCIとして配布するproduction target。compilerとsourceは持ち込まない。
-FROM node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee AS release
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS release
 ARG MDC_VERSION=dev
 ARG VCS_REF=""
 ARG BUILD_DATE=""
